@@ -1,0 +1,276 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
+import {
+  ActivityIndicator,
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+  type StyleProp,
+  type TextInputProps,
+  type TextProps,
+  type ViewStyle,
+} from 'react-native';
+
+import { Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
+import { mediaUri } from '@/lib/api';
+import { activity } from '@/lib/format';
+import type { Author } from '@/lib/types';
+
+type TextVariant = 'body' | 'small' | 'caption' | 'title' | 'heading' | 'label';
+
+export function AppText({
+  variant = 'body',
+  color,
+  style,
+  ...rest
+}: TextProps & { variant?: TextVariant; color?: keyof Palette }) {
+  const t = useTheme();
+  return (
+    <Text
+      style={[
+        { color: t[color ?? (variant === 'caption' ? 'textSecondary' : 'text')], fontFamily: Fonts?.sans },
+        textStyles[variant],
+        style,
+      ]}
+      {...rest}
+    />
+  );
+}
+
+const textStyles = StyleSheet.create({
+  body: { fontSize: 15, lineHeight: 22 },
+  small: { fontSize: 13, lineHeight: 18 },
+  caption: { fontSize: 12, lineHeight: 16 },
+  label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
+  heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
+  title: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 },
+});
+
+/** Centers content in a readable column on tablets / desktop web. */
+export function Column({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  return <View style={[{ width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }, style]}>{children}</View>;
+}
+
+export function Button({
+  title,
+  onPress,
+  variant = 'primary',
+  loading,
+  disabled,
+  icon,
+  small,
+  style,
+}: {
+  title: string;
+  onPress?: () => void;
+  variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
+  loading?: boolean;
+  disabled?: boolean;
+  icon?: ComponentProps<typeof Ionicons>['name'];
+  small?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  const t = useTheme();
+  const bg = { primary: t.primary, secondary: t.surfaceStrong, ghost: 'transparent', danger: t.danger }[variant];
+  const fg = variant === 'primary' || variant === 'danger' ? t.primaryText : variant === 'ghost' ? t.primary : t.text;
+  const inactive = disabled || loading;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: inactive, busy: loading }}
+      onPress={inactive ? undefined : onPress}
+      style={({ pressed }) => [
+        styles.button,
+        small && styles.buttonSmall,
+        { backgroundColor: bg, opacity: inactive ? 0.5 : pressed ? 0.8 : 1 },
+        style,
+      ]}>
+      {loading ? (
+        <ActivityIndicator color={fg} />
+      ) : (
+        <>
+          {icon && <Ionicons name={icon} size={small ? 16 : 18} color={fg} />}
+          <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+export function Field({
+  label,
+  error,
+  hint,
+  right,
+  ...props
+}: TextInputProps & { label: string; error?: string | null; hint?: ReactNode; right?: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={{ gap: Spacing.one }}>
+      <AppText variant="label">{label}</AppText>
+      <View style={[styles.inputWrap, { backgroundColor: t.surface, borderColor: error ? t.danger : t.border }]}>
+        <TextInput
+          placeholderTextColor={t.textSecondary}
+          style={[styles.input, { color: t.text }, props.multiline && { minHeight: 90, textAlignVertical: 'top' }]}
+          accessibilityLabel={label}
+          {...props}
+        />
+        {right}
+      </View>
+      {error ? (
+        <AppText variant="caption" color="danger">
+          {error}
+        </AppText>
+      ) : typeof hint === 'string' ? (
+        <AppText variant="caption">{hint}</AppText>
+      ) : (
+        hint
+      )}
+    </View>
+  );
+}
+
+export function ToggleRow({
+  label,
+  description,
+  value,
+  onChange,
+}: {
+  label: string;
+  description?: string;
+  value: boolean;
+  onChange: (v: boolean) => void;
+}) {
+  const t = useTheme();
+  return (
+    <Pressable onPress={() => onChange(!value)} style={styles.toggleRow} accessibilityRole="switch" accessibilityState={{ checked: value }}>
+      <View style={{ flex: 1 }}>
+        <AppText variant="label">{label}</AppText>
+        {description && <AppText variant="caption">{description}</AppText>}
+      </View>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: t.primary, false: t.surfaceStrong }} thumbColor="#fff" />
+    </Pressable>
+  );
+}
+
+export function Checkbox({ label, value, onChange }: { label: ReactNode; value: boolean; onChange: (v: boolean) => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={() => onChange(!value)}
+      accessibilityRole="checkbox"
+      accessibilityState={{ checked: value }}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
+      <Ionicons name={value ? 'checkbox' : 'square-outline'} size={22} color={value ? t.primary : t.textSecondary} />
+      <View style={{ flex: 1 }}>{typeof label === 'string' ? <AppText variant="small">{label}</AppText> : label}</View>
+    </Pressable>
+  );
+}
+
+export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress?: () => void }) {
+  const t = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      style={[styles.chip, { backgroundColor: selected ? t.primary : t.surface, borderColor: selected ? t.primary : t.border }]}>
+      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Avatar({ user, size = 40, showStatus }: { user: Pick<Author, 'name' | 'avatarUrl' | 'activityStatus'>; size?: number; showStatus?: boolean }) {
+  const t = useTheme();
+  const initials = user.name
+    .split(' ')
+    .map((p) => p[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
+  return (
+    <View style={{ width: size, height: size }}>
+      {user.avatarUrl ? (
+        <Image source={{ uri: mediaUri(user.avatarUrl) }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />
+      ) : (
+        <View style={[styles.avatarFallback, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.accent }]}>
+          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
+        </View>
+      )}
+      {showStatus && (
+        <View style={[styles.statusDot, { backgroundColor: t.background }]}>
+          <Text style={{ fontSize: Math.max(10, size * 0.28) }}>{activity(user.activityStatus).emoji}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
+  const t = useTheme();
+  return <View style={[styles.card, { backgroundColor: t.background, borderColor: t.border }, style]}>{children}</View>;
+}
+
+export function EmptyState({ icon, title, message, action }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; message?: string; action?: ReactNode }) {
+  const t = useTheme();
+  return (
+    <View style={styles.empty}>
+      <Ionicons name={icon} size={44} color={t.textSecondary} />
+      <AppText variant="heading" style={{ textAlign: 'center' }}>
+        {title}
+      </AppText>
+      {message && <AppText color="textSecondary" style={{ textAlign: 'center' }}>{message}</AppText>}
+      {action}
+    </View>
+  );
+}
+
+export function ErrorBanner({ message }: { message: string | null }) {
+  const t = useTheme();
+  if (!message) return null;
+  return (
+    <View style={[styles.errorBanner, { backgroundColor: t.debateAgainst }]} accessibilityRole="alert">
+      <Ionicons name="alert-circle" size={18} color={t.danger} />
+      <AppText variant="small" style={{ flex: 1 }}>
+        {message}
+      </AppText>
+    </View>
+  );
+}
+
+export function Loading() {
+  const t = useTheme();
+  return (
+    <View style={{ padding: Spacing.five, alignItems: 'center' }}>
+      <ActivityIndicator color={t.primary} />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: {
+    minHeight: 48,
+    paddingHorizontal: Spacing.four,
+    borderRadius: Radius.pill,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+  },
+  buttonSmall: { minHeight: 36, paddingHorizontal: Spacing.three },
+  buttonText: { fontSize: 15, fontWeight: '700' },
+  inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.md },
+  input: { flex: 1, paddingHorizontal: Spacing.three, paddingVertical: 12, fontSize: 15, minHeight: 48 },
+  toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill, borderWidth: 1 },
+  avatarFallback: { alignItems: 'center', justifyContent: 'center' },
+  statusDot: { position: 'absolute', right: -4, bottom: -4, borderRadius: 999, padding: 1 },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.lg, padding: Spacing.three },
+  empty: { alignItems: 'center', gap: Spacing.two, padding: Spacing.five },
+  errorBanner: { flexDirection: 'row', gap: Spacing.two, alignItems: 'center', padding: Spacing.three, borderRadius: Radius.md },
+});

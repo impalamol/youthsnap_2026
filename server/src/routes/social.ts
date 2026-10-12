@@ -1,0 +1,236 @@
+import { randomBytes } from 'node:crypto';
+import { extname } from 'node:path';
+import { Router, type Request } from 'express';
+import multer from 'multer';
+import { z } from 'zod';
+import type { DB } from '../db.ts';
+import { HttpError, me, notify, requireAuth } from '../lib.ts';
+import { authorView, type UserRow } from '../views.ts';
+
+export const DISCUSSION_CATEGORIES = ['Open Discussion', 'Age Group', 'Community', 'Gender', 'Country', 'Region'] as const;
+
+interface DiscussionRow {
+  id: number;
+  author_id: number;
+  kind: 'general' | 'debate';
+  topic: string;
+  description: string;
+  category: string;
+  visibility: 'public' | 'followers';
+  ended_at: string | null;
+  created_at: string;
+}
+
+const AUTHOR_COLUMNS = 'u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status';
+
+/** Public discussions, or followers-only ones where the viewer follows the author (or is the author). */
+const CAN_SEE_DISCUSSION = `(d.visibility = 'public' OR d.author_id = ?1
+  OR d.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))`;
+
+export function discussionRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+
+  const view = (d: DiscussionRow & UserRow, viewerId: number) => {
+    const stats = db
+      .prepare(
+        `SELECT COUNT(*) replies, COALESCE(SUM(stance = 'with'), 0) withCount, COALESCE(SUM(stance = 'against'), 0) againstCount
+         FROM discussion_replies WHERE discussion_id = ?`,
+      )
+      .get(d.id) as { replies: number; withCount: number; againstCount: number };
+    return {
+      id: d.id,
+      kind: d.kind,
+      topic: d.topic,
+      description: d.description,
+      category: d.category,
+      visibility: d.visibility,
+      ended: !!d.ended_at,
+      createdAt: d.created_at,
+      author: authorView(d),
+      isAuthor: d.author_id === viewerId,
+      ...stats,
+    };
+  };
+
+  const getRow = (req: Request, id = Number(req.params.id)) => {
+    const row = db
+      .prepare(`SELECT d.*, ${AUTHOR_COLUMNS} FROM discussions d JOIN users u ON u.id = d.author_id WHERE d.id = ?2 AND ${CAN_SEE_DISCUSSION}`)
+      .get(me(req), id) as (DiscussionRow & UserRow) | undefined;
+    if (!row) throw new HttpError(404, 'Discussion not found.');
+    return row;
+  };
+
+  r.get('/', (req, res) => {
+    const kind = req.query.kind === 'general' || req.query.kind === 'debate' ? req.query.kind : null;
+    const rows = db
+      .prepare(
+        `SELECT d.*, ${AUTHOR_COLUMNS} FROM discussions d JOIN users u ON u.id = d.author_id
+         WHERE ${CAN_SEE_DISCUSSION} AND (?2 IS NULL OR d.kind = ?2) ORDER BY d.id DESC LIMIT 50`,
+      )
+      .all(me(req), kind) as unknown as (DiscussionRow & UserRow)[];
+    res.json({ discussions: rows.map((d) => view(d, me(req))), categories: DISCUSSION_CATEGORIES });
+  });
+
+  r.post('/', (req, res) => {
+    const input = z
+      .object({
+        kind: z.enum(['general', 'debate']),
+        topic: z.string().trim().min(5).max(150),
+        description: z.string().trim().max(2000).default(''),
+        category: z.enum(DISCUSSION_CATEGORIES).default('Open Discussion'),
+        visibility: z.enum(['public', 'followers']).default('public'),
+      })
+      .parse(req.body);
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO discussions (author_id, kind, topic, description, category, visibility) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(me(req), input.kind, input.topic, input.description, input.category, input.visibility);
+    res.status(201).json({ discussion: view(getRow(req, Number(lastInsertRowid)), me(req)) });
+  });
+
+  r.get('/:id', (req, res) => {
+    const d = getRow(req);
+    const replies = db
+      .prepare(
+        `SELECT dr.*, ${AUTHOR_COLUMNS},
+           (SELECT COUNT(*) FROM reply_votes v WHERE v.reply_id = dr.id) votes,
+           EXISTS (SELECT 1 FROM reply_votes v WHERE v.reply_id = dr.id AND v.user_id = ?2) voted
+         FROM discussion_replies dr JOIN users u ON u.id = dr.author_id
+         WHERE dr.discussion_id = ?1
+           AND dr.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
+         ORDER BY dr.id`,
+      )
+      .all(d.id, me(req)) as unknown as (UserRow & { id: number; stance: string | null; body: string; created_at: string; votes: number; voted: number })[];
+    res.json({
+      discussion: view(d, me(req)),
+      replies: replies.map((x) => ({
+        id: x.id,
+        stance: x.stance,
+        body: x.body,
+        createdAt: x.created_at,
+        votes: x.votes,
+        voted: !!x.voted,
+        author: authorView(x),
+      })),
+    });
+  });
+
+  r.post('/:id/replies', (req, res) => {
+    const d = getRow(req);
+    if (d.ended_at) throw new HttpError(400, 'This discussion has ended.');
+    const input = z
+      .object({ body: z.string().trim().min(1).max(2000), stance: z.enum(['with', 'against']).optional() })
+      .parse(req.body);
+    if (d.kind === 'debate' && !input.stance) throw new HttpError(400, 'Pick a side: with or against the topic.');
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO discussion_replies (discussion_id, author_id, stance, body) VALUES (?, ?, ?, ?)')
+      .run(d.id, me(req), d.kind === 'debate' ? input.stance! : null, input.body);
+    notify(db, d.author_id, me(req), 'discussion_reply', d.id);
+    res.status(201).json({ id: Number(lastInsertRowid) });
+  });
+
+  r.post('/:id/replies/:replyId/vote', (req, res) => {
+    const d = getRow(req);
+    const replyId = Number(req.params.replyId);
+    if (!db.prepare('SELECT 1 FROM discussion_replies WHERE id = ? AND discussion_id = ?').get(replyId, d.id)) {
+      throw new HttpError(404, 'Reply not found.');
+    }
+    const { changes } = db.prepare('INSERT OR IGNORE INTO reply_votes (reply_id, user_id) VALUES (?, ?)').run(replyId, me(req));
+    if (!changes) db.prepare('DELETE FROM reply_votes WHERE reply_id = ? AND user_id = ?').run(replyId, me(req));
+    res.json({ voted: !!changes });
+  });
+
+  r.post('/:id/end', (req, res) => {
+    const d = getRow(req);
+    if (d.author_id !== me(req)) throw new HttpError(403, 'Only the creator can end a discussion.');
+    db.prepare("UPDATE discussions SET ended_at = datetime('now') WHERE id = ?").run(d.id);
+    res.json({ ended: true });
+  });
+
+  return r;
+}
+
+export function notificationRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+
+  r.get('/', (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT n.*, ${AUTHOR_COLUMNS} FROM notifications n JOIN users u ON u.id = n.actor_id
+         WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`,
+      )
+      .all(me(req)) as unknown as (UserRow & { id: number; type: string; entity_id: number | null; read: number; created_at: string })[];
+    const { n } = db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0').get(me(req)) as { n: number };
+    res.json({
+      unread: n,
+      notifications: rows.map((x) => ({
+        id: x.id,
+        type: x.type,
+        entityId: x.entity_id,
+        read: !!x.read,
+        createdAt: x.created_at,
+        actor: authorView(x),
+      })),
+    });
+  });
+
+  r.post('/read', (req, res) => {
+    db.prepare('UPDATE notifications SET read = 1 WHERE user_id = ?').run(me(req));
+    res.status(204).end();
+  });
+
+  return r;
+}
+
+export function reportRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+  r.post('/', (req, res) => {
+    const input = z
+      .object({
+        targetType: z.enum(['user', 'post', 'comment', 'discussion']),
+        targetId: z.number().int(),
+        reason: z.string().trim().min(3).max(500),
+      })
+      .parse(req.body);
+    db.prepare('INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (?, ?, ?, ?)').run(
+      me(req),
+      input.targetType,
+      input.targetId,
+      input.reason,
+    );
+    res.status(201).json({ ok: true });
+  });
+  return r;
+}
+
+const MEDIA_TYPES: Record<string, string> = {
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/gif': '.gif',
+  'image/webp': '.webp',
+  'video/mp4': '.mp4',
+  'video/quicktime': '.mov',
+};
+
+/** Local-disk uploads for development. Swap for S3 / Cloudflare R2 with signed URLs in production. */
+export function uploadRoutes(uploadDir: string) {
+  const upload = multer({
+    storage: multer.diskStorage({
+      destination: uploadDir,
+      filename: (_req, file, cb) =>
+        cb(null, `${randomBytes(12).toString('hex')}${MEDIA_TYPES[file.mimetype] ?? extname(file.originalname)}`),
+    }),
+    limits: { fileSize: 50 * 1024 * 1024 },
+    fileFilter: (_req, file, cb) => cb(null, file.mimetype in MEDIA_TYPES),
+  });
+
+  const r = Router();
+  r.use(requireAuth);
+  r.post('/', upload.single('file'), (req, res) => {
+    if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4 or MOV file.');
+    res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
+  });
+  return r;
+}

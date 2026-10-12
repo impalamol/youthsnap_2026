@@ -1,0 +1,171 @@
+import { createHash, randomBytes, randomInt, scryptSync, timingSafeEqual } from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import type { DB } from './db.ts';
+
+export const MIN_AGE = 13;
+export const OTP_TTL_MS = 3 * 60 * 1000; // spec: recovery code valid for 3 minutes
+export const OTP_MAX_ATTEMPTS = 5;
+export const MAX_HASHTAGS = 30;
+
+export class HttpError extends Error {
+  status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+// ---- passwords & tokens ----------------------------------------------------
+
+export function hashPassword(password: string): string {
+  const salt = randomBytes(16);
+  const hash = scryptSync(password, salt, 64);
+  return `${salt.toString('hex')}:${hash.toString('hex')}`;
+}
+
+export function verifyPassword(password: string, stored: string): boolean {
+  const [saltHex, hashHex] = stored.split(':');
+  const expected = Buffer.from(hashHex, 'hex');
+  const actual = scryptSync(password, Buffer.from(saltHex, 'hex'), expected.length);
+  return timingSafeEqual(actual, expected);
+}
+
+export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+
+export function createSession(db: DB, userId: number): string {
+  const token = randomBytes(32).toString('base64url');
+  db.prepare('INSERT INTO sessions (token_hash, user_id) VALUES (?, ?)').run(sha256(token), userId);
+  return token;
+}
+
+// ---- OTP -------------------------------------------------------------------
+
+export type OtpPurpose = 'verify' | 'reset';
+
+/**
+ * Delivers an OTP. Real SMS / email providers (MSG91, AWS SES, etc.) plug in here;
+ * in development the code is only logged.
+ */
+export type OtpSender = (to: { email: string; mobile: string }, code: string, purpose: OtpPurpose) => void;
+
+export const consoleOtpSender: OtpSender = (to, code, purpose) => {
+  console.log(`[otp] ${purpose} code for ${to.email} / ${to.mobile}: ${code}`);
+};
+
+export function issueOtp(db: DB, userId: number, purpose: OtpPurpose): string {
+  const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+  db.prepare('UPDATE otps SET used = 1 WHERE user_id = ? AND purpose = ? AND used = 0').run(userId, purpose);
+  db.prepare('INSERT INTO otps (user_id, purpose, code_hash, expires_at) VALUES (?, ?, ?, ?)').run(
+    userId,
+    purpose,
+    sha256(code),
+    Date.now() + OTP_TTL_MS,
+  );
+  return code;
+}
+
+/** Consumes a valid OTP or throws. Wrong guesses count against the code. */
+export function consumeOtp(db: DB, userId: number, purpose: OtpPurpose, code: string): void {
+  const otp = db
+    .prepare(
+      'SELECT id, code_hash, expires_at, attempts FROM otps WHERE user_id = ? AND purpose = ? AND used = 0 ORDER BY id DESC LIMIT 1',
+    )
+    .get(userId, purpose) as { id: number; code_hash: string; expires_at: number; attempts: number } | undefined;
+
+  if (!otp || otp.expires_at < Date.now() || otp.attempts >= OTP_MAX_ATTEMPTS) {
+    throw new HttpError(400, 'Code expired. Please request a new one.');
+  }
+  if (otp.code_hash !== sha256(code)) {
+    db.prepare('UPDATE otps SET attempts = attempts + 1 WHERE id = ?').run(otp.id);
+    throw new HttpError(400, 'Incorrect code.');
+  }
+  db.prepare('UPDATE otps SET used = 1 WHERE id = ?').run(otp.id);
+}
+
+// ---- auth middleware -------------------------------------------------------
+
+declare global {
+  // eslint-disable-next-line @typescript-eslint/no-namespace
+  namespace Express {
+    interface Request {
+      userId?: number;
+    }
+  }
+}
+
+export function authenticate(db: DB) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    const header = req.header('authorization');
+    if (header?.startsWith('Bearer ')) {
+      const row = db
+        .prepare('SELECT user_id FROM sessions WHERE token_hash = ?')
+        .get(sha256(header.slice(7))) as { user_id: number } | undefined;
+      req.userId = row?.user_id;
+    }
+    next();
+  };
+}
+
+export function requireAuth(req: Request, _res: Response, next: NextFunction) {
+  if (!req.userId) throw new HttpError(401, 'Please log in.');
+  next();
+}
+
+/** The logged-in user id. Only call behind requireAuth. */
+export const me = (req: Request) => req.userId as number;
+
+// ---- misc ------------------------------------------------------------------
+
+export function ageOn(dob: string, today = new Date()): number {
+  const birth = new Date(`${dob}T00:00:00Z`);
+  let age = today.getUTCFullYear() - birth.getUTCFullYear();
+  const beforeBirthday =
+    today.getUTCMonth() < birth.getUTCMonth() ||
+    (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() < birth.getUTCDate());
+  if (beforeBirthday) age--;
+  return age;
+}
+
+/** Hashtags in any script — letters, combining marks (Devanagari matras), digits, underscore. */
+export function extractHashtags(text: string): string[] {
+  const tags = new Set<string>();
+  for (const match of text.matchAll(/#([\p{L}\p{M}\p{N}_]+)/gu)) tags.add(match[1].toLowerCase());
+  return [...tags];
+}
+
+export const SNAPNAME_PATTERN = /^[a-z0-9._]{3,30}$/;
+
+export function snapnameSuggestions(db: DB, first: string, last: string, count = 4): string[] {
+  const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const f = clean(first) || 'youth';
+  const l = clean(last);
+  const bases = [l ? `${f}.${l}` : f, l ? `${f}_${l}` : `${f}_ys`, l ? `${f}${l}` : `${f}snap`, `${f}.snaps`];
+  const taken = db.prepare('SELECT 1 FROM users WHERE snapname = ?');
+  const result: string[] = [];
+  for (let i = 0; result.length < count && i < 50; i++) {
+    const base = bases[i % bases.length].slice(0, 25);
+    const candidate = i < bases.length ? base : `${base}${randomInt(10, 9999)}`;
+    if (SNAPNAME_PATTERN.test(candidate) && !result.includes(candidate) && !taken.get(candidate)) {
+      result.push(candidate);
+    }
+  }
+  return result;
+}
+
+export function notify(db: DB, userId: number, actorId: number, type: string, entityId?: number) {
+  if (userId === actorId) return;
+  db.prepare('INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?, ?, ?, ?)').run(
+    userId,
+    actorId,
+    type,
+    entityId ?? null,
+  );
+}
+
+export function isBlockedBetween(db: DB, a: number, b: number): boolean {
+  return !!db
+    .prepare(
+      'SELECT 1 FROM blocks WHERE (blocker_id = ? AND blocked_id = ?) OR (blocker_id = ? AND blocked_id = ?)',
+    )
+    .get(a, b, b, a);
+}

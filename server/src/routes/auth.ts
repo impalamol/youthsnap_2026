@@ -1,0 +1,152 @@
+import { Router } from 'express';
+import { z } from 'zod';
+import type { DB } from '../db.ts';
+import {
+  HttpError,
+  MIN_AGE,
+  SNAPNAME_PATTERN,
+  ageOn,
+  consumeOtp,
+  createSession,
+  hashPassword,
+  issueOtp,
+  sha256,
+  snapnameSuggestions,
+  verifyPassword,
+  type OtpSender,
+} from '../lib.ts';
+import { selfView, type UserRow } from '../views.ts';
+
+const mobile = z.string().trim().regex(/^\+?[0-9]{10,15}$/, 'Enter a valid mobile number');
+const password = z
+  .string()
+  .min(8, 'Password must be at least 8 characters')
+  .regex(/[A-Za-z]/, 'Password needs a letter')
+  .regex(/[0-9]/, 'Password needs a number');
+
+const signupSchema = z.object({
+  firstName: z.string().trim().min(1).max(40),
+  lastName: z.string().trim().min(1).max(40),
+  email: z.email(),
+  mobile,
+  snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores'),
+  password,
+  dob: z.iso.date(),
+  acceptTerms: z.literal(true, { error: 'You must accept the Privacy Policy and Terms' }),
+});
+
+export interface AuthOptions {
+  sendOtp: OtpSender;
+  /** Include OTP codes in API responses. Development only. */
+  exposeDevOtp: boolean;
+}
+
+export function authRoutes(db: DB, opts: AuthOptions) {
+  const r = Router();
+
+  const findByIdentifier = (identifier: string) =>
+    db
+      .prepare('SELECT * FROM users WHERE email = ?1 OR mobile = ?1 OR snapname = ?1')
+      .get(identifier.trim()) as UserRow | undefined;
+
+  const sendCode = (user: UserRow, purpose: 'verify' | 'reset') => {
+    const code = issueOtp(db, user.id, purpose);
+    opts.sendOtp({ email: user.email, mobile: user.mobile }, code, purpose);
+    return opts.exposeDevOtp ? { devCode: code } : {};
+  };
+
+  r.get('/snapname-suggestions', (req, res) => {
+    const first = String(req.query.first ?? '');
+    const last = String(req.query.last ?? '');
+    res.json({ suggestions: snapnameSuggestions(db, first, last) });
+  });
+
+  r.get('/snapname-available', (req, res) => {
+    const name = String(req.query.name ?? '').toLowerCase();
+    const valid = SNAPNAME_PATTERN.test(name);
+    const taken = valid && !!db.prepare('SELECT 1 FROM users WHERE snapname = ?').get(name);
+    res.json({ available: valid && !taken, valid });
+  });
+
+  r.post('/signup', (req, res) => {
+    const input = signupSchema.parse(req.body);
+    if (ageOn(input.dob) < MIN_AGE) {
+      throw new HttpError(400, `You must be at least ${MIN_AGE} years old to join YouthSnap.`);
+    }
+    const clash = db
+      .prepare('SELECT email, mobile, snapname FROM users WHERE email = ? OR mobile = ? OR snapname = ?')
+      .get(input.email, input.mobile, input.snapname) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;
+    if (clash) {
+      const field =
+        clash.snapname.toLowerCase() === input.snapname ? 'Snapname' : clash.mobile === input.mobile ? 'Mobile number' : 'Email';
+      throw new HttpError(409, `${field} is already registered.`);
+    }
+
+    const { lastInsertRowid } = db
+      .prepare(
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid) as unknown as UserRow;
+    res.status(201).json({ userId: user.id, ...sendCode(user, 'verify') });
+  });
+
+  r.post('/verify', (req, res) => {
+    const { userId, code } = z.object({ userId: z.number().int(), code: z.string().length(6) }).parse(req.body);
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
+    if (!user) throw new HttpError(404, 'Account not found.');
+    consumeOtp(db, user.id, 'verify', code);
+    db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(user.id);
+    res.json({ token: createSession(db, user.id), user: selfView({ ...user, verified: 1 }) });
+  });
+
+  r.post('/resend', (req, res) => {
+    const { userId } = z.object({ userId: z.number().int() }).parse(req.body);
+    const user = db.prepare('SELECT * FROM users WHERE id = ? AND verified = 0').get(userId) as UserRow | undefined;
+    if (!user) throw new HttpError(404, 'Nothing to verify.');
+    res.json(sendCode(user, 'verify'));
+  });
+
+  r.post('/login', (req, res) => {
+    const { identifier, password: pw } = z
+      .object({ identifier: z.string().min(1), password: z.string().min(1) })
+      .parse(req.body);
+    const user = findByIdentifier(identifier);
+    if (!user || !verifyPassword(pw, user.password_hash)) {
+      throw new HttpError(401, 'Wrong email / mobile / snapname or password.');
+    }
+    if (!user.verified) {
+      res.status(403).json({ error: 'Please verify your account first.', userId: user.id, ...sendCode(user, 'verify') });
+      return;
+    }
+    res.json({ token: createSession(db, user.id), user: selfView(user) });
+  });
+
+  r.post('/logout', (req, res) => {
+    const header = req.header('authorization');
+    if (header?.startsWith('Bearer ')) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(header.slice(7)));
+    res.status(204).end();
+  });
+
+  r.post('/forgot', (req, res) => {
+    const { identifier } = z.object({ identifier: z.string().min(1) }).parse(req.body);
+    const user = findByIdentifier(identifier);
+    // Same response whether or not the account exists, so this can't be used to probe for users.
+    res.json({ sent: true, ...(user ? sendCode(user, 'reset') : {}) });
+  });
+
+  r.post('/reset', (req, res) => {
+    const { identifier, code, newPassword } = z
+      .object({ identifier: z.string().min(1), code: z.string().length(6), newPassword: password })
+      .parse(req.body);
+    const user = findByIdentifier(identifier);
+    if (!user) throw new HttpError(400, 'Incorrect code.');
+    consumeOtp(db, user.id, 'reset', code);
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id); // sign out other devices
+    res.json({ ok: true });
+  });
+
+  return r;
+}

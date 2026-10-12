@@ -1,0 +1,65 @@
+import { router } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
+
+import { AppText, Avatar, Column, EmptyState, Loading } from '@/components/ui';
+import { Spacing, useTheme } from '@/constants/theme';
+import { get, post } from '@/lib/api';
+import { displayName, timeAgo } from '@/lib/format';
+import type { Notification } from '@/lib/types';
+
+const MESSAGES: Record<string, string> = {
+  follow: 'started following you',
+  like: 'liked your post',
+  comment: 'commented on your post',
+  reply: 'replied to your comment',
+  discussion_reply: 'replied in your discussion',
+};
+
+export default function NotificationsScreen() {
+  const t = useTheme();
+  const [items, setItems] = useState<Notification[] | null>(null);
+
+  useEffect(() => {
+    get<{ notifications: Notification[] }>('/notifications').then((r) => {
+      setItems(r.notifications);
+      post('/notifications/read').catch(() => {});
+    });
+  }, []);
+
+  if (!items) return <Loading />;
+
+  const open = (n: Notification) => {
+    if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
+    else if (n.type === 'discussion_reply') router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
+    else router.push({ pathname: '/post/[id]', params: { id: n.entityId } });
+  };
+
+  return (
+    <FlatList
+      style={{ backgroundColor: t.background }}
+      data={items}
+      keyExtractor={(n) => String(n.id)}
+      ListEmptyComponent={<EmptyState icon="notifications-outline" title="No notifications yet" message="Likes, comments and new followers show up here." />}
+      renderItem={({ item: n }) => (
+        <Column>
+          <Pressable
+            onPress={() => open(n)}
+            style={({ pressed }) => [styles.row, { backgroundColor: n.read ? t.background : t.surface }, pressed && { opacity: 0.7 }]}>
+            <Avatar user={n.actor} size={44} />
+            <View style={{ flex: 1 }}>
+              <AppText>
+                <AppText style={{ fontWeight: '700' }}>{displayName(n.actor)}</AppText> {MESSAGES[n.type] ?? n.type}
+              </AppText>
+              <AppText variant="caption">{timeAgo(n.createdAt)}</AppText>
+            </View>
+          </Pressable>
+        </Column>
+      )}
+    />
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, padding: Spacing.three },
+});

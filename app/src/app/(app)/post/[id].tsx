@@ -1,0 +1,179 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+
+import { AuthorLine, PostCard, RichText } from '@/components/post-card';
+import { AppText, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
+import { Radius, Spacing, useTheme } from '@/constants/theme';
+import { api, get, post as apiPost } from '@/lib/api';
+import { displayName, timeAgo } from '@/lib/format';
+import type { Comment, Post } from '@/lib/types';
+
+export default function PostScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const t = useTheme();
+  const [post, setPost] = useState<Post | null>(null);
+  const [comments, setComments] = useState<Comment[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [text, setText] = useState('');
+  const [isPrivate, setPrivate] = useState(false);
+  const [replyTo, setReplyTo] = useState<Comment | null>(null);
+  const [sending, setSending] = useState(false);
+
+  const loadComments = useCallback(
+    () => get<{ comments: Comment[] }>(`/posts/${id}/comments`).then((r) => setComments(r.comments)),
+    [id],
+  );
+
+  useEffect(() => {
+    get<{ post: Post }>(`/posts/${id}`)
+      .then((r) => {
+        setPost(r.post);
+        // Spec: only private comments allowed → default the composer to private.
+        if (!r.post.controls.publicComments) setPrivate(true);
+      })
+      .catch((e) => setError(e.message));
+    loadComments().catch(() => {});
+    apiPost(`/posts/${id}/view`).catch(() => {});
+  }, [id, loadComments]);
+
+  if (error) return <EmptyState icon="alert-circle-outline" title="Post unavailable" message={error} />;
+  if (!post) return <Loading />;
+
+  const send = async () => {
+    if (!text.trim()) return;
+    setSending(true);
+    setError(null);
+    try {
+      await apiPost(`/posts/${id}/comments`, { body: text.trim(), isPrivate, parentId: replyTo?.id });
+      setText('');
+      setReplyTo(null);
+      await loadComments();
+      setPost((p) => p && { ...p, commentCount: p.commentCount + 1 });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not comment.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const remove = async (c: Comment) => {
+    await api('DELETE', `/posts/${id}/comments/${c.id}`);
+    await loadComments();
+  };
+
+  const topLevel = comments.filter((c) => !c.parentId);
+  const repliesOf = (cid: number) => comments.filter((c) => c.parentId === cid);
+  const canComment = post.controls.comments && (post.controls.publicComments || post.controls.privateComments);
+
+  return (
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['bottom', 'left', 'right']}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+        <ScrollView keyboardShouldPersistTaps="handled">
+          <Column>
+            <PostCard post={post} onChange={setPost} onDelete={() => router.back()} detail />
+            <View style={{ padding: Spacing.three, gap: Spacing.three }}>
+              <AppText variant="heading">Comments</AppText>
+              {!post.controls.comments && <AppText color="textSecondary">The author turned off comments.</AppText>}
+              {post.controls.comments && topLevel.length === 0 && <AppText color="textSecondary">No comments yet. Say something nice 💬</AppText>}
+              {topLevel.map((c) => (
+                <View key={c.id} style={{ gap: Spacing.two }}>
+                  <CommentItem comment={c} postAuthor={post.isAuthor} onReply={() => setReplyTo(c)} onDelete={() => remove(c)} />
+                  {repliesOf(c.id).map((r) => (
+                    <View key={r.id} style={{ marginLeft: Spacing.five }}>
+                      <CommentItem comment={r} postAuthor={post.isAuthor} onDelete={() => remove(r)} />
+                    </View>
+                  ))}
+                </View>
+              ))}
+            </View>
+          </Column>
+        </ScrollView>
+
+        {canComment && (
+          <Column style={[styles.composer, { borderTopColor: t.border, backgroundColor: t.background }]}>
+            <ErrorBanner message={error} />
+            {replyTo && (
+              <View style={styles.replying}>
+                <AppText variant="caption" style={{ flex: 1 }}>
+                  Replying to {displayName(replyTo.author)}
+                </AppText>
+                <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="Cancel reply">
+                  <Ionicons name="close" size={16} color={t.textSecondary} />
+                </Pressable>
+              </View>
+            )}
+            <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+              {post.controls.publicComments && <Chip label="🌍 Public" selected={!isPrivate} onPress={() => setPrivate(false)} />}
+              {post.controls.privateComments && <Chip label="🔒 Private" selected={isPrivate} onPress={() => setPrivate(true)} />}
+            </View>
+            <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
+              <TextInput
+                value={text}
+                onChangeText={setText}
+                placeholder={isPrivate ? 'Private comment — only you and the author see it' : 'Add a comment…'}
+                placeholderTextColor={t.textSecondary}
+                style={[styles.input, { color: t.text }]}
+                multiline
+                maxLength={1000}
+                accessibilityLabel="Comment"
+              />
+              <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send comment">
+                <Ionicons name="send" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+              </Pressable>
+            </View>
+          </Column>
+        )}
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
+}
+
+function CommentItem({
+  comment,
+  postAuthor,
+  onReply,
+  onDelete,
+}: {
+  comment: Comment;
+  postAuthor: boolean;
+  onReply?: () => void;
+  onDelete: () => void;
+}) {
+  const t = useTheme();
+  return (
+    <View style={[styles.comment, { backgroundColor: comment.isPrivate ? t.surfaceStrong : t.surface }]}>
+      <AuthorLine author={comment.author} />
+      <RichText text={comment.body} />
+      <View style={styles.commentMeta}>
+        <AppText variant="caption">{timeAgo(comment.createdAt)}</AppText>
+        {comment.isPrivate && <AppText variant="caption">🔒 Private</AppText>}
+        {onReply && (
+          <Pressable onPress={onReply} hitSlop={6}>
+            <AppText variant="caption" color="primary" style={{ fontWeight: '700' }}>
+              Reply
+            </AppText>
+          </Pressable>
+        )}
+        {(comment.isMine || postAuthor) && (
+          <Pressable onPress={onDelete} hitSlop={6}>
+            <AppText variant="caption" color="danger">
+              Delete
+            </AppText>
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  comment: { borderRadius: Radius.md, padding: Spacing.three, gap: Spacing.two },
+  commentMeta: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
+  composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
+  replying: { flexDirection: 'row', alignItems: 'center' },
+  inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },
+  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, fontSize: 15 },
+});

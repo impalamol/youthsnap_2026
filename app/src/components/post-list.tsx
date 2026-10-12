@@ -1,0 +1,122 @@
+import { Link } from 'expo-router';
+import { useEffect, useState, type ReactElement } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+
+import { PostCard } from '@/components/post-card';
+import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
+import { Radius, Spacing, useTheme } from '@/constants/theme';
+import { get, post } from '@/lib/api';
+import { displayName } from '@/lib/format';
+import type { Author } from '@/lib/types';
+import type { usePosts } from '@/lib/use-posts';
+
+/** Spec: user & page suggestions appear after every 15 posts on the SnapLine and profiles. */
+const SUGGESTION_INTERVAL = 15;
+
+type Row = { type: 'post'; index: number } | { type: 'suggestions'; key: string };
+
+export function PostList({
+  feed,
+  header,
+  empty,
+}: {
+  feed: ReturnType<typeof usePosts>;
+  header?: ReactElement;
+  empty?: ReactElement;
+}) {
+  const t = useTheme();
+  const rows: Row[] = [];
+  feed.posts.forEach((_, index) => {
+    rows.push({ type: 'post', index });
+    if ((index + 1) % SUGGESTION_INTERVAL === 0) rows.push({ type: 'suggestions', key: `s${index}` });
+  });
+
+  return (
+    <FlatList
+      data={rows}
+      keyExtractor={(r) => (r.type === 'post' ? `p${feed.posts[r.index].id}` : r.key)}
+      renderItem={({ item }) => (
+        <Column>
+          {item.type === 'post' ? (
+            <PostCard post={feed.posts[item.index]} onChange={feed.update} onDelete={feed.remove} />
+          ) : (
+            <Suggestions />
+          )}
+        </Column>
+      )}
+      ListHeaderComponent={
+        <Column>
+          {header}
+          {feed.error && (
+            <View style={{ padding: Spacing.three }}>
+              <ErrorBanner message={feed.error} />
+            </View>
+          )}
+        </Column>
+      }
+      ListEmptyComponent={feed.loading ? <Loading /> : <Column>{empty}</Column>}
+      onEndReached={feed.loadMore}
+      onEndReachedThreshold={0.5}
+      refreshControl={<RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} tintColor={t.primary} />}
+      contentContainerStyle={{ paddingBottom: Spacing.six }}
+      style={{ backgroundColor: t.background }}
+    />
+  );
+}
+
+export function Suggestions({ title = 'People you may know' }: { title?: string }) {
+  const t = useTheme();
+  const [users, setUsers] = useState<Author[]>([]);
+  const [followed, setFollowed] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    get<{ users: Author[] }>('/users/suggestions').then((r) => setUsers(r.users)).catch(() => {});
+  }, []);
+
+  if (users.length === 0) return null;
+
+  return (
+    <View style={[styles.wrap, { backgroundColor: t.surface }]}>
+      <AppText variant="label" style={{ paddingHorizontal: Spacing.three }}>
+        {title}
+      </AppText>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
+        {users.map((u) => {
+          const isFollowed = followed.has(u.snapname);
+          return (
+            <View key={u.snapname} style={[styles.card, { backgroundColor: t.background, borderColor: t.border }]}>
+              <Link href={{ pathname: '/user/[snapname]', params: { snapname: u.snapname } }} asChild>
+                <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
+                  <Avatar user={u} size={56} showStatus />
+                  <AppText variant="label" numberOfLines={1}>
+                    {displayName(u)}
+                  </AppText>
+                  <AppText variant="caption" numberOfLines={1}>
+                    {u.nativeName ?? `@${u.snapname}`}
+                  </AppText>
+                </Pressable>
+              </Link>
+              <Button
+                small
+                title={isFollowed ? 'Following' : 'Follow'}
+                variant={isFollowed ? 'secondary' : 'primary'}
+                onPress={async () => {
+                  await post(`/users/${u.snapname}/follow`);
+                  setFollowed((s) => new Set(s).add(u.snapname));
+                }}
+                disabled={isFollowed}
+                style={{ alignSelf: 'stretch' }}
+              />
+            </View>
+          );
+        })}
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  wrap: { paddingVertical: Spacing.three, gap: Spacing.two },
+  scroll: { gap: Spacing.two, paddingHorizontal: Spacing.three },
+  card: { width: 150, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: Spacing.two, alignItems: 'center' },
+});

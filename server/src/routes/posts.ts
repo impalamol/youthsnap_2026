@@ -1,0 +1,293 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import { tx, type DB } from '../db.ts';
+import { HttpError, MAX_HASHTAGS, extractHashtags, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
+import {
+  NOT_BLOCKED,
+  PRIVATE_COMMENT_FILTER,
+  authorView,
+  loadPost,
+  loadPosts,
+  type PostRow,
+  type UserRow,
+} from '../views.ts';
+
+const controlsSchema = z
+  .object({
+    views: z.boolean(),
+    dislike: z.boolean(),
+    comments: z.boolean(),
+    publicComments: z.boolean(),
+    privateComments: z.boolean(),
+    share: z.boolean(),
+    download: z.boolean(),
+  })
+  .partial();
+
+const createSchema = z
+  .object({
+    kind: z.enum(['text', 'photo', 'video', 'link', 'dare']),
+    body: z.string().trim().max(2000).default(''),
+    title: z.string().trim().max(200).optional(), // spec: captions / titles up to 200 characters
+    mediaUrl: z.string().max(500).optional(),
+    linkUrl: z.url().optional(),
+    controls: controlsSchema.default({}),
+  })
+  .superRefine((p, ctx) => {
+    const need = (ok: boolean, message: string) => ok || ctx.addIssue({ code: 'custom', message });
+    need(p.kind !== 'text' || p.body.length > 0, 'Write something to post.');
+    need(!['photo', 'video'].includes(p.kind) || !!p.mediaUrl, 'Attach a photo or video.');
+    need(p.kind !== 'link' || !!p.linkUrl, 'Add a link.');
+    need(p.kind !== 'dare' || (p.body.length > 0 && p.body.length <= 300), 'A dare must be 1–300 characters.');
+  });
+
+const commentSchema = z.object({
+  body: z.string().trim().min(1).max(1000),
+  isPrivate: z.boolean().default(false),
+  parentId: z.number().int().optional(),
+});
+
+export function postRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+
+  const getRow = (req: Request) => {
+    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id)) as PostRow | undefined;
+    if (!row || isBlockedBetween(db, me(req), row.author_id)) throw new HttpError(404, 'Post not found.');
+    return row;
+  };
+
+  /** `following` = me + people I follow; `discover` = everyone. Paginate with ?before=<post id>. */
+  r.get('/feed', (req, res) => {
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    const scope =
+      req.query.scope === 'discover'
+        ? '1'
+        : '(p.author_id = ?1 OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))';
+    res.json({ posts: loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${NOT_BLOCKED}`, [before]) });
+  });
+
+  r.get('/saved', (req, res) => {
+    const category = req.query.category ? String(req.query.category) : null;
+    const posts = loadPosts(
+      db,
+      me(req),
+      `p.id IN (SELECT post_id FROM saved_posts WHERE user_id = ?1 AND (?2 IS NULL OR category = ?2)) AND ${NOT_BLOCKED}`,
+      [category],
+      50,
+    );
+    const categories = db
+      .prepare('SELECT category, COUNT(*) count FROM saved_posts WHERE user_id = ? GROUP BY category ORDER BY category')
+      .all(me(req));
+    res.json({ posts, categories });
+  });
+
+  r.get('/hashtag/:tag', (req, res) => {
+    const tag = String(req.params.tag).toLowerCase();
+    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_hashtags WHERE tag = ?2) AND ${NOT_BLOCKED}`, [tag]);
+    const { n } = db.prepare('SELECT COUNT(*) n FROM post_hashtags WHERE tag = ?').get(tag) as { n: number };
+    res.json({ tag, postCount: n, posts });
+  });
+
+  r.get('/trending-hashtags', (_req, res) => {
+    const tags = db
+      .prepare(
+        `SELECT h.tag, COUNT(*) count FROM post_hashtags h JOIN posts p ON p.id = h.post_id
+         WHERE p.created_at > datetime('now', '-7 days') GROUP BY h.tag ORDER BY count DESC LIMIT 10`,
+      )
+      .all();
+    res.json({ tags });
+  });
+
+  r.post('/', (req, res) => {
+    const input = createSchema.parse(req.body);
+    const text = `${input.title ?? ''} ${input.body}`;
+    const tags = extractHashtags(text);
+    if (tags.length > MAX_HASHTAGS) throw new HttpError(400, `Use at most ${MAX_HASHTAGS} hashtags per post.`);
+    const c = input.controls;
+    const flag = (v: boolean | undefined, dflt: boolean) => ((v ?? dflt) ? 1 : 0);
+
+    const id = tx(db, () => {
+      const { lastInsertRowid } = db
+        .prepare(
+          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, allow_views, allow_dislike, allow_comments,
+             allow_public_comments, allow_private_comments, allow_share, allow_download)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .run(
+          me(req),
+          input.kind,
+          input.body,
+          input.title ?? null,
+          input.mediaUrl ?? null,
+          input.linkUrl ?? null,
+          flag(c.views, true),
+          flag(c.dislike, false),
+          flag(c.comments, true),
+          flag(c.publicComments, true),
+          flag(c.privateComments, true),
+          flag(c.share, true),
+          flag(c.download, true),
+        );
+      const insertTag = db.prepare('INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)');
+      for (const tag of tags) insertTag.run(lastInsertRowid, tag);
+      return Number(lastInsertRowid);
+    });
+    res.status(201).json({ post: loadPost(db, me(req), id) });
+  });
+
+  r.get('/:id', (req, res) => res.json({ post: loadPost(db, me(req), getRow(req).id) }));
+
+  r.patch('/:id/controls', (req, res) => {
+    const row = getRow(req);
+    if (row.author_id !== me(req)) throw new HttpError(403, 'Only the author can change post controls.');
+    const c = controlsSchema.parse(req.body);
+    const map: Record<keyof typeof c, string> = {
+      views: 'allow_views',
+      dislike: 'allow_dislike',
+      comments: 'allow_comments',
+      publicComments: 'allow_public_comments',
+      privateComments: 'allow_private_comments',
+      share: 'allow_share',
+      download: 'allow_download',
+    };
+    for (const [key, column] of Object.entries(map)) {
+      const value = c[key as keyof typeof c];
+      if (value !== undefined) db.prepare(`UPDATE posts SET ${column} = ? WHERE id = ?`).run(value ? 1 : 0, row.id);
+    }
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.delete('/:id', (req, res) => {
+    const row = getRow(req);
+    if (row.author_id !== me(req)) throw new HttpError(403, 'You can only delete your own posts.');
+    db.prepare('DELETE FROM posts WHERE id = ?').run(row.id);
+    res.status(204).end();
+  });
+
+  /** value: 1 = like, -1 = dislike, 0 = clear. */
+  r.post('/:id/react', (req, res) => {
+    const row = getRow(req);
+    const { value } = z.object({ value: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }).parse(req.body);
+    if (value === -1 && !row.allow_dislike) throw new HttpError(400, 'Dislikes are turned off for this post.');
+    if (value === 0) {
+      db.prepare('DELETE FROM post_reactions WHERE post_id = ? AND user_id = ?').run(row.id, me(req));
+    } else {
+      db.prepare(
+        `INSERT INTO post_reactions (post_id, user_id, value) VALUES (?, ?, ?)
+         ON CONFLICT (post_id, user_id) DO UPDATE SET value = excluded.value, created_at = datetime('now')`,
+      ).run(row.id, me(req), value);
+      if (value === 1) notify(db, row.author_id, me(req), 'like', row.id);
+    }
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.post('/:id/view', (req, res) => {
+    const row = getRow(req);
+    if (row.author_id !== me(req)) db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
+    res.status(204).end();
+  });
+
+  r.put('/:id/save', (req, res) => {
+    const row = getRow(req);
+    const { category } = z.object({ category: z.string().trim().min(1).max(40).default('Save for later') }).parse(req.body ?? {});
+    db.prepare(
+      `INSERT INTO saved_posts (user_id, post_id, category) VALUES (?, ?, ?)
+       ON CONFLICT (user_id, post_id) DO UPDATE SET category = excluded.category`,
+    ).run(me(req), row.id, category);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.delete('/:id/save', (req, res) => {
+    const row = getRow(req);
+    db.prepare('DELETE FROM saved_posts WHERE user_id = ? AND post_id = ?').run(me(req), row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.get('/:id/comments', (req, res) => {
+    const row = getRow(req);
+    const comments = db
+      .prepare(
+        `SELECT c.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status
+         FROM comments c JOIN users u ON u.id = c.author_id
+         WHERE c.post_id = ?1 AND ${PRIVATE_COMMENT_FILTER}
+           AND c.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
+         ORDER BY c.id`,
+      )
+      .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; author_id: number; created_at: string })[];
+    res.json({
+      comments: comments.map((c) => ({
+        id: c.id,
+        parentId: c.parent_id,
+        body: c.body,
+        isPrivate: !!c.is_private,
+        createdAt: c.created_at,
+        author: authorView(c),
+        isMine: c.author_id === me(req),
+      })),
+    });
+  });
+
+  r.post('/:id/comments', (req, res) => {
+    const row = getRow(req);
+    const input = commentSchema.parse(req.body);
+    if (!row.allow_comments) throw new HttpError(400, 'Comments are turned off for this post.');
+    if (input.isPrivate && !row.allow_private_comments) throw new HttpError(400, 'Private comments are turned off.');
+    if (!input.isPrivate && !row.allow_public_comments) throw new HttpError(400, 'Only private comments are allowed here.');
+
+    let parentAuthor: number | undefined;
+    if (input.parentId) {
+      const parent = db.prepare('SELECT author_id FROM comments WHERE id = ? AND post_id = ?').get(input.parentId, row.id) as
+        | { author_id: number }
+        | undefined;
+      if (!parent) throw new HttpError(400, 'The comment you replied to no longer exists.');
+      parentAuthor = parent.author_id;
+    }
+    const { lastInsertRowid } = db
+      .prepare('INSERT INTO comments (post_id, author_id, parent_id, body, is_private) VALUES (?, ?, ?, ?, ?)')
+      .run(row.id, me(req), input.parentId ?? null, input.body, input.isPrivate ? 1 : 0);
+    notify(db, row.author_id, me(req), 'comment', row.id);
+    if (parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
+    res.status(201).json({ id: Number(lastInsertRowid) });
+  });
+
+  r.delete('/:id/comments/:commentId', (req, res) => {
+    const row = getRow(req);
+    // Comment authors and post authors may delete.
+    const { changes } = db
+      .prepare('DELETE FROM comments WHERE id = ? AND post_id = ? AND (author_id = ? OR ? = ?)')
+      .run(Number(req.params.commentId), row.id, me(req), row.author_id, me(req));
+    if (!changes) throw new HttpError(404, 'Comment not found.');
+    res.status(204).end();
+  });
+
+  return r;
+}
+
+export function searchRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+  r.get('/', (req, res) => {
+    const q = String(req.query.q ?? '').trim();
+    if (q.length < 1) {
+      res.json({ users: [], hashtags: [], posts: [] });
+      return;
+    }
+    const like = `%${q.replace(/^[@#]/, '').replace(/[%_]/g, (m) => `\\${m}`)}%`;
+    const users = db
+      .prepare(
+        `SELECT * FROM users WHERE verified = 1 AND (snapname LIKE ?1 ESCAPE '\\' OR first_name || ' ' || last_name LIKE ?1 ESCAPE '\\'
+           OR nickname LIKE ?1 ESCAPE '\\' OR native_name LIKE ?1 ESCAPE '\\')
+           AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+         LIMIT 20`,
+      )
+      .all(like, me(req)) as unknown as UserRow[];
+    const hashtags = db
+      .prepare(`SELECT tag, COUNT(*) count FROM post_hashtags WHERE tag LIKE ? ESCAPE '\\' GROUP BY tag ORDER BY count DESC LIMIT 10`)
+      .all(like);
+    // NOT_BLOCKED binds the viewer as ?1, so the search term goes in ?2.
+    const posts = loadPosts(db, me(req), `(p.body LIKE ?2 ESCAPE '\\' OR p.title LIKE ?2 ESCAPE '\\') AND ${NOT_BLOCKED}`, [like]);
+    res.json({ users: users.map(authorView), hashtags, posts });
+  });
+  return r;
+}
