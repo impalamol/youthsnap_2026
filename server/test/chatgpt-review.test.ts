@@ -117,13 +117,16 @@ test('a post that is sent twice is there once', async () => {
   const [one, two] = [await send(a), await send(a)];
   assert.deepEqual([one.status, two.status, one.body.post.id], [201, 201, two.body.post.id]);
   assert.equal((await send(a, 'Other words')).status, 409);
+  const photo = (url: string) => call('POST', '/posts', { kind: 'photo', photos: [{ url: '/uploads/1.jpg', aspect: 1 }, { url, aspect: 1 }], clientKey: 'phone-key-2' }, a.token);
+  assert.deepEqual([(await photo('/uploads/2.jpg')).status, (await photo('/uploads/2.jpg')).status, (await photo('/uploads/3.jpg')).status], [201, 201, 409]);
   assert.notEqual((await send(b)).body.post.id, one.body.post.id);
 });
 
-test('files open only with a signed link, for a day or two', async () => {
+test('files open only with a signed link, for a day or two', async (t) => {
   const uploadDir = mkdtempSync(join(tmpdir(), 'ys-'));
   writeFileSync(join(uploadDir, 'secret.jpg'), 'picture');
   const server = createApp(db, { uploadDir, signMedia: true, sendOtp: () => {} }).listen(0);
+  t.after(() => server.close());
   await new Promise((r) => server.once('listening', r));
   const base = `http://localhost:${(server.address() as AddressInfo).port}`;
   const a = await register('Asha');
@@ -147,5 +150,4 @@ test('files open only with a signed link, for a day or two', async () => {
   assert.equal((db.prepare('SELECT media_url u FROM posts WHERE id = ?').get(post.id) as { u: string }).u, '/uploads/secret.jpg');
   const covers = (await ask('PATCH', '/users/me', { coverUrls: [link], avatarUrl: link })).body.user;
   assert.deepEqual([await open(covers.coverUrls[0]), await open(covers.avatarUrl)], [200, 200]);
-  server.close();
 });

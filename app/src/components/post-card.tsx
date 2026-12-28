@@ -1,6 +1,7 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Text } from '@/components/text';
@@ -458,6 +459,11 @@ export function FeedVideo({ uri, aspect }: { uri: string; aspect?: number | null
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
   });
+  // Goes quiet when another page is opened over it.
+  const focused = useIsFocused();
+  useEffect(() => {
+    if (!focused) player.pause();
+  }, [focused, player]);
   return (
     <View style={[styles.video, { backgroundColor: aspect ? t.surface : '#000', aspectRatio: aspect ? Math.min(1.91, Math.max(0.67, aspect)) : 0.8 }]}>
       <VideoView player={player} style={VIDEO_FILL} contentFit={aspect ? 'cover' : 'contain'} nativeControls surfaceType="textureView" />

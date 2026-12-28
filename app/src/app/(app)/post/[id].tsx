@@ -25,6 +25,7 @@ export default function PostScreen() {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [isPrivate, setPrivate] = useState(false);
+  const [mayPrivate, setMayPrivate] = useState(true);
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [sending, setSending] = useState(false);
 
@@ -35,7 +36,10 @@ export default function PostScreen() {
   }, []);
 
   const loadComments = useCallback(
-    () => get<{ comments: Comment[] }>(`/posts/${id}/comments`).then((r) => setComments(r.comments)),
+    () => get<{ comments: Comment[]; canCommentPrivately: boolean }>(`/posts/${id}/comments`).then((r) => {
+      setComments(r.comments);
+      setMayPrivate(r.canCommentPrivately);
+    }),
     [id],
   );
 
@@ -98,7 +102,7 @@ export default function PostScreen() {
   const repliesOf = (cid: number) => comments.filter((c) => c.parentId === cid);
   const answerInVerse = post.format === 'poem' && !replyTo;
   const ready = answerInVerse ? text.split('\n').filter((line) => line.trim()).length >= 2 : !!text.trim();
-  const canComment = post.controls.comments && (post.controls.publicComments || post.controls.privateComments);
+  const canComment = post.controls.comments && (post.controls.publicComments || (post.controls.privateComments && mayPrivate));
 
   return (
     <KeyboardScreen>
@@ -140,7 +144,7 @@ export default function PostScreen() {
             )}
             <View style={{ flexDirection: 'row', gap: Spacing.two }}>
               {post.controls.publicComments && <Chip label="🌍 Public" selected={!isPrivate} onPress={() => setPrivate(false)} />}
-              {post.controls.privateComments && <Chip label="🔒 Private" selected={isPrivate} onPress={() => setPrivate(true)} />}
+              {post.controls.privateComments && mayPrivate && <Chip label="🔒 Private" selected={isPrivate} onPress={() => setPrivate(true)} />}
             </View>
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
               <ComposerInput

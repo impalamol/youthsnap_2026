@@ -8,7 +8,7 @@ import { Rise, useGrow, useSettled } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
 import { AppText, Column, ErrorBanner, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
-import { api, mediaUri } from '@/lib/api';
+import { api, photoUri } from '@/lib/api';
 import { compact } from '@/lib/format';
 import { tick } from '@/lib/touch';
 import type { Post } from '@/lib/types';
@@ -52,6 +52,7 @@ export function PostGrid({
   return (
     <>
     <FlatList
+      windowSize={7}
       data={feed.posts}
       numColumns={COLUMNS}
       keyExtractor={(p) => String(p.id)}
@@ -103,7 +104,7 @@ function Tile({ post, place, onHold }: { post: Post; place: number | null; onHol
   const isVideo = post.kind === 'video';
   const color = isVideo ? '#17191C' : t.surface;
   const open = () =>
-    grow(tile.current, { from: color, to: t.background, corner: 0, image: isVideo ? undefined : mediaUri(post.mediaUrl) }, () =>
+    grow(tile.current, { from: color, to: t.background, corner: 0, image: isVideo ? undefined : photoUri(post.mediaUrl, 'tile') }, () =>
       router.push({ pathname: '/post/[id]', params: { id: post.id, grown: '1' } }),
     );
   return (
@@ -133,7 +134,7 @@ function Tile({ post, place, onHold }: { post: Post; place: number | null; onHol
             </View>
           </>
         ) : (
-          <Image source={{ uri: mediaUri(post.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
+          <Image source={{ uri: photoUri(post.mediaUrl, 'tile') }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
         )}
         {post.pinned && <Icon name="push-pin-fill" size={16} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
         {(isVideo || post.photos.length > 1) && (

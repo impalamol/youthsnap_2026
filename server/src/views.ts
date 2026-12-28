@@ -1,6 +1,6 @@
 import type { DB } from './db.ts';
 import { AWARD_KINDS, type AwardKind } from './awards.ts';
-import { MIN_AGE, ageGroupOf, ageOn, type NotificationGroup } from './lib.ts';
+import { HttpError, MIN_AGE, adultBornBy, ageGroupOf, ageOn, type NotificationGroup } from './lib.ts';
 import { tagPermission } from './tags.ts';
 
 export interface UserRow {
@@ -145,13 +145,16 @@ export function canSeeAccount(db: DB, viewerId: number | undefined, u: UserRow) 
 
 export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
   const count = (sql: string) => (db.prepare(sql).get(u.id) as { n: number }).n;
+  // Teens write their school or town in a bio. To a stranger it looks empty, which gives nothing away.
+  const hidden = ageOn(u.dob) < 18 && !canSeeAccount(db, viewerId, u);
   return {
     id: u.id,
     ...authorView(u),
+    ...(hidden ? { activityStatus: 'available' } : {}),
     mood: canSeeAccount(db, viewerId, u) ? moodView(u) : null,
-    bio: u.bio,
+    bio: hidden ? '' : u.bio,
     joinedAt: u.created_at,
-    coverUrls: JSON.parse(u.cover_urls) as string[],
+    coverUrls: hidden ? [] : (JSON.parse(u.cover_urls) as string[]),
     /** Miss / Mr. titles won, latest first. */
     crowns: db
       .prepare('SELECT c.kind, e.category, substr(c.starts_at, 1, 4) year FROM contest_entries e JOIN contests c ON c.id = e.contest_id WHERE e.author_id = ? AND e.won = 1 ORDER BY c.id DESC LIMIT 5')
@@ -224,6 +227,19 @@ export const CAN_SEE_CHALLENGE = `(ch.author_id = ?1 OR (
 export function viewerAgeGroup(db: DB, viewerId: number) {
   return ageGroupOf((db.prepare('SELECT dob FROM users WHERE id = ?').get(viewerId) as { dob: string }).dob);
 }
+
+/** "13-17" is for teens themselves: a stranger must not be able to gather them, or learn who is one. */
+export function checkAgeGroup(db: DB, userId: number, chosen: string) {
+  if (chosen === '13-17' && viewerAgeGroup(db, userId) !== '13-17') throw new HttpError(403, 'Only people aged 13 to 17 can start something for that age group.');
+}
+
+/**
+ * Whether the viewer (?1) may come across user `u` in lists. Adults don't get teens they have nothing to do with.
+ * Someone who knows the exact SnapName still finds the profile.
+ */
+export const MAY_COME_ACROSS = `(u.dob <= ${adultBornBy()}
+  OR (SELECT dob FROM users WHERE id = ?1) > ${adultBornBy()}
+  OR EXISTS (SELECT 1 FROM follows f WHERE (f.follower_id = ?1 AND f.followee_id = u.id) OR (f.follower_id = u.id AND f.followee_id = ?1)))`;
 
 interface SurveyView {
   options: { id: number; label: string; votes: number | null }[];

@@ -12,7 +12,7 @@ import { timeAgo } from '@/lib/format';
 import type { Author } from '@/lib/types';
 
 interface Report {
-  type: 'user' | 'post' | 'comment' | 'discussion' | 'discussion_reply' | 'story' | 'challenge' | 'contest_entry';
+  type: 'user' | 'post' | 'comment' | 'discussion' | 'discussion_reply' | 'story' | 'challenge' | 'contest_entry' | 'story_reply' | 'message';
   id: number;
   people: number;
   latest: string;
@@ -34,8 +34,10 @@ const TYPE: Record<Report['type'], string> = {
   story: 'Story',
   challenge: 'Challenge',
   contest_entry: 'Miss / Mr. contest entry',
+  story_reply: 'Reply to a story',
+  message: 'Private message',
 };
-const isPhoto = (url: string) => /\.(jpe?g|png|gif|webp)$/i.test(url) || url.startsWith('http');
+const isPhoto = (url: string) => /\.(jpe?g|png|gif|webp)(\?|$)/i.test(url) || url.startsWith('http');
 
 /** For YouthSnap's own team: reports, feedback and suspended accounts. */
 export default function AdminScreen() {

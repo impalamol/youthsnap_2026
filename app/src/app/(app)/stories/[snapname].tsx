@@ -9,6 +9,7 @@ import { PersonName } from '@/components/person-name';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { ReportLink } from '@/components/report-link';
 import { Sheet } from '@/components/sheet';
 import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Avatar } from '@/components/ui';
@@ -26,6 +27,8 @@ interface Activity {
   replies: { id: number; body: string; createdAt: string; user: Author }[];
 }
 
+const REPORT_REASONS = ['Nudity or sexual content', 'Bullying or hate', 'Violence or danger', 'Harms a child', 'Spam or fraud'];
+
 export default function StoryViewer() {
   // `highlight` shows one of the person's highlights instead of their current stories.
   const { snapname, queue, highlight } = useLocalSearchParams<{ snapname: string; queue?: string; highlight?: string }>();
@@ -35,6 +38,7 @@ export default function StoryViewer() {
   const [muted, setMuted] = useState(START_MUTED);
   const [reply, setReply] = useState('');
   const [replyFocused, setReplyFocused] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
   const [activityOpen, setActivityOpen] = useState(false);
@@ -59,7 +63,7 @@ export default function StoryViewer() {
   const story = stories[progress.index] as Story | undefined;
   const finished = data !== null && progress.index >= stories.length;
   const focused = useIsFocused();
-  const paused = !focused || held || replyFocused || activityOpen || !story;
+  const paused = !focused || held || replyFocused || activityOpen || reporting || !story;
 
   // Leave when the last story ends: continue to the next person in the tray, or close.
   useEffect(() => {
@@ -103,6 +107,15 @@ export default function StoryViewer() {
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'Reply not sent.');
     }
+    setTimeout(() => setToast(null), 2000);
+  };
+
+  const report = async (reason: string) => {
+    if (!story) return;
+    await post('/reports', { targetType: 'story', targetId: story.id, reason }).then(
+      () => setToast('Reported. Thank you.'),
+      () => setToast('Not sent. Try again.'),
+    );
     setTimeout(() => setToast(null), 2000);
   };
 
@@ -203,6 +216,11 @@ export default function StoryViewer() {
                 <Icon name="trash" size={20} color="#fff" />
               </Pressable>
             )}
+            {!story.isAuthor && (
+              <Pressable onPress={() => setReporting(true)} hitSlop={10} accessibilityLabel="Report story">
+                <Icon name="flag" size={20} color="#fff" />
+              </Pressable>
+            )}
             <Pressable
               onPress={() => (router.canGoBack() ? goBack() : router.replace('/'))}
               hitSlop={10}
@@ -253,6 +271,12 @@ export default function StoryViewer() {
           )}
         </View>
 
+      <Sheet
+        visible={reporting}
+        onClose={() => setReporting(false)}
+        title="Report this story"
+        actions={REPORT_REASONS.map((reason) => ({ label: reason, icon: 'flag' as const, destructive: true, onPress: () => report(reason) }))}
+      />
       <Sheet visible={activityOpen} onClose={() => setActivityOpen(false)} title="Story activity">
         <ScrollView style={{ maxHeight: 420 }}>
           {!activity ? (
@@ -268,6 +292,7 @@ export default function StoryViewer() {
                       <View style={{ flex: 1 }}>
                         <AppText variant="label">{displayName(r.user)}</AppText>
                         <AppText variant="small">{r.body}</AppText>
+                        <ReportLink type="story_reply" id={r.id} />
                       </View>
                     </View>
                   ))}

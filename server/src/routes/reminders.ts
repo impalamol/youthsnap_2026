@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, me, notify, requireAuth } from '../lib.ts';
-import { authorView, type UserRow } from '../views.ts';
+import { MAY_COME_ACROSS, authorView, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
 
 const MAX_REMINDERS = 200;
@@ -60,7 +60,13 @@ export function fireReminders(db: DB, userId: number, now = Date.now()) {
     .all(userId, now) as unknown as (ReminderRow & { next_at: number })[];
   if (!due.length) return;
   tx(db, () => {
+    const getUser = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow;
     for (const r of due) {
+      // They may have blocked or unfollowed each other since.
+      if (r.owner_id !== userId && messagingBlockReason(db, getUser(r.owner_id), getUser(userId)) !== null) {
+        db.prepare('DELETE FROM reminder_people WHERE reminder_id = ? AND user_id = ?').run(r.id, userId);
+        continue;
+      }
       db.prepare("INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?, ?, 'reminder', ?)").run(userId, r.owner_id, r.id);
       db.prepare('UPDATE reminder_people SET next_at = ? WHERE reminder_id = ? AND user_id = ?').run(
         r.yearly ? nextYearly(r.remind_at, now + 1) : null,
@@ -80,8 +86,14 @@ export function reminderRoutes(db: DB) {
     // A yearly event shows its next date, and stays on the day itself.
     const eventAt = x.yearly ? nextYearly(x.event_at, Date.now() - 24 * 60 * 60_000) : x.event_at;
     const people = db
-      .prepare('SELECT u.* FROM reminder_people p JOIN users u ON u.id = p.user_id WHERE p.reminder_id = ? AND p.user_id != ? ORDER BY u.first_name')
-      .all(x.id, x.owner_id) as unknown as UserRow[];
+      .prepare(
+        // Guests don't learn about each other across a block, or when one is a teen the other has nothing to do with.
+        `SELECT u.* FROM reminder_people p JOIN users u ON u.id = p.user_id
+         WHERE p.reminder_id = ?2 AND p.user_id != ?3 AND (u.id = ?1 OR ?1 = ?3 OR (${MAY_COME_ACROSS}
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))
+         ORDER BY u.first_name`,
+      )
+      .all(viewerId, x.id, x.owner_id) as unknown as UserRow[];
     return {
       id: x.id,
       kind: x.kind,
@@ -129,7 +141,10 @@ export function reminderRoutes(db: DB) {
     for (const snapname of new Set(people)) {
       const user = db.prepare('SELECT * FROM users WHERE snapname = ? AND verified = 1').get(snapname) as UserRow | undefined;
       // Tagging someone reaches them directly, so it follows the messaging rules (blocks, teen safety).
-      if (!user || (!current.has(user.id) && messagingBlockReason(db, owner, user) !== null)) throw new HttpError(400, `You can’t add @${snapname}.`);
+      const allowed = user && messagingBlockReason(db, owner, user) === null;
+      // Someone who was in it and may not be reached any more drops out quietly.
+      if (user && !allowed && current.has(user.id) && user.id !== owner.id) continue;
+      if (!user || !allowed) throw new HttpError(400, `You can’t add @${snapname}.`);
       wanted.add(user.id);
     }
     const nextAt = remindAt > Date.now() ? remindAt : null;

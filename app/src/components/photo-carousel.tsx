@@ -20,7 +20,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Radius, useTheme } from '@/constants/theme';
-import { mediaUri } from '@/lib/api';
+import { photoUri } from '@/lib/api';
 import type { PostPhoto } from '@/lib/types';
 
 const DOUBLE_TAP_MS = 280;
@@ -64,6 +64,11 @@ export function PhotoCarousel({
   const side = (width - card) / 2;
   const height = card / clampAspect(photos[0].aspect);
   const [index, setIndex] = useState(0);
+  const [seen, setSeen] = useState(0);
+  const show = (i: number) => {
+    setIndex(i);
+    setSeen((s) => Math.max(s, i));
+  };
   const scroller = useRef<ScrollView>(null);
 
   /** Where the swipe is, counted in photos: 1.5 is halfway between the second and the third. */
@@ -75,7 +80,7 @@ export function PhotoCarousel({
   useAnimatedReaction(
     () => Math.min(last, Math.max(0, Math.round(place.get()))),
     (now, before) => {
-      if (before !== null && now !== before) scheduleOnRN(setIndex, now);
+      if (before !== null && now !== before) scheduleOnRN(show, now);
     },
     [last],
   );
@@ -98,7 +103,7 @@ export function PhotoCarousel({
       {!many && (
         // Needs no measuring and no scrolling: always exactly as wide as the post.
         <Pressable onPress={() => onPress(0)} accessibilityHint="Double tap to like" style={{ width: '100%', aspectRatio: clampAspect(photos[0].aspect), backgroundColor: t.surface }}>
-          <Image source={{ uri: mediaUri(photos[0].url)! }} style={styles.full} contentFit="cover" transition={200} accessibilityLabel={label} />
+          <Image source={{ uri: photoUri(photos[0].url, 'screen')! }} style={styles.full} contentFit="cover" transition={200} accessibilityLabel={label} />
         </Pressable>
       )}
       {many && <Animated.ScrollView
@@ -116,7 +121,8 @@ export function PhotoCarousel({
         {photos.map((photo, i) => (
           <Card
             key={photo.url + i}
-            uri={mediaUri(photo.url)!}
+            // Loaded when it is next, and kept from then on.
+            uri={i <= seen + 1 ? photoUri(photo.url, 'screen')! : null}
             at={i}
             place={place}
             width={card}
@@ -167,7 +173,7 @@ function Card({
   hint,
   onPress,
 }: {
-  uri: string;
+  uri: string | null;
   at: number;
   place: SharedValue<number>;
   width: number;
@@ -205,7 +211,7 @@ function Card({
       <Pressable {...press} style={[styles.card, { borderColor: t.surface, backgroundColor: t.surfaceStrong }]}>
         {/* Wider than the card, so its edges never show while it drifts. */}
         <Animated.View style={[{ width: width + 2 * DRIFT, height, marginLeft: -DRIFT }, photo]}>
-          <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" transition={200} accessibilityLabel={label} />
+          <Image source={uri ? { uri } : null} style={{ flex: 1 }} contentFit="cover" transition={200} accessibilityLabel={label} />
         </Animated.View>
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.surface }, shade]} pointerEvents="none" />
       </Pressable>

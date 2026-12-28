@@ -57,6 +57,7 @@ export default function ChatScreen() {
   const [chat, setChat] = useState<ChatState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reported, setReported] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
@@ -136,6 +137,12 @@ export default function ChatScreen() {
   };
   const unsend = (m: ChatMessage) =>
     change(() => api('DELETE', `/messages/${id}/${m.id}`));
+
+  const report = (m: ChatMessage) =>
+    post('/reports', { targetType: 'message', targetId: m.id, reason: 'Reported message' }).then(
+      () => setReported(true),
+      () => setError('The report was not sent. Try again.'),
+    );
 
   const send = () => {
     const body = text.trim();
@@ -356,7 +363,9 @@ export default function ChatScreen() {
             ? [
                 ...(chat.canSend ? [{ label: 'Reply', icon: 'chat-circle' as const, onPress: () => setReplyTo(held) }] : []),
                 ...(held.body ? [{ label: 'Copy', icon: 'copy' as const, onPress: () => copy(held.body) }] : []),
-                ...(held.isMine ? [{ label: 'Unsend for both of you', icon: 'trash' as const, destructive: true, onPress: () => unsend(held) }] : []),
+                ...(held.isMine
+                  ? [{ label: 'Unsend for both of you', icon: 'trash' as const, destructive: true, onPress: () => unsend(held) }]
+                  : [{ label: 'Report', icon: 'flag' as const, destructive: true, onPress: () => report(held) }]),
               ]
             : []
         }>
@@ -374,6 +383,9 @@ export default function ChatScreen() {
             ))}
           </View>
         )}
+      </Sheet>
+      <Sheet visible={reported} onClose={() => setReported(false)} title="Reported. Thank you.">
+        <AppText color="textSecondary">We’ll look at this message. {displayName(chat.with)} isn’t told. You can also block them on their profile.</AppText>
       </Sheet>
       <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
         <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityLabel="Close photo">

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ageOn, containsWord } from '../src/lib.ts';
-import { base, call, db, register } from './helpers.ts';
+import { base, call, db, register, yearsAgo } from './helpers.ts';
 
 type User = Awaited<ReturnType<typeof register>>;
 const addPost = async (u: User) => (await call('POST', '/posts', { kind: 'text', body: 'hello' }, u.token)).body.post.id as number;
@@ -89,4 +89,32 @@ test('deleting an account needs the password and removes its content and files, 
   assert.notEqual((await fetch(base + own)).status, 200);
   assert.equal((await fetch(base + shared)).status, 200);
   assert.deepEqual(db.prepare('PRAGMA foreign_key_check').all(), []);
+});
+
+test('adults can’t gather, find or recognise teens they have nothing to do with', async () => {
+  const [teen, friend, adult] = [await register('Zoya', yearsAgo(15)), await register('Zubin', yearsAgo(16)), await register('Zorawar')];
+  await call('PATCH', '/users/me', { isPrivate: false }, teen.token);
+  const topic = { kind: 'general', topic: 'Life at school', ageGroup: '13-17' };
+  const challenge = { title: 'Dance', description: 'Show it', hashtags: 'dance', type: 'any', days: 3, ageGroup: '13-17' };
+  assert.deepEqual([(await call('POST', '/discussions', topic, adult.token)).status, (await call('POST', '/discussions', topic, teen.token)).status], [403, 201]);
+  assert.deepEqual([(await call('POST', '/challenges', challenge, adult.token)).status, (await call('POST', '/challenges', challenge, teen.token)).status], [403, 201]);
+
+  const names = (body: { users: { snapname: string }[] }) => body.users.map((u) => u.snapname);
+  const search = async (u: { token: string }, q: string) => names((await call('GET', `/search?q=${q}`, undefined, u.token)).body);
+  const suggested = async (u: { token: string }) => names((await call('GET', '/users/suggestions', undefined, u.token)).body);
+  assert.ok(!(await search(adult, 'Zo')).includes(teen.snapname));
+  assert.ok((await search(adult, teen.snapname)).includes(teen.snapname)); // knows the exact name
+  assert.ok((await search(friend, 'Zo')).includes(teen.snapname));
+  assert.ok((await search(friend, 'Zo')).includes(adult.snapname));
+  assert.ok(!(await suggested(adult)).some((s) => s === teen.snapname || s === friend.snapname));
+  assert.ok((await suggested(friend)).includes(teen.snapname));
+
+  // The refusal is the same as after a block, so it says nothing about their age.
+  const other = await register('Zara');
+  await call('POST', `/users/${adult.snapname}/block`, {}, other.token);
+  const refusal = async (u: { snapname: string }) => (await call('POST', `/messages/with/${u.snapname}`, {}, adult.token)).body.error;
+  assert.equal(await refusal(teen), await refusal(other));
+
+  await call('POST', `/users/${adult.snapname}/follow`, {}, teen.token);
+  assert.ok((await search(adult, 'Zo')).includes(teen.snapname));
 });

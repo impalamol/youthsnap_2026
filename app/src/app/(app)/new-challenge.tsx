@@ -132,7 +132,7 @@ export default function NewChallengeScreen() {
           )}
           {(official || audience !== 'selected') && (
             <Group label="Age group">
-              {AGES.map((a) => (
+              {AGES.filter((a) => a !== '13-17' || me.isMinor).map((a) => (
                 <Chip key={a} label={a === 'all' ? 'All' : a} selected={ageGroup === a} onPress={() => setAgeGroup(a)} />
               ))}
             </Group>

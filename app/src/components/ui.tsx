@@ -5,7 +5,7 @@ import { ActivityIndicator, Pressable, StyleSheet, Switch, View, type StyleProp,
 import { Text, TextInput } from '@/components/text';
 import { Icon, type IconName } from '@/components/icon';
 import { LogoColors, Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
-import { mediaUri } from '@/lib/api';
+import { photoUri } from '@/lib/api';
 import { activity } from '@/lib/format';
 import type { Author } from '@/lib/types';
 
@@ -205,7 +205,7 @@ export function Avatar({ user, size = 40, showStatus }: { user: Pick<Author, 'na
   return (
     <View style={{ width: size, height: size }}>
       {user.avatarUrl ? (
-        <Image source={{ uri: mediaUri(user.avatarUrl) }} style={{ width: size, height: size, borderRadius: avatarRadius(size) }} contentFit="cover" />
+        <Image source={{ uri: photoUri(user.avatarUrl, 'tile') }} style={{ width: size, height: size, borderRadius: avatarRadius(size) }} contentFit="cover" />
       ) : (
         <View style={[styles.avatarFallback, { width: size, height: size, borderRadius: avatarRadius(size), backgroundColor: avatarColor(user.name) }]}>
           <Text style={{ color: '#101214', fontWeight: '600', fontSize: size * 0.34 }}>{initials}</Text>

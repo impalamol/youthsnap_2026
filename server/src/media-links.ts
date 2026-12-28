@@ -5,7 +5,7 @@ import { HttpError, UPLOAD_PATH } from './lib.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** The fields that hold files. Only these are signed: a text that looks like a file must not become a working link. */
-const FILE_FIELD = /(url|urls|cutout|media)$/i;
+const FILE_FIELD = /(url|urls|cutout|media|photo|photos)$/i;
 
 /**
  * Photos and videos open only with a signed link, and only people who may see a post get one. A link that was copied
@@ -54,6 +54,8 @@ export function mediaLinks(db: DB, now: () => number = Date.now) {
       res.status(403).json({ error: 'This link has expired.' });
       return;
     }
+    // A phone may keep a picture only as long as its link works, and nobody in between may keep it at all.
+    res.set('cache-control', `private, max-age=${Math.max(0, Math.floor((Number(req.query.d) * DAY_MS - now()) / 1000))}`);
     next();
   };
   return { sign, replacer, incoming, guard };

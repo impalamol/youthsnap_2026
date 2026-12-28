@@ -1,12 +1,13 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { watchFiles } from './old-files.ts';
 
 const REPORTS_TABLE = `
 CREATE TABLE IF NOT EXISTS reports (
   id          INTEGER PRIMARY KEY,
   reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry')),
+  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry', 'story_reply', 'message')),
   target_id   INTEGER NOT NULL,
   reason      TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'open',
@@ -665,6 +666,8 @@ function migrate(db: DB) {
   db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
   // Made by the app once per post, so sending again after a lost answer doesn't post twice.
   if (!hasColumn('posts', 'client_key')) db.exec('ALTER TABLE posts ADD COLUMN client_key TEXT');
+  // What was sent with that key, to tell a repeated post from a changed one.
+  if (!hasColumn('posts', 'client_hash')) db.exec('ALTER TABLE posts ADD COLUMN client_hash TEXT');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS posts_client_key ON posts(author_id, client_key) WHERE client_key IS NOT NULL');
   // An answer to a private comment is as private as the comment.
   db.exec('UPDATE comments SET is_private = 1 WHERE is_private = 0 AND parent_id IN (SELECT id FROM comments WHERE is_private = 1)');
@@ -681,7 +684,7 @@ function migrate(db: DB) {
 
   // SQLite can't alter a CHECK constraint, so rebuild `reports` when it predates the newer target types.
   const reports = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'reports'").get() as { sql: string };
-  if (!reports.sql.includes("'contest_entry'")) {
+  if (!reports.sql.includes("'story_reply'")) {
     tx(db, () => {
       db.exec('ALTER TABLE reports RENAME TO reports_old');
       db.exec(REPORTS_TABLE);
@@ -691,6 +694,7 @@ function migrate(db: DB) {
   }
   // After the table is rebuilt, or the index would be lost with the old one.
   db.exec('CREATE INDEX IF NOT EXISTS reports_target ON reports(target_type, target_id, status)');
+  watchFiles(db);
 }
 
 /** Runs fn inside a transaction, rolling back if it throws. */

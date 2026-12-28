@@ -26,15 +26,15 @@ export const tagsSchema = z
   .array(z.object({ snapname: z.string().max(30), isPrivate: z.boolean().default(false) }))
   .max(MAX_TAGS, `You can tag up to ${MAX_TAGS} people in a post.`);
 
-/** Makes `tags` the post's tags. People already tagged stay, even if they changed their permission since. Call inside a transaction. */
+/** Makes `tags` the post's tags. People already tagged stay, even if they changed their permission since, but a private tag needs their permission to become public. Call inside a transaction. */
 export function setPostTags(db: DB, postId: number, author: UserRow, tags: z.infer<typeof tagsSchema>) {
-  const current = new Set(
-    (db.prepare('SELECT user_id FROM post_tags WHERE post_id = ?').all(postId) as { user_id: number }[]).map((r) => r.user_id),
+  const current = new Map(
+    (db.prepare('SELECT user_id, is_private FROM post_tags WHERE post_id = ?').all(postId) as { user_id: number; is_private: number }[]).map((r) => [r.user_id, !!r.is_private]),
   );
   const wanted = new Map<number, boolean>();
   for (const tag of tags) {
     const user = db.prepare('SELECT * FROM users WHERE snapname = ?').get(tag.snapname) as UserRow | undefined;
-    if (!user || (!current.has(user.id) && !canTag(db, author, user))) throw new HttpError(400, `@${tag.snapname} can’t be tagged.`);
+    if (!user || ((!current.has(user.id) || (current.get(user.id) && !tag.isPrivate)) && !canTag(db, author, user))) throw new HttpError(400, `@${tag.snapname} can’t be tagged.`);
     wanted.set(user.id, tag.isPrivate);
   }
   db.prepare('DELETE FROM post_tags WHERE post_id = ?').run(postId);

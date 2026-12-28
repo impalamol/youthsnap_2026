@@ -8,6 +8,7 @@ import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
 import { mediaLinks } from './media-links.ts';
+import { smallPhotos } from './small-photos.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
@@ -60,7 +61,9 @@ export function createApp(db: DB, opts: AppOptions) {
     app.use(links.incoming);
     app.use('/uploads', links.guard);
   }
+  app.use('/uploads', smallPhotos(opts.uploadDir));
   app.use('/uploads', express.static(opts.uploadDir, { maxAge: '7d' }));
+  app.get('/uploads/:name', (_req, res) => void res.status(404).json({ error: 'Not found.' }));
   app.use(authenticate(db));
   app.use(writeLimits());
 
@@ -87,7 +90,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/admin', adminRoutes(db, opts.uploadDir));
   app.use('/reports', reportRoutes(db));
   app.use('/feedback', feedbackRoutes(db));
-  app.use('/uploads', uploadRoutes(opts.uploadDir));
+  app.use('/uploads', uploadRoutes(db, opts.uploadDir));
 
   app.use((_req, res) => res.status(404).json({ error: 'Not found.' }));
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {

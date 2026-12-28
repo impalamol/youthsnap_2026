@@ -97,6 +97,10 @@ export function PostList({
   return (
     <FlatList
       ref={list}
+      // Two screens before and after: every video further away gives its player back, which a cheap phone needs.
+      windowSize={5}
+      initialNumToRender={3}
+      maxToRenderPerBatch={3}
       onViewableItemsChanged={onViewableItemsChanged}
       viewabilityConfig={VIEWABILITY}
       onScrollToIndexFailed={({ averageItemLength, index }) => list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })}

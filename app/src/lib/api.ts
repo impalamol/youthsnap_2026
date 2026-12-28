@@ -94,6 +94,12 @@ export function mediaUri(url: string | null | undefined): string | undefined {
   return url.startsWith('/') ? API_URL + url : url;
 }
 
+/** A smaller copy of an uploaded photo: `tile` for grids, `screen` for a photo as wide as the phone. */
+export function photoUri(url: string | null | undefined, size: 'tile' | 'screen'): string | undefined {
+  const uri = mediaUri(url);
+  return uri && url!.startsWith('/uploads/') ? `${uri}${uri.includes('?') ? '&' : '?'}w=${size === 'tile' ? 400 : 1080}` : uri;
+}
+
 interface PickedMedia {
   uri: string;
   type?: string | null;

@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { UPLOAD_PATH, HttpError, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
+import { messagingBlockReason } from './messages.ts';
 import { authorView, canSeeAccount, type UserRow } from '../views.ts';
 
 /** Spec: each photo shows for 10 seconds; a video story can be at most 45 seconds. */
@@ -84,6 +85,12 @@ export function storyRoutes(db: DB) {
     return row;
   };
 
+  /** A reply reaches the author directly, so it follows the messaging rules (blocks, teen safety). */
+  const canReply = (authorId: number, viewerId: number) => {
+    const [viewer, author] = [viewerId, authorId].map((id) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow);
+    return messagingBlockReason(db, viewer, author) === null;
+  };
+
   const storyView = (s: StoryRow, viewerId: number) => {
     const isAuthor = s.author_id === viewerId;
     const count = (sql: string) => (db.prepare(sql).get(s.id) as { n: number }).n;
@@ -97,7 +104,7 @@ export function storyRoutes(db: DB) {
       createdAt: s.created_at,
       expiresAt: s.expires_at,
       allowLikes: !!s.allow_likes,
-      allowComments: !!s.allow_comments,
+      allowComments: !!s.allow_comments && (isAuthor || canReply(s.author_id, viewerId)),
       isAuthor,
       seen: isAuthor || !!db.prepare('SELECT 1 FROM story_views WHERE story_id = ? AND viewer_id = ?').get(s.id, viewerId),
       liked: !!db.prepare('SELECT 1 FROM story_likes WHERE story_id = ? AND user_id = ?').get(s.id, viewerId),
@@ -280,6 +287,7 @@ export function storyRoutes(db: DB) {
     const s = getStory(req);
     if (!s.allow_comments) throw new HttpError(400, 'Replies are turned off for this story.');
     if (s.author_id === me(req)) throw new HttpError(400, "You can't reply to your own story.");
+    if (!canReply(s.author_id, me(req))) throw new HttpError(403, 'You can’t reply to this story.');
     const { body } = z.object({ body: z.string().trim().min(1).max(500) }).parse(req.body);
     db.prepare('INSERT INTO story_comments (story_id, author_id, body) VALUES (?, ?, ?)').run(s.id, me(req), body);
     notify(db, s.author_id, me(req), 'story_reply', s.id);

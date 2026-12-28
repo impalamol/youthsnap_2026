@@ -7,7 +7,8 @@ import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, ageGroupOf, me, notify, requireAuth, type AgeGroup } from '../lib.ts';
 import { removeHiddenDetails } from '../media-privacy.ts';
-import { authorView, viewerAgeGroup, type UserRow } from '../views.ts';
+import { noteUpload } from '../old-files.ts';
+import { authorView, checkAgeGroup, viewerAgeGroup, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
 import { fireReminders } from './reminders.ts';
 
@@ -121,6 +122,7 @@ export function discussionRoutes(db: DB) {
         invite: inviteSchema.default([]),
       })
       .parse(req.body);
+    checkAgeGroup(db, me(req), input.ageGroup);
     const id = tx(db, () => {
       const { lastInsertRowid } = db
         .prepare(
@@ -247,11 +249,23 @@ export function reportRoutes(db: DB) {
   r.post('/', (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry']),
+        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry', 'story_reply', 'message']),
         targetId: z.number().int(),
         reason: z.string().trim().min(3).max(500),
       })
       .parse(req.body);
+    // Private words can only be reported by someone who got them. They go with the report: the sender may take them back.
+    const words =
+      input.targetType === 'message'
+        ? db.prepare('SELECT m.body FROM messages m JOIN conversation_members c ON c.conversation_id = m.conversation_id AND c.user_id = ?1 WHERE m.id = ?2 AND m.sender_id != ?1')
+        : input.targetType === 'story_reply'
+          ? db.prepare('SELECT c.body FROM story_comments c JOIN stories s ON s.id = c.story_id AND s.author_id = ?1 WHERE c.id = ?2')
+          : null;
+    if (words) {
+      const row = words.get(me(req), input.targetId) as { body: string } | undefined;
+      if (!row) throw new HttpError(404, 'This message is gone.');
+      if (row.body) input.reason += `: “${row.body.slice(0, 1000)}”`;
+    }
     db.prepare('INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (?, ?, ?, ?)').run(
       me(req),
       input.targetType,
@@ -296,7 +310,7 @@ const MEDIA_TYPES: Record<string, string> = {
 };
 
 /** Local-disk uploads for development. Swap for S3 / Cloudflare R2 with signed URLs in production. */
-export function uploadRoutes(uploadDir: string) {
+export function uploadRoutes(db: DB, uploadDir: string) {
   const upload = multer({
     storage: multer.diskStorage({
       destination: uploadDir,
@@ -318,6 +332,7 @@ export function uploadRoutes(uploadDir: string) {
       await unlink(req.file.path).catch(() => {});
       throw new HttpError(400, 'That file looks damaged. Try another one.');
     }
+    noteUpload(db, `/uploads/${req.file.filename}`);
     res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
   });
   return r;

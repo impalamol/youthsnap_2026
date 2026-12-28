@@ -3,3 +3,5 @@ data
 uploads
 .env
 models/*.onnx
+uploads-small
+uploads-removed

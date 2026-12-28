@@ -2,7 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
-import { CAN_SEE_CHALLENGE, authorView, loadPost, viewerAgeGroup, type UserRow } from '../views.ts';
+import { CAN_SEE_CHALLENGE, authorView, checkAgeGroup, loadPost, viewerAgeGroup, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
 
 interface ChallengeRow {
@@ -123,6 +123,7 @@ export function challengeRoutes(db: DB) {
       return user;
     });
 
+    if (!input.official && input.audience !== 'selected') checkAgeGroup(db, creator.id, input.ageGroup);
     const id = tx(db, () => {
       const { lastInsertRowid } = db
         .prepare(

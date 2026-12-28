@@ -94,7 +94,7 @@ export default function NewDiscussionScreen() {
             {category === 'Age Group' && (
               <>
                 <View style={styles.wrap}>
-                  {AGE_GROUPS.map((g) => (
+                  {AGE_GROUPS.filter((g) => g !== '13-17' || me.isMinor).map((g) => (
                     <Chip key={g} label={g} selected={ageGroup === g} onPress={() => setAgeGroup(g)} />
                   ))}
                 </View>

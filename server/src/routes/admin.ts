@@ -16,6 +16,8 @@ const TARGETS = {
   story: { table: 'stories', text: 'x.caption', media: 'x.media_url' },
   challenge: { table: 'challenges', text: "x.title || ' ' || x.description", media: 'x.media_url' },
   contest_entry: { table: 'contest_entries', text: "'Miss / Mr. contest entry'", media: 'COALESCE((SELECT url FROM contest_photos WHERE entry_id = x.id ORDER BY id LIMIT 1), u.avatar_url)' },
+  story_reply: { table: 'story_comments', text: 'x.body', media: 'NULL' },
+  message: { table: 'messages', text: 'x.body', media: 'x.media_url' },
   user: { table: 'users', text: "COALESCE(x.bio, '')", media: 'x.avatar_url' },
 } as const;
 type TargetType = keyof typeof TARGETS;
@@ -28,7 +30,7 @@ export function adminRoutes(db: DB, uploadDir: string) {
 
   const load = (type: TargetType, id: number) => {
     const { table, text, media } = TARGETS[type];
-    const author = type === 'user' ? 'x.id' : 'x.author_id';
+    const author = type === 'user' ? 'x.id' : type === 'message' ? 'x.sender_id' : 'x.author_id';
     return db
       .prepare(`SELECT ${text} target_text, ${media} target_media, u.* FROM ${table} x JOIN users u ON u.id = ${author} WHERE x.id = ?`)
       .get(id) as (UserRow & { target_text: string; target_media: string | null; suspended_until: string | null }) | undefined;
@@ -90,7 +92,9 @@ export function adminRoutes(db: DB, uploadDir: string) {
       );
       if (remove) {
         files.push(...photos.map((p) => p.url), ...(row!.media_url ? [String(row!.media_url)] : []));
-        db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(input.id);
+        // The empty row of a message stays, see messages.ts.
+        if (input.type === 'message') db.prepare("UPDATE messages SET kind = 'unsent', body = '', media_url = NULL, post_id = NULL, duration_ms = NULL, reply_to = NULL WHERE id = ?").run(input.id);
+        else db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(input.id);
         db.prepare("INSERT INTO notifications (user_id, actor_id, type) VALUES (?1, ?1, 'content_removed')").run(target!.id);
       }
       if (input.action === 'suspend') {

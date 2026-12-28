@@ -5,7 +5,7 @@ import { AppText } from '@/components/ui';
 import { post } from '@/lib/api';
 
 /** Small "Report" link for comments, discussions and replies. */
-export function ReportLink({ type, id }: { type: 'comment' | 'discussion' | 'discussion_reply' | 'contest_entry'; id: number }) {
+export function ReportLink({ type, id }: { type: 'comment' | 'discussion' | 'discussion_reply' | 'contest_entry' | 'story_reply'; id: number }) {
   const [state, setState] = useState<'idle' | 'sending' | 'done' | 'failed'>('idle');
   const report = async () => {
     setState('sending');

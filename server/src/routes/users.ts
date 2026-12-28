@@ -8,7 +8,8 @@ import { Limiter } from '../limits.ts';
 import { TAG_PERMISSIONS } from '../tags.ts';
 import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
 import { messagingBlockReason } from './messages.ts';
-import { ACTIVITY_STATUSES, MOODS, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
+import { UPLOAD_COLUMNS, isUsed } from '../old-files.ts';
+import { ACTIVITY_STATUSES, MOODS, CAN_SEE_POST, MAY_COME_ACROSS, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
 import { balanceOf } from '../wallet.ts';
 
 const updateSchema = z.object({
@@ -40,18 +41,6 @@ const professionalSchema = z.object({
   phone: optional(z.string().trim().regex(/^\+?[0-9 -]{8,16}$/, 'Enter a valid phone number.')),
   website: optional(z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(300)),
 });
-
-/** Every column that holds an uploaded file: table, column, and the owner's id column (or a way to reach it). */
-const UPLOAD_COLUMNS = [
-  ['users', 'avatar_url', 'id = ?'],
-  ['posts', 'media_url', 'author_id = ?'],
-  ['post_photos', 'url', 'post_id IN (SELECT id FROM posts WHERE author_id = ?)'],
-  ['stories', 'media_url', 'author_id = ?'],
-  ['challenges', 'media_url', 'author_id = ?'],
-  ['contest_photos', 'url', 'entry_id IN (SELECT id FROM contest_entries WHERE author_id = ?)'],
-  ['messages', 'media_url', 'sender_id = ?'],
-  ['famebox', 'cutout_url', 'user_id = ?'],
-] as const;
 
 export function userRoutes(db: DB, uploadDir: string) {
   const r = Router();
@@ -201,11 +190,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       db.prepare('DELETE FROM users WHERE id = ?').run(me(req));
     });
     for (const url of files) {
-      // Someone else's post can point at the same file, so only unused files are removed.
-      const used =
-        UPLOAD_COLUMNS.some(([table, column]) => db.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`).get(url)) ||
-        db.prepare('SELECT 1 FROM users, json_each(users.cover_urls) c WHERE c.value = ? LIMIT 1').get(url);
-      if (!used && UPLOAD_PATH.test(url)) rmSync(join(uploadDir, basename(url)), { force: true });
+      if (UPLOAD_PATH.test(url) && !isUsed(db, url)) rmSync(join(uploadDir, basename(url)), { force: true });
     }
     res.status(204).end();
   });
@@ -234,7 +219,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       db
         .prepare(
           `SELECT u.* FROM users u
-           WHERE u.id != ?1 AND u.verified = 1 AND ${where}
+           WHERE u.id != ?1 AND u.verified = 1 AND ${where} AND ${MAY_COME_ACROSS}
              AND u.id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
              AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
            ORDER BY ${order} LIMIT ${limit}`,

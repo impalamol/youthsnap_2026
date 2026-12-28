@@ -10,12 +10,12 @@ const follows = (db: DB, follower: number, followee: number) =>
 
 /**
  * Whether `a` and `b` may chat. Nobody can message across a block, and a 13–17 year old
- * only chats with people *they* follow, so strangers can't DM minors.
+ * only chats with people *they* follow, so strangers can't DM minors. The reason isn't told: it would give their age away.
  */
 export function messagingBlockReason(db: DB, a: UserRow, b: UserRow): string | null {
   if (a.id === b.id) return "You can't message yourself.";
   if (isBlockedBetween(db, a.id, b.id)) return 'You can’t message this person.';
-  if (isMinor(b) && !follows(db, b.id, a.id)) return `@${b.snapname} can only get messages from people they follow.`;
+  if (isMinor(b) && !follows(db, b.id, a.id)) return 'You can’t message this person.';
   if (isMinor(a) && !follows(db, a.id, b.id)) return `Follow @${b.snapname} to message them.`;
   return null;
 }

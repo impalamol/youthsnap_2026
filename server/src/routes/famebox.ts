@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { INDIA_MS, sqlTime } from '../awards.ts';
-import type { DB } from '../db.ts';
+import { tx, type DB } from '../db.ts';
 import { me, requireAuth } from '../lib.ts';
 import { CAN_SEE_POST, authorView, loadPosts, type UserRow } from '../views.ts';
 
@@ -31,10 +31,13 @@ const MEDIA = `p.kind IN ('photo', 'video') AND p.archived_at IS NULL AND p.crea
  */
 export function pickFrame(db: DB, now = Date.now()) {
   const day = dayOf(now);
-  const chosen = db
-    .prepare('SELECT u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= ?2) ok FROM famebox b JOIN users u ON u.id = b.user_id WHERE b.day = ?1')
-    .get(day, sqlTime(now)) as { ok: number } | undefined;
-  if (chosen?.ok) return;
+  const isChosen = () => {
+    const row = db
+      .prepare('SELECT u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= ?2) ok FROM famebox b JOIN users u ON u.id = b.user_id WHERE b.day = ?1')
+      .get(day, sqlTime(now)) as { ok: number } | undefined;
+    return !!row?.ok;
+  };
+  if (isChosen()) return;
   const mediaSince = sqlTime(now - MEDIA_DAYS * DAY_MS);
   const person = db
     .prepare(
@@ -66,8 +69,12 @@ export function pickFrame(db: DB, now = Date.now()) {
       .get(mediaSince, person.id) as { id: number; author_id: number });
   // Nobody (else) yet: asked again later in the day.
   if (!winner) return;
-  const { changes } = db.prepare('INSERT OR REPLACE INTO famebox (day, user_id, post_id) VALUES (?, ?, ?)').run(day, winner.author_id, winner.id);
-  if (changes) db.prepare("INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?1, ?1, 'famebox', ?2)").run(winner.author_id, winner.id);
+  tx(db, () => {
+    // The background thread and a visitor can come here at the same moment: the first one counts.
+    if (isChosen()) return;
+    db.prepare('INSERT OR REPLACE INTO famebox (day, user_id, post_id) VALUES (?, ?, ?)').run(day, winner.author_id, winner.id);
+    db.prepare("INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?1, ?1, 'famebox', ?2)").run(winner.author_id, winner.id);
+  });
 }
 
 export function fameboxRoutes(db: DB): Router {

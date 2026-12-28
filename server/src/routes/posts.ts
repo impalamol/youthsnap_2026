@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { AWARD_KINDS, REACH, sqlTime } from '../awards.ts';
@@ -10,6 +11,7 @@ import { setPostTags, tagsSchema, tagPermission } from '../tags.ts';
 import {
   CAN_OPEN_POST,
   CAN_SEE_POST,
+  MAY_COME_ACROSS,
   PRIVATE_COMMENT_FILTER,
   WANTS_POST,
   authorView,
@@ -19,6 +21,7 @@ import {
   type UserRow,
 } from '../views.ts';
 import { countReel } from '../reels-seen.ts';
+import { messagingBlockReason } from './messages.ts';
 import { openChallengeFor } from './challenges.ts';
 
 const controlsSchema = z
@@ -303,9 +306,12 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
 
   r.post('/', (req, res) => {
     const input = createSchema.parse(req.body);
-    const sent = input.clientKey && (db.prepare('SELECT id, kind, body, title FROM posts WHERE author_id = ? AND client_key = ?').get(me(req), input.clientKey) as unknown as PostRow | undefined);
+    const { clientKey, ...content } = input;
+    const clientHash = clientKey ? createHash('sha256').update(JSON.stringify(content)).digest('hex') : null;
+    const sent =
+      clientKey && (db.prepare('SELECT id, client_hash FROM posts WHERE author_id = ? AND client_key = ?').get(me(req), clientKey) as { id: number; client_hash: string | null } | undefined);
     if (sent) {
-      if (sent.body !== input.body || (sent.title ?? '') !== (input.title ?? '')) throw new HttpError(409, 'This was posted already. Open the post on your profile to change it.');
+      if (sent.client_hash && sent.client_hash !== clientHash) throw new HttpError(409, 'This was posted already. Open the post on your profile to change it.');
       return void res.status(201).json({ post: loadPost(db, me(req), sent.id) });
     }
     const text = `${input.title ?? ''} ${input.body}`;
@@ -321,8 +327,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, media_aspect, format, topic, challenge_id, allow_views, allow_dislike,
-             allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download, client_key)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download, client_key, client_hash)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           me(req),
@@ -344,6 +350,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
           flag(c.share, true),
           flag(c.download, true),
           input.clientKey ?? null,
+          clientHash,
         );
       const insertTag = db.prepare('INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)');
       for (const tag of tags) insertTag.run(lastInsertRowid, tag);
@@ -605,6 +612,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       )
       .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; hidden: number; author_id: number; created_at: string; likes: number; liked: number })[];
     res.json({
+      canCommentPrivately: row.author_id === me(req) || messagingBlockReason(db, getUser(me(req)), getUser(row.author_id)) === null,
       comments: comments.map((c) => ({
         id: c.id,
         parentId: c.parent_id,
@@ -644,6 +652,13 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       if (!parent) throw new HttpError(400, 'The comment you replied to no longer exists.');
       parentAuthor = parent.author_id;
       if (parent.is_private) isPrivate = true;
+    }
+    if (isPrivate) {
+      // Private words reach a person directly, so they follow the messaging rules (blocks, teen safety).
+      const self = getUser(me(req));
+      for (const id of new Set([row.author_id, parentAuthor ?? row.author_id])) {
+        if (id !== self.id && messagingBlockReason(db, self, getUser(id)) !== null) throw new HttpError(403, 'You can’t comment privately here.');
+      }
     }
     const { hidden_words } = db.prepare('SELECT hidden_words FROM users WHERE id = ?').get(row.author_id) as { hidden_words: string };
     const hidden = row.author_id !== me(req) && containsWord(input.body, JSON.parse(hidden_words));
@@ -712,12 +727,13 @@ export function searchRoutes(db: DB) {
     const like = `%${q.replace(/^[@#]/, '').replace(/[%_]/g, (m) => `\\${m}`)}%`;
     const users = db
       .prepare(
-        `SELECT * FROM users WHERE verified = 1 AND (snapname LIKE ?1 ESCAPE '\\' OR first_name || ' ' || last_name LIKE ?1 ESCAPE '\\'
-           OR nickname LIKE ?1 ESCAPE '\\' OR native_name LIKE ?1 ESCAPE '\\')
-           AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+        `SELECT u.* FROM users u WHERE u.verified = 1 AND (u.snapname LIKE ?2 ESCAPE '\\' OR u.first_name || ' ' || u.last_name LIKE ?2 ESCAPE '\\'
+           OR u.nickname LIKE ?2 ESCAPE '\\' OR u.native_name LIKE ?2 ESCAPE '\\')
+           AND (u.id = ?1 OR u.snapname = ?3 OR ${MAY_COME_ACROSS})
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
          LIMIT 20`,
       )
-      .all(like, me(req)) as unknown as UserRow[];
+      .all(me(req), like, q.replace(/^@/, '')) as unknown as UserRow[];
     const hashtags = db
       .prepare(
         `SELECT h.tag, COUNT(*) count FROM post_hashtags h JOIN posts p ON p.id = h.post_id
