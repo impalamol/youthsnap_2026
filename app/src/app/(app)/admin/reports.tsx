@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { AuthorLine } from '@/components/post-card';
+import { AuthorLine, FeedVideo } from '@/components/post-card';
 import { Sheet } from '@/components/sheet';
 import { AppText, Button, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -17,9 +17,14 @@ interface Report {
   people: number;
   latest: string;
   reasons: string[];
-  target: { text: string; mediaUrl: string | null; author: Author } | null;
+  /** Not 0 when it was deleted since. */
+  gone: number;
+  urgent: boolean;
+  author: Author | null;
+  evidence: { text: string; files: string[]; name: string }[];
 }
 interface Data {
+  total: number;
   reports: Report[];
   feedback: { id: number; message: string; device: string; createdAt: string; author: Author }[];
   users: { user: Author; until: string }[];
@@ -49,7 +54,7 @@ export default function AdminScreen() {
 
   const load = useCallback(
     () =>
-      Promise.all([get<Pick<Data, 'reports'>>('/admin/reports'), get<Pick<Data, 'feedback'>>('/admin/feedback'), get<Pick<Data, 'users'>>('/admin/suspended')])
+      Promise.all([get<Pick<Data, 'reports' | 'total'>>('/admin/reports'), get<Pick<Data, 'feedback'>>('/admin/feedback'), get<Pick<Data, 'users'>>('/admin/suspended')])
         .then(([a, b, c]) => setData({ ...a, ...b, ...c }))
         .catch((e) => setError(e instanceof Error ? e.message : 'Could not load.')),
     [],
@@ -69,18 +74,18 @@ export default function AdminScreen() {
   };
   const resolve = (x: Report, action: 'dismiss' | 'remove' | 'suspend', days?: number) => {
     setActing(null);
-    return run(() => post('/admin/reports/resolve', { type: x.type, id: x.id, action, days }));
+    return run(() => post('/admin/reports/resolve', { type: x.type, id: x.id, gone: x.gone, action, days }));
   };
 
   if (!data && !error) return <Loading />;
   const card = [styles.card, { backgroundColor: t.surface }];
-  const also = acting && acting.type !== 'user' ? 'Remove and suspend' : 'Suspend';
+  const also = acting && acting.type !== 'user' && !acting.gone ? 'Remove and suspend' : 'Suspend';
 
   return (
     <ScrollView>
       <Column style={{ padding: Spacing.three, gap: 12 }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
-          <Chip label={`Reports ${data?.reports.length ?? ''}`} selected={tab === 'reports'} onPress={() => setTab('reports')} />
+          <Chip label={`Reports ${data?.total ?? ''}`} selected={tab === 'reports'} onPress={() => setTab('reports')} />
           <Chip label={`Feedback ${data?.feedback.length ?? ''}`} selected={tab === 'feedback'} onPress={() => setTab('feedback')} />
           <Chip label={`Suspended ${data?.users.length ?? ''}`} selected={tab === 'suspended'} onPress={() => setTab('suspended')} />
           <Chip label="Payouts" onPress={() => router.push('/admin/payouts')} />
@@ -91,19 +96,25 @@ export default function AdminScreen() {
         {tab === 'reports' && data?.reports.length === 0 && <EmptyState icon="shield-check" title="No open reports" message="New reports show up here." />}
         {tab === 'reports' &&
           data?.reports.map((x) => (
-            <View key={`${x.type}${x.id}`} style={card}>
+            <View key={`${x.type}${x.id}.${x.gone}`} style={card}>
               <AppText variant="caption">
+                {x.urgent ? '🚨 Child safety · ' : ''}
                 {TYPE[x.type]} · reported by {x.people} {x.people === 1 ? 'person' : 'people'} · {timeAgo(x.latest)}
               </AppText>
-              {x.target ? (
-                <>
-                  <AuthorLine author={x.target.author} />
-                  {x.target.text ? <AppText numberOfLines={6}>{x.target.text}</AppText> : null}
-                  {x.target.mediaUrl && isPhoto(x.target.mediaUrl) && <Image source={{ uri: mediaUri(x.target.mediaUrl) }} style={styles.media} contentFit="cover" />}
-                </>
-              ) : (
-                <AppText color="textSecondary">Already deleted.</AppText>
-              )}
+              {x.author ? <AuthorLine author={x.author} /> : <AppText color="textSecondary">{x.evidence[0] ? `${x.evidence[0].name} was deleted.` : 'An older report, from before YouthSnap kept what was reported.'}</AppText>}
+              {x.gone > 0 && <AppText variant="caption">Deleted by its author. This is how it was:</AppText>}
+              {x.evidence.map((e, i) => (
+                <View key={i} style={{ gap: Spacing.two }}>
+                  {e.text ? <AppText selectable>{e.text}</AppText> : null}
+                  {e.files.map((file) =>
+                    isPhoto(file) ? (
+                      <Image key={file} source={{ uri: mediaUri(file) }} style={styles.media} contentFit="contain" />
+                    ) : (
+                      <FeedVideo key={file} uri={mediaUri(file)!} aspect={1.4} />
+                    ),
+                  )}
+                </View>
+              ))}
               <View style={[styles.reasons, { backgroundColor: t.background }]}>
                 {x.reasons.map((reason) => (
                   <AppText key={reason} variant="small">“{reason}”</AppText>
@@ -111,10 +122,10 @@ export default function AdminScreen() {
               </View>
               <View style={styles.buttons}>
                 <Button title="It’s fine" variant="secondary" small onPress={() => resolve(x, 'dismiss')} style={{ flex: 1 }} />
-                {x.target && x.type === 'post' && (
+                {!x.gone && x.type === 'post' && (
                   <Button title="Open" variant="secondary" small onPress={() => router.push({ pathname: '/post/[id]', params: { id: x.id } })} style={{ flex: 1 }} />
                 )}
-                {x.target && <Button title="Action" variant="danger" small onPress={() => setActing(x)} style={{ flex: 1 }} />}
+                {x.author && <Button title="Action" variant="danger" small onPress={() => setActing(x)} style={{ flex: 1 }} />}
               </View>
             </View>
           ))}
@@ -148,7 +159,7 @@ export default function AdminScreen() {
         actions={
           acting
             ? [
-                ...(acting.type === 'user' ? [] : [{ label: 'Remove it', icon: 'trash' as const, destructive: true, onPress: () => resolve(acting, 'remove') }]),
+                ...(acting.type === 'user' || acting.gone ? [] : [{ label: 'Remove it', icon: 'trash' as const, destructive: true, onPress: () => resolve(acting, 'remove') }]),
                 { label: `${also} for 7 days`, icon: 'timer' as const, destructive: true, onPress: () => resolve(acting, 'suspend', 7) },
                 { label: `${also} for 30 days`, icon: 'timer' as const, destructive: true, onPress: () => resolve(acting, 'suspend', 30) },
                 { label: `${also} for good`, icon: 'prohibit' as const, destructive: true, onPress: () => resolve(acting, 'suspend', 0) },

@@ -28,7 +28,7 @@ test('reports are grouped; dismiss keeps the post, remove deletes it and keeps a
   await report(b.token, 'post', good);
   const list = async () => (await call('GET', '/admin/reports', undefined, boss.token)).body.reports;
   const [first, second] = await list();
-  assert.deepEqual([first.id, first.people, first.reasons.sort(), first.target.text, first.target.author.snapname], [bad, 2, ['Scam', 'This is spam'], 'Buy followers', a.snapname]);
+  assert.deepEqual([first.id, first.people, first.reasons.sort(), first.evidence[0].text, first.author.snapname], [bad, 2, ['Scam', 'This is spam'], 'Buy followers', a.snapname]);
   assert.equal(second.id, good);
 
   const resolve = (id: number, action: string) => call('POST', '/admin/reports/resolve', { type: 'post', id, action }, boss.token);
@@ -50,6 +50,7 @@ test('a suspended person is logged out and can’t log in until it is lifted', a
   await report(b.token, 'user', id, 'Bullying');
   const resolve = (body: object) => call('POST', '/admin/reports/resolve', { type: 'user', ...body }, boss.token);
   assert.equal((await resolve({ id, action: 'remove' })).status, 400);
+  await report(b.token, 'user', bossId, 'Rude');
   assert.equal((await resolve({ id: bossId, action: 'suspend' })).status, 400);
   assert.equal((await resolve({ id, action: 'suspend', days: 7 })).status, 200);
   assert.equal((await call('GET', '/users/me', undefined, a.token)).status, 401);
@@ -72,7 +73,7 @@ test('every kind of thing that can be reported can be opened', async () => {
   for (const [type, id] of things) assert.equal((await report(b.token, type, id)).status, 201);
   const { reports } = (await call('GET', '/admin/reports', undefined, boss.token)).body;
   for (const [type, id] of things) {
-    assert.equal(reports.find((x: { type: string; id: number }) => x.type === type && x.id === id)?.target.author.snapname, a.snapname, type);
+    assert.equal(reports.find((x: { type: string; id: number }) => x.type === type && x.id === id)?.author.snapname, a.snapname, type);
     assert.equal((await call('POST', '/admin/reports/resolve', { type, id, action: 'remove' }, boss.token)).status, 200, type);
   }
 });

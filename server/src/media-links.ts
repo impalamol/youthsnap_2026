@@ -5,7 +5,8 @@ import { HttpError, UPLOAD_PATH } from './lib.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** The fields that hold files. Only these are signed: a text that looks like a file must not become a working link. */
-const FILE_FIELD = /(url|urls|cutout|media|photo|photos)$/i;
+const FILE_FIELD = /(url|urls|cutout|media|photo|photos|files)$/i;
+const EVIDENCE = /^\/evidence\/[A-Za-z0-9._-]+$/;
 
 /**
  * Photos and videos open only with a signed link, and only people who may see a post get one. A link that was copied
@@ -27,7 +28,7 @@ export function mediaLinks(db: DB, now: () => number = Date.now) {
     return given.length === right.length && timingSafeEqual(given, right);
   };
 
-  const signOne = (value: unknown) => (typeof value === 'string' && UPLOAD_PATH.test(value) ? sign(value) : value);
+  const signOne = (value: unknown) => (typeof value === 'string' && (UPLOAD_PATH.test(value) || EVIDENCE.test(value)) ? sign(value) : value);
   /** For every answer of the API: files get their signature. */
   const replacer = (key: string, value: unknown) => (!FILE_FIELD.test(key) ? value : Array.isArray(value) ? value.map(signOne) : signOne(value));
 
@@ -50,7 +51,7 @@ export function mediaLinks(db: DB, now: () => number = Date.now) {
     next();
   };
   const guard = (req: Request, res: Response, next: NextFunction) => {
-    if ((req.method === 'GET' || req.method === 'HEAD') && !isValid(`/uploads${req.path}`, req.query.d, req.query.s)) {
+    if ((req.method === 'GET' || req.method === 'HEAD') && !isValid(req.baseUrl + req.path, req.query.d, req.query.s)) {
       res.status(403).json({ error: 'This link has expired.' });
       return;
     }

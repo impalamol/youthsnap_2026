@@ -28,6 +28,7 @@ const ACTIVE = "s.expires_at > datetime('now')";
 /** Authors whose stories the viewer (?1) may see: themselves and anyone they follow, minus blocks. */
 const VISIBLE_AUTHOR = `(s.author_id = ?1 OR (
   s.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+  AND s.author_id NOT IN (SELECT id FROM users WHERE suspended_until > datetime('now'))
   AND s.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))`;
 
 /**
@@ -40,6 +41,7 @@ const CAN_OPEN_STORY = `(s.author_id = ?1 OR (${ACTIVE} AND ${VISIBLE_AUTHOR}) O
   AND (s.author_id NOT IN (SELECT id FROM users WHERE is_private = 1)
     OR s.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))))`;
 
+const NOT_BLOCKED = 'u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)';
 const MAX_HIGHLIGHTS = 50;
 
 const highlightSchema = z.object({
@@ -301,15 +303,15 @@ export function storyRoutes(db: DB) {
     const viewers = db
       .prepare(
         `SELECT u.*, v.created_at viewed_at, EXISTS (SELECT 1 FROM story_likes l WHERE l.story_id = v.story_id AND l.user_id = u.id) liked
-         FROM story_views v JOIN users u ON u.id = v.viewer_id WHERE v.story_id = ? ORDER BY v.created_at DESC`,
+         FROM story_views v JOIN users u ON u.id = v.viewer_id WHERE v.story_id = ?2 AND ${NOT_BLOCKED} ORDER BY v.created_at DESC`,
       )
-      .all(s.id) as unknown as (UserRow & { viewed_at: string; liked: number })[];
+      .all(me(req), s.id) as unknown as (UserRow & { viewed_at: string; liked: number })[];
     const replies = db
       .prepare(
         `SELECT u.*, c.id comment_id, c.body, c.created_at commented_at FROM story_comments c
-         JOIN users u ON u.id = c.author_id WHERE c.story_id = ? ORDER BY c.id DESC`,
+         JOIN users u ON u.id = c.author_id WHERE c.story_id = ?2 AND ${NOT_BLOCKED} ORDER BY c.id DESC`,
       )
-      .all(s.id) as unknown as (UserRow & { comment_id: number; body: string; commented_at: string })[];
+      .all(me(req), s.id) as unknown as (UserRow & { comment_id: number; body: string; commented_at: string })[];
     res.json({
       viewers: viewers.map((v) => ({ user: authorView(v), viewedAt: v.viewed_at, liked: !!v.liked })),
       replies: replies.map((c) => ({ id: c.comment_id, body: c.body, createdAt: c.commented_at, user: authorView(c) })),

@@ -12,6 +12,8 @@ export const UPLOAD_COLUMNS = [
   ['contest_photos', 'url', 'entry_id IN (SELECT id FROM contest_entries WHERE author_id = ?)'],
   ['messages', 'media_url', 'sender_id = ?'],
   ['famebox', 'cutout_url', 'user_id = ?'],
+  // Belongs to YouthSnap, so it never goes with an account.
+  ['special_days', 'banner_url', 'id < 0 AND id = ?'],
 ] as const;
 
 const FILE = /^\/uploads\/[A-Za-z0-9_-]+\.[a-z0-9]+$/;

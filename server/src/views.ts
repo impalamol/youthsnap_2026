@@ -187,6 +187,7 @@ const POST_SELECT = `
  */
 export const CAN_SEE_POST = `(p.archived_at IS NULL AND (p.author_id = ?1 OR (
   p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+  AND p.author_id NOT IN (SELECT id FROM users WHERE suspended_until > datetime('now'))
   AND (p.author_id NOT IN (SELECT id FROM users WHERE is_private = 1)
     OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)))))`;
 

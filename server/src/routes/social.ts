@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, ageGroupOf, me, notify, requireAuth, type AgeGroup } from '../lib.ts';
 import { removeHiddenDetails } from '../media-privacy.ts';
+import { TARGET_TYPES, takeEvidence } from '../evidence.ts';
 import { noteUpload } from '../old-files.ts';
 import { authorView, checkAgeGroup, viewerAgeGroup, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
@@ -217,10 +218,10 @@ export function notificationRoutes(db: DB) {
         `SELECT n.*, ${AUTHOR_COLUMNS},
            CASE WHEN n.type IN ('meeting', 'reminder') THEN (SELECT title FROM reminders WHERE id = n.entity_id) END detail
          FROM notifications n JOIN users u ON u.id = n.actor_id
-         WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`,
+         WHERE n.user_id = ?1 AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1) ORDER BY n.id DESC LIMIT 50`,
       )
       .all(me(req)) as unknown as (UserRow & { id: number; type: string; entity_id: number | null; read: number; created_at: string; detail: string | null })[];
-    const { n } = db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0').get(me(req)) as { n: number };
+    const { n } = db.prepare(`SELECT COUNT(*) n FROM notifications WHERE user_id = ?1 AND read = 0 AND actor_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)`).get(me(req)) as { n: number };
     res.json({
       unread: n,
       notifications: rows.map((x) => ({
@@ -243,35 +244,36 @@ export function notificationRoutes(db: DB) {
   return r;
 }
 
-export function reportRoutes(db: DB) {
+export function reportRoutes(db: DB, uploadDir: string) {
   const r = Router();
   r.use(requireAuth);
   r.post('/', (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry', 'story_reply', 'message']),
+        targetType: z.enum(TARGET_TYPES),
         targetId: z.number().int(),
         reason: z.string().trim().min(3).max(500),
       })
       .parse(req.body);
-    // Private words can only be reported by someone who got them. They go with the report: the sender may take them back.
-    const words =
-      input.targetType === 'message'
-        ? db.prepare('SELECT m.body FROM messages m JOIN conversation_members c ON c.conversation_id = m.conversation_id AND c.user_id = ?1 WHERE m.id = ?2 AND m.sender_id != ?1')
-        : input.targetType === 'story_reply'
-          ? db.prepare('SELECT c.body FROM story_comments c JOIN stories s ON s.id = c.story_id AND s.author_id = ?1 WHERE c.id = ?2')
-          : null;
-    if (words) {
-      const row = words.get(me(req), input.targetId) as { body: string } | undefined;
-      if (!row) throw new HttpError(404, 'This message is gone.');
-      if (row.body) input.reason += `: “${row.body.slice(0, 1000)}”`;
+    // Private words can only be reported by someone who got them.
+    const received = {
+      message: 'SELECT 1 FROM messages m JOIN conversation_members c ON c.conversation_id = m.conversation_id AND c.user_id = ?1 WHERE m.id = ?2 AND m.sender_id != ?1',
+      story_reply: 'SELECT 1 FROM story_comments c JOIN stories s ON s.id = c.story_id AND s.author_id = ?1 WHERE c.id = ?2',
+    }[input.targetType as string];
+    if (received && !db.prepare(received).get(me(req), input.targetId)) throw new HttpError(404, 'This message is gone.');
+    const kept = takeEvidence(db, uploadDir, input.targetType, input.targetId);
+    if (!kept) throw new HttpError(404, 'This is gone already.');
+    // Reporting the same thing again adds nothing.
+    if (!db.prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND reason = ? AND status = 'open' AND gone = 0").get(me(req), input.targetType, input.targetId, input.reason)) {
+      db.prepare('INSERT INTO reports (reporter_id, target_type, target_id, reason, author_id, evidence) VALUES (?, ?, ?, ?, ?, ?)').run(
+        me(req),
+        input.targetType,
+        input.targetId,
+        input.reason,
+        kept.authorId,
+        JSON.stringify(kept.evidence),
+      );
     }
-    db.prepare('INSERT INTO reports (reporter_id, target_type, target_id, reason) VALUES (?, ?, ?, ?)').run(
-      me(req),
-      input.targetType,
-      input.targetId,
-      input.reason,
-    );
     res.status(201).json({ ok: true });
   });
   return r;

@@ -1,17 +1,21 @@
 import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { watchReported } from './evidence.ts';
 import { watchFiles } from './old-files.ts';
 
 const REPORTS_TABLE = `
 CREATE TABLE IF NOT EXISTS reports (
   id          INTEGER PRIMARY KEY,
-  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  reporter_id INTEGER REFERENCES users(id) ON DELETE SET NULL, -- a report stays when the reporter leaves
   target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry', 'story_reply', 'message')),
   target_id   INTEGER NOT NULL,
   reason      TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'open',
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  author_id   INTEGER,                    -- who made what was reported
+  evidence    TEXT,                       -- JSON, how it was at that moment, see evidence.ts
+  gone        INTEGER NOT NULL DEFAULT 0  -- not 0: it was deleted, target_id may be something else now
 );
 `;
 
@@ -684,17 +688,19 @@ function migrate(db: DB) {
 
   // SQLite can't alter a CHECK constraint, so rebuild `reports` when it predates the newer target types.
   const reports = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'reports'").get() as { sql: string };
-  if (!reports.sql.includes("'story_reply'")) {
+  if (!reports.sql.includes('evidence')) {
     tx(db, () => {
       db.exec('ALTER TABLE reports RENAME TO reports_old');
       db.exec(REPORTS_TABLE);
-      db.exec('INSERT INTO reports SELECT id, reporter_id, target_type, target_id, reason, status, created_at FROM reports_old');
+      db.exec('INSERT INTO reports (id, reporter_id, target_type, target_id, reason, status, created_at) SELECT id, reporter_id, target_type, target_id, reason, status, created_at FROM reports_old');
       db.exec('DROP TABLE reports_old');
     });
   }
   // After the table is rebuilt, or the index would be lost with the old one.
   db.exec('CREATE INDEX IF NOT EXISTS reports_target ON reports(target_type, target_id, status)');
   watchFiles(db);
+  watchReported(db);
+  db.exec('CREATE INDEX IF NOT EXISTS users_suspended ON users(suspended_until) WHERE suspended_until IS NOT NULL');
 }
 
 /** Runs fn inside a transaction, rolling back if it throws. */

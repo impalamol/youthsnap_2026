@@ -23,7 +23,7 @@ const BEST = 6;
 const dayOf = (ms: number) => new Date(ms + INDIA_MS).toISOString().slice(0, 10);
 
 const MEDIA = `p.kind IN ('photo', 'video') AND p.archived_at IS NULL AND p.created_at >= ?1
-  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open')`;
+  AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'post' AND r.target_id = p.id AND r.status = 'open' AND r.gone = 0)`;
 
 /**
  * FameBox puts one person a day in front of everyone, to help them grow: a random one of the people with good
@@ -46,7 +46,7 @@ export function pickFrame(db: DB, now = Date.now()) {
          WHERE u.id IN (SELECT p.author_id FROM posts p WHERE ${MEDIA})
            AND u.id IN (SELECT author_id FROM posts WHERE created_at >= ?2)
            AND u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= ?5) AND u.dob <= date(?3, '-18 years')
-           AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
+           AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open' AND r.gone = 0)
            AND u.id NOT IN (SELECT user_id FROM famebox WHERE day > ?4)
            AND (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id) < ${KNOWN_FOLLOWERS}
          ORDER BY random() LIMIT ${DRAW})

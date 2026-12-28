@@ -694,11 +694,11 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const users = db
       .prepare(
         `SELECT u.* FROM post_reactions x JOIN users u ON u.id = x.user_id
-         WHERE x.post_id = ?1 AND x.value = 1
-           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+         WHERE x.post_id = ?2 AND x.value = 1 AND (u.id = ?1 OR ?1 = ?3 OR ${MAY_COME_ACROSS})
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
          ORDER BY x.created_at DESC, x.rowid DESC LIMIT 200`,
       )
-      .all(row.id, me(req)) as unknown as UserRow[];
+      .all(me(req), row.id, row.author_id) as unknown as UserRow[];
     res.json({ users: users.map(authorView) });
   });
 

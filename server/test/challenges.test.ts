@@ -130,6 +130,8 @@ test('an older database is upgraded without losing data', () => {
   const file = join(mkdtempSync(join(tmpdir(), 'ys-')), 'old.db');
   openDb(file).close();
   const old = new DatabaseSync(file);
+  // The triggers are newer than `reports` was.
+  for (const { name } of old.prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'reported_%'").all() as { name: string }[]) old.exec(`DROP TRIGGER ${name}`);
   old.exec(`DROP TABLE reports;
     CREATE TABLE reports (id INTEGER PRIMARY KEY, reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion')), target_id INTEGER NOT NULL,

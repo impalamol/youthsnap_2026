@@ -7,6 +7,7 @@ import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
+import { evidenceDir } from './evidence.ts';
 import { mediaLinks } from './media-links.ts';
 import { smallPhotos } from './small-photos.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -60,6 +61,8 @@ export function createApp(db: DB, opts: AppOptions) {
     app.set('json replacer', links.replacer);
     app.use(links.incoming);
     app.use('/uploads', links.guard);
+    // What was reported. Only admins are given links to it.
+    app.use('/evidence', links.guard, express.static(evidenceDir(opts.uploadDir), { cacheControl: false }));
   }
   app.use('/uploads', smallPhotos(opts.uploadDir));
   app.use('/uploads', express.static(opts.uploadDir, { maxAge: '7d' }));
@@ -88,7 +91,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/wallet', walletRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
   app.use('/admin/wallet', walletAdminRoutes(db));
   app.use('/admin', adminRoutes(db, opts.uploadDir));
-  app.use('/reports', reportRoutes(db));
+  app.use('/reports', reportRoutes(db, opts.uploadDir));
   app.use('/feedback', feedbackRoutes(db));
   app.use('/uploads', uploadRoutes(db, opts.uploadDir));
 

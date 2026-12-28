@@ -32,7 +32,7 @@ export function rankStars(db: DB, now = Date.now()) {
        WHERE u.id IN (SELECT author_id FROM recent) AND u.id IN (SELECT followee_id FROM follows)
          AND u.verified = 1 AND u.is_private = 0 AND u.dob <= ${adultBornBy('?2')} AND u.created_at <= ?3
          AND (u.suspended_until IS NULL OR u.suspended_until <= ?2)
-         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
+         AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open' AND r.gone = 0)
        GROUP BY u.id ORDER BY SUM(s.n) DESC, u.id`,
     )
     .all(sqlTime(now - ACTIVE_DAYS * DAY_MS), sqlTime(now), sqlTime(now - ACCOUNT_DAYS * DAY_MS)) as { id: number }[];

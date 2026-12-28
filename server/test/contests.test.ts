@@ -98,7 +98,7 @@ test('somebody the team removes is gone, with the votes, and is not chosen again
   assert.equal((await call('POST', `/contests/${id}/vote`, { entryId }, voter.token)).status, 200);
   assert.equal((await call('POST', '/reports', { targetType: 'contest_entry', targetId: entryId, reason: 'Not his photo' }, voter.token)).status, 201);
   const [report] = (await call('GET', '/admin/reports', undefined, host.token)).body.reports;
-  assert.deepEqual([report.type, report.target.author.snapname], ['contest_entry', bad.snapname]);
+  assert.deepEqual([report.type, report.author.snapname], ['contest_entry', bad.snapname]);
   assert.equal((await call('POST', '/admin/reports/resolve', { type: 'contest_entry', id: entryId, action: 'remove' }, host.token)).status, 200);
   runContests(db);
   assert.ok(!(await men()).some((e) => e.user.snapname === bad.snapname));

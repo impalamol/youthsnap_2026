@@ -63,7 +63,7 @@ export function chooseNominees(db: DB, contestId: number) {
         `SELECT u.id FROM (SELECT followee_id, COUNT(*) followers FROM follows GROUP BY followee_id) f JOIN users u ON u.id = f.followee_id
          WHERE u.gender = ?1 AND u.verified = 1 AND u.is_private = 0 AND u.dob <= ${adultBornBy()}
            AND (u.suspended_until IS NULL OR u.suspended_until <= datetime('now'))
-           AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
+           AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open' AND r.gone = 0)
            AND u.id NOT IN (SELECT author_id FROM contest_entries WHERE contest_id = ?2)
            AND NOT EXISTS (SELECT 1 FROM moderation_log m WHERE m.target_type = 'contest_entry' AND m.action != 'dismiss' AND m.author_id = u.id
              AND m.created_at >= (SELECT starts_at FROM contests WHERE id = ?2))

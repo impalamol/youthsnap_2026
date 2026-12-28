@@ -271,7 +271,7 @@ export function userRoutes(db: DB, uploadDir: string) {
     return (
       db
         .prepare(
-          `SELECT u.* FROM follows f JOIN users u ON u.id = f.${column} WHERE f.${where} = ?2
+          `SELECT u.* FROM follows f JOIN users u ON u.id = f.${column} WHERE f.${where} = ?2 AND (u.id = ?1 OR ${MAY_COME_ACROSS})
              AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
            ORDER BY f.created_at DESC, u.id DESC LIMIT 200`,
         )

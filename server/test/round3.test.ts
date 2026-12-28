@@ -69,7 +69,7 @@ test('one rule for every way to reach a teen privately', async () => {
   const { id } = db.prepare('SELECT id FROM story_comments WHERE story_id = ?').get(story) as { id: number };
   const report = (u: User) => call('POST', '/reports', { targetType: 'story_reply', targetId: id, reason: 'Unkind words' }, u.token);
   assert.deepEqual([(await report(stranger)).status, (await report(teen)).status], [404, 201]);
-  assert.equal((db.prepare("SELECT reason FROM reports WHERE target_type = 'story_reply'").get() as { reason: string }).reason, 'Unkind words: “hi”');
+  assert.equal(JSON.parse((db.prepare("SELECT evidence FROM reports WHERE target_type = 'story_reply'").get() as { evidence: string }).evidence).text, 'hi');
 });
 
 test('a reported message can be read and removed by the team', async () => {
@@ -81,7 +81,7 @@ test('a reported message can be read and removed by the team', async () => {
   const report = (u: User) => call('POST', '/reports', { targetType: 'message', targetId: id, reason: 'Reported message' }, u.token);
   assert.deepEqual([(await report(a)).status, (await report(admin)).status, (await report(b)).status], [404, 404, 201]);
   const open = (await call('GET', '/admin/reports', undefined, admin.token)).body.reports.find((x: { type: string }) => x.type === 'message');
-  assert.deepEqual([open.target.text, open.target.author.snapname], ['ugly words', a.snapname]);
+  assert.deepEqual([open.evidence[0].text, open.author.snapname], ['ugly words', a.snapname]);
   assert.equal((await call('POST', '/admin/reports/resolve', { type: 'message', id, action: 'remove' }, admin.token)).status, 200);
   assert.deepEqual({ ...(db.prepare('SELECT kind, body FROM messages WHERE id = ?').get(id) as object) }, { kind: 'unsent', body: '' });
 });
