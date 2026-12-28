@@ -13,6 +13,7 @@ import { AppText, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
 import { clips } from '@/lib/names';
+import { forgetSearches, recentSearches, rememberSearch } from '@/lib/recent-searches';
 import type { Author, Post } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
@@ -28,6 +29,7 @@ export default function ExploreScreen() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<Results | null>(null);
   const [loading, setLoading] = useState(false);
+  const [recent, setRecent] = useState(recentSearches);
   const [trending, setTrending] = useState<{ tag: string; count: number }[]>([]);
 
   useEffect(() => {
@@ -50,6 +52,14 @@ export default function ExploreScreen() {
     }, 300);
     return () => clearTimeout(id);
   }, [q]);
+
+  // A search counts once somebody stays with its results.
+  useEffect(() => {
+    const text = q.trim();
+    if (text.length < 2 || !results) return;
+    const id = setTimeout(() => setRecent(rememberSearch(text)), 1500);
+    return () => clearTimeout(id);
+  }, [q, results]);
 
   const updatePost = (p: Post) => setResults((r) => r && { ...r, posts: r.posts.map((x) => (x.id === p.id ? p : x)) });
 
@@ -89,6 +99,27 @@ export default function ExploreScreen() {
                   ))}
                 </ScrollView>
               </Rise>
+              {recent.length > 0 && (
+                <View style={{ paddingHorizontal: Spacing.three, gap: Spacing.one }}>
+                  <View style={styles.recentHead}>
+                    <AppText variant="label" style={{ flex: 1 }}>Recent searches</AppText>
+                    <Pressable onPress={() => setRecent(forgetSearches())} hitSlop={12} accessibilityRole="button">
+                      <AppText variant="small" color="primary">Clear all</AppText>
+                    </Pressable>
+                  </View>
+                  {recent.map((text) => (
+                    <View key={text} style={styles.recentRow}>
+                      <Pressable onPress={() => onChangeQuery(text)} style={styles.recentText} accessibilityRole="button">
+                        <Icon name="clock-counter-clockwise" size={18} color={t.textSecondary} />
+                        <AppText numberOfLines={1} style={{ flex: 1 }}>{text}</AppText>
+                      </Pressable>
+                      <Pressable onPress={() => setRecent(forgetSearches(text))} style={styles.recentRemove} accessibilityRole="button" accessibilityLabel={`Remove ${text}`}>
+                        <Icon name="x" size={16} color={t.textSecondary} />
+                      </Pressable>
+                    </View>
+                  ))}
+                </View>
+              )}
               <Rise i={1}>
                 <Suggestions />
               </Rise>
@@ -174,6 +205,10 @@ const styles = StyleSheet.create({
   search: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, borderRadius: Radius.pill, paddingHorizontal: Spacing.three },
   input: { flex: 1, minHeight: 44, fontSize: 15 },
   trending: { gap: Spacing.two, paddingHorizontal: Spacing.three },
+  recentHead: { flexDirection: 'row', alignItems: 'center' },
+  recentRow: { flexDirection: 'row', alignItems: 'center' },
+  recentText: { flex: 1, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  recentRemove: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', marginRight: -12 },
   section: { padding: Spacing.three, gap: Spacing.three },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   tagIcon: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },

@@ -212,8 +212,40 @@ export function containsWord(text: string, words: string[]): boolean {
 /** With a letter: a name of digits only could be somebody else's mobile number, and people log in with both. */
 export const SNAPNAME_PATTERN = /^(?=.*[a-z])[a-z0-9._]{3,30}$/;
 
+/** Names that would look like YouthSnap itself. */
+const OFFICIAL = /youth[._]*snap|^(admin|administrator|support|help|helpdesk|official|team|staff|moderator|security|safety)$/;
+export const isOfficialName = (name: string) => OFFICIAL.test(name.replace(/^[._]+|[._]+$/g, ''));
+
+const CONSONANTS: Record<string, string> = {
+  क: 'k', ख: 'kh', ग: 'g', घ: 'gh', ङ: 'n', च: 'ch', छ: 'chh', ज: 'j', झ: 'jh', ञ: 'n', ट: 't', ठ: 'th', ड: 'd', ढ: 'dh', ण: 'n',
+  त: 't', थ: 'th', द: 'd', ध: 'dh', न: 'n', प: 'p', फ: 'ph', ब: 'b', भ: 'bh', म: 'm', य: 'y', र: 'r', ल: 'l', ळ: 'l', व: 'v',
+  श: 'sh', ष: 'sh', स: 's', ह: 'h',
+};
+const VOWELS: Record<string, string> = {
+  अ: 'a', आ: 'a', इ: 'i', ई: 'i', उ: 'u', ऊ: 'u', ऋ: 'ru', ए: 'e', ऐ: 'ai', ओ: 'o', औ: 'au', ऑ: 'o', ऍ: 'e',
+  'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u', 'ृ': 'ru', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', 'ॉ': 'o', 'ॅ': 'e',
+};
+/** Marathi and Hindi names in Latin letters, the way people usually write them: श्रद्धा becomes shraddha. */
+export function latin(text: string): string {
+  const letters = [...text.normalize('NFD').replace(/\u093c/g, '')];
+  return letters
+    .map((c, i) => {
+      if (c in VOWELS) return VOWELS[c];
+      if (c === 'ं' || c === 'ँ') return 'n';
+      if (!(c in CONSONANTS)) return c;
+      const next = letters[i + 1];
+      // A consonant is said with an "a", unless a vowel sign or a joined letter follows. At the
+      // end of a word it is only said after a joined letter: आदित्य is aditya, but विशाल is vishal.
+      const ends = !next || !/\p{Script=Devanagari}/u.test(next);
+      const silent = ends ? letters[i - 1] !== '्' : next === '्' || /[\u093e-\u094c]/.test(next);
+      return CONSONANTS[c] + (silent ? '' : 'a');
+    })
+    .join('')
+    .replace(/[्ः]/g, '');
+}
+
 export function snapnameSuggestions(db: DB, first: string, last: string, count = 4): string[] {
-  const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const clean = (s: string) => latin(s).toLowerCase().replace(/[^a-z0-9]/g, '');
   const f = clean(first) || 'youth';
   const l = clean(last);
   const bases = [l ? `${f}.${l}` : f, l ? `${f}_${l}` : `${f}_ys`, l ? `${f}${l}` : `${f}snap`, `${f}.snaps`];
@@ -222,7 +254,7 @@ export function snapnameSuggestions(db: DB, first: string, last: string, count =
   for (let i = 0; result.length < count && i < 50; i++) {
     const base = bases[i % bases.length].slice(0, 25);
     const candidate = i < bases.length ? base : `${base}${randomInt(10, 9999)}`;
-    if (SNAPNAME_PATTERN.test(candidate) && !result.includes(candidate) && !taken.get(candidate)) {
+    if (SNAPNAME_PATTERN.test(candidate) && !isOfficialName(candidate) && !result.includes(candidate) && !taken.get(candidate)) {
       result.push(candidate);
     }
   }

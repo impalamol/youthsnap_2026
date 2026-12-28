@@ -1,13 +1,60 @@
-import { Link, useFocusEffect, useScrollToTop } from 'expo-router';
-import { useCallback, useRef, useState } from 'react';
+import { Link, router, useFocusEffect, useScrollToTop } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { PersonName } from '@/components/person-name';
 import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
-import { get } from '@/lib/api';
+import { get, post } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
-import type { ConversationSummary } from '@/lib/types';
+import { useMe } from '@/lib/session';
+import type { Author, ConversationSummary } from '@/lib/types';
+
+/** For an empty inbox: the people they follow, one tap away from a first hello. */
+function StartChat() {
+  const me = useMe();
+  const t = useTheme();
+  const [people, setPeople] = useState<Author[]>([]);
+  const [opening, setOpening] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    get<{ users: Author[] }>(`/users/${me.snapname}/following`).then((r) => setPeople(r.users.slice(0, 20))).catch(() => {});
+  }, [me.snapname]);
+  const open = async (snapname: string) => {
+    setOpening(true);
+    setError(null);
+    try {
+      const { conversation } = await post<{ conversation: { id: number } }>(`/messages/with/${snapname}`);
+      router.push({ pathname: '/messages/[id]', params: { id: conversation.id } });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not open the chat.');
+    } finally {
+      setOpening(false);
+    }
+  };
+  return (
+    <Column>
+      <EmptyState
+        icon="paper-plane-tilt"
+        title="Say hello to someone"
+        message={people.length ? 'Choose a friend to start your first chat.' : 'Find people you know, then tap Message on their profile.'}
+        action={people.length ? undefined : <Button title="Find friends" icon="magnifying-glass" onPress={() => router.push('/search')} />}
+      />
+      {error && <View style={{ padding: Spacing.three }}><ErrorBanner message={error} /></View>}
+      {people.map((u) => (
+        <Pressable key={u.snapname} onPress={() => open(u.snapname)} disabled={opening} style={styles.row} accessibilityRole="button" accessibilityLabel={`Message ${u.snapname}`}>
+          <Avatar user={u} size={44} showStatus />
+          <View style={{ flex: 1 }}>
+            <PersonName user={u} gap={t.background} />
+            <AppText variant="caption" numberOfLines={1}>@{u.snapname}</AppText>
+          </View>
+          <Icon name="paper-plane-tilt" size={20} color={t.primary} />
+        </Pressable>
+      ))}
+    </Column>
+  );
+}
 
 /** Telepathy inbox. */
 export default function InboxScreen() {
@@ -61,11 +108,7 @@ export default function InboxScreen() {
       }
       ListHeaderComponent={error ? <View style={{ padding: Spacing.three }}><ErrorBanner message={error} /></View> : null}
       ListEmptyComponent={
-        <EmptyState
-          icon="paper-plane-tilt"
-          title="No messages yet"
-          message="Open someone's profile and tap Message to start a Telepathy chat."
-        />
+        <StartChat />
       }
       renderItem={({ item: c }) => (
         <Column>

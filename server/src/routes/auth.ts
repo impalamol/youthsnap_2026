@@ -10,6 +10,7 @@ import {
   consumeOtp,
   createSession,
   hashPassword,
+  isOfficialName,
   issueOtp,
   me,
   mobileNumber,
@@ -49,7 +50,7 @@ const signupSchema = z.object({
   lastName: z.string().trim().min(1).max(40),
   email: z.email(),
   mobile,
-  snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores, with at least one letter'),
+  snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores, with at least one letter').refine((name) => !isOfficialName(name), 'That Snapname is kept for YouthSnap. Choose another one.'),
   password,
   dob: z.iso.date(),
   gender: z.enum(['female', 'male']).optional(),
@@ -102,7 +103,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   r.get('/snapname-available', (req, res) => {
     const name = String(req.query.name ?? '').toLowerCase();
-    const valid = SNAPNAME_PATTERN.test(name);
+    const valid = SNAPNAME_PATTERN.test(name) && !isOfficialName(name);
     const taken = valid && !!db.prepare('SELECT 1 FROM users WHERE snapname = ?').get(name);
     res.json({ available: valid && !taken, valid });
   });
@@ -120,15 +121,22 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       input.mobile,
       input.snapname,
     );
-    // The answer to the first try was lost on the way: the same person gets a new code instead of "already registered".
-    const mine = db.prepare('SELECT * FROM users WHERE email = ? AND mobile = ? AND snapname = ? AND verified = 0').get(input.email, input.mobile, input.snapname) as unknown as UserRow | undefined;
-    if (mine && verifyPassword(input.password, mine.password_hash)) {
-      db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ? WHERE id = ?').run(input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, mine.id);
-      return void res.status(201).json({ userId: mine.id, ...sendCode(mine, 'verify') });
+    // The answer to the first try was lost on the way, or one of the three was wrong and is corrected now: the same
+    // person (two of them and the password are the same) goes on instead of reading "already registered".
+    const same = db
+      .prepare('SELECT * FROM users WHERE verified = 0 AND (email = ?1) + (mobile = ?2) + (snapname = ?3) >= 2 AND (email = ?1 OR mobile = ?2 OR snapname = ?3)')
+      .get(input.email, input.mobile, input.snapname) as unknown as UserRow | undefined;
+    const mine = same && verifyPassword(input.password, same.password_hash) ? same : undefined;
+    const taken = mine && db.prepare('SELECT 1 FROM users WHERE id != ? AND (email = ? OR mobile = ? OR snapname = ?)').get(mine.id, input.email, input.mobile, input.snapname);
+    if (mine && !taken) {
+      db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ?, email = ?, mobile = ?, snapname = ? WHERE id = ?').run(
+        input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, input.email, input.mobile, input.snapname, mine.id,
+      );
+      return void res.status(201).json({ userId: mine.id, ...sendCode({ ...mine, email: input.email, mobile: input.mobile }, 'verify') });
     }
     const clash = db
-      .prepare('SELECT email, mobile, snapname FROM users WHERE email = ? OR mobile = ? OR snapname = ?')
-      .get(input.email, input.mobile, input.snapname) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;
+      .prepare('SELECT email, mobile, snapname FROM users WHERE (email = ? OR mobile = ? OR snapname = ?) AND id != ?')
+      .get(input.email, input.mobile, input.snapname, mine?.id ?? 0) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;
     if (clash) {
       limits.signupTaken.add(network(req));
       const field =

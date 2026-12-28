@@ -34,6 +34,7 @@ export default function SignupScreen() {
   const t = useTheme();
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', mobile: '', snapname: '', password: '', dob: '' });
   const [gender, setGender] = useState<Gender | null>(null);
+  const [step, setStep] = useState<1 | 2>(1);
   const [accept, setAccept] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [snapCheck, setSnapCheck] = useState<{ name: string; available: boolean } | null>(null);
@@ -73,22 +74,34 @@ export default function SignupScreen() {
   const strength = passwordStrength(form.password);
   const strengthColors = [t.danger, t.danger, '#F2A13A', t.success, t.success];
 
-  const submit = async () => {
+  const next = () => {
     setError(null);
     if (!dobIso) return setError('Enter your date of birth as DD-MM-YYYY.');
     if (tooYoung) return setError(`You must be at least ${MIN_AGE} years old to join YouthSnap.`);
+    if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError('Enter a valid email address.');
+    if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) return setError('Your password needs at least 8 characters with a letter and a number.');
+    setStep(2);
+  };
+
+  const submit = async () => {
+    setError(null);
     setLoading(true);
     try {
       const res = await post<{ userId: number; devCode?: string }>('/auth/signup', {
         ...form,
+        email: form.email.trim(),
         snapname: form.snapname.trim().toLowerCase(),
-        dob: dobIso,
+        dob: dobIso!,
         gender: gender ?? undefined,
         acceptTerms: accept,
       });
-      router.replace({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.mobile } });
+      // The form stays behind the code page, for "Change number".
+      setStep(1);
+      router.push({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.mobile } });
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Sign up failed.');
+      const message = e instanceof Error ? e.message : 'Sign up failed.';
+      if (/email|mobile|password/i.test(message)) setStep(1); // where it can be corrected
+      setError(message);
     } finally {
       setLoading(false);
     }
@@ -96,14 +109,23 @@ export default function SignupScreen() {
 
   return (
     <AuthShell
-      title="Join YouthSnap"
-      subtitle="It takes a minute. You must be 13 or older."
+      title={step === 1 ? 'Join YouthSnap' : 'Make it yours'}
+      subtitle={step === 1 ? 'Step 1 of 2. You must be 13 or older.' : 'Step 2 of 2. How others will find you.'}
       footer={
         <>
           <ErrorBanner message={error} />
-          <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !form.firstName || !form.password || tooYoung} />
+          {step === 1 ? (
+            <Button title="Continue" onPress={next} disabled={!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.mobile.trim() || !form.dob || !form.password || tooYoung} />
+          ) : (
+            <>
+              <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !snapname} />
+              <Button title="Back" variant="ghost" onPress={() => setStep(1)} disabled={loading} />
+            </>
+          )}
         </>
       }>
+      {step === 1 ? (
+        <>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Field label="First name" value={form.firstName} onChangeText={set('firstName')} autoComplete="given-name" />
@@ -121,38 +143,6 @@ export default function SignupScreen() {
         placeholder="DD-MM-YYYY"
         keyboardType="numbers-and-punctuation"
         error={tooYoung ? `Sorry — YouthSnap is for people aged ${MIN_AGE} and above.` : null}
-      />
-      <View style={{ gap: Spacing.two }}>
-        <AppText variant="label">I am (optional)</AppText>
-        <View style={styles.chips}>
-          {([['male', 'Male'], ['female', 'Female'], [null, 'Rather not say']] as const).map(([value, label]) => (
-            <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
-          ))}
-        </View>
-        <AppText variant="caption">Colours the hearts next to names. People who see your posts see your colour. If you are under 18, only your followers do.</AppText>
-      </View>
-      <Field
-        label="Snapname"
-        value={form.snapname}
-        onChangeText={(v) => set('snapname')(v.toLowerCase().replace(/\s/g, ''))}
-        autoCapitalize="none"
-        placeholder="your.snapname"
-        error={/^[\d._]{3,}$/.test(snapname) ? 'Use at least one letter.' : snapAvailable === false ? 'Not available — try another.' : null}
-        hint={
-          <View style={{ gap: Spacing.two }}>
-            <AppText variant="caption">
-              {snapAvailable ? '✅ Available. ' : ''}
-              {"Your Snapname can't be changed later."}
-            </AppText>
-            {!!form.firstName && suggestions.length > 0 && (
-              <View style={styles.chips}>
-                {suggestions.map((s) => (
-                  <Chip key={s} label={s} selected={form.snapname === s} onPress={() => set('snapname')(s)} />
-                ))}
-              </View>
-            )}
-          </View>
-        }
       />
       <Field
         label="Password"
@@ -175,6 +165,44 @@ export default function SignupScreen() {
           )
         }
       />
+      <Link href="/" asChild>
+        <Button title="I already have an account" variant="ghost" />
+      </Link>
+        </>
+      ) : (
+        <>
+      <Field
+        label="Snapname (your username)"
+        value={form.snapname}
+        onChangeText={(v) => set('snapname')(v.toLowerCase().replace(/\s/g, ''))}
+        autoCapitalize="none"
+        placeholder="your.snapname"
+        error={/^[\d._]{3,}$/.test(snapname) ? 'Use at least one letter.' : snapAvailable === false ? 'Not available — try another.' : null}
+        hint={
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="caption">
+              {snapAvailable ? '✅ Available. ' : ''}
+              {"Your Snapname can't be changed later."}
+            </AppText>
+            {!!form.firstName && suggestions.length > 0 && (
+              <View style={styles.chips}>
+                {suggestions.map((s) => (
+                  <Chip key={s} label={s} selected={form.snapname === s} onPress={() => set('snapname')(s)} />
+                ))}
+              </View>
+            )}
+          </View>
+        }
+      />
+      <View style={{ gap: Spacing.two }}>
+        <AppText variant="label">I am (optional)</AppText>
+        <View style={styles.chips}>
+          {([['male', 'Male'], ['female', 'Female'], [null, 'Rather not say']] as const).map(([value, label]) => (
+            <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
+          ))}
+        </View>
+        <AppText variant="caption">Colours the hearts next to names. People who see your posts see your colour. If you are under 18, only your followers do.</AppText>
+      </View>
       <Checkbox
         value={accept}
         onChange={setAccept}
@@ -187,9 +215,8 @@ export default function SignupScreen() {
           </Link>
         ))}
       </View>
-      <Link href="/" asChild>
-        <Button title="I already have an account" variant="ghost" />
-      </Link>
+        </>
+      )}
     </AuthShell>
   );
 }

@@ -14,6 +14,7 @@ import { CalendarHeartIcon } from 'phosphor-react-native/src/icons/CalendarHeart
 import { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
+import { CaretLeftIcon } from 'phosphor-react-native/src/icons/CaretLeft';
 import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
 import { ChartBarIcon } from 'phosphor-react-native/src/icons/ChartBar';
 import { ChatCircleIcon } from 'phosphor-react-native/src/icons/ChatCircle';
@@ -51,6 +52,7 @@ import { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 import { PaperPlaneRightIcon } from 'phosphor-react-native/src/icons/PaperPlaneRight';
 import { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
 import { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
+import { ClockCounterClockwiseIcon } from 'phosphor-react-native/src/icons/ClockCounterClockwise';
 import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 import { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
@@ -104,6 +106,7 @@ const ICONS = {
   camera: CameraIcon,
   'caret-down': CaretDownIcon,
   'caret-right': CaretRightIcon,
+  'caret-left': CaretLeftIcon,
   'caret-up': CaretUpIcon,
   'chart-bar': ChartBarIcon,
   'chat-circle': ChatCircleIcon,
@@ -139,6 +142,7 @@ const ICONS = {
   minus: MinusIcon,
   'paper-plane-right': PaperPlaneRightIcon,
   'paper-plane-tilt': PaperPlaneTiltIcon,
+  'clock-counter-clockwise': ClockCounterClockwiseIcon,
   repeat: RepeatIcon,
   pause: PauseIcon,
   'pencil-simple': PencilSimpleIcon,

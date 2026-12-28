@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Pro
 
 import { ApiError, api, setAuthToken, setUnauthorizedHandler } from './api';
 import { keepDraft } from './draft';
+import { forgetSearches } from './recent-searches';
 import { tokenStore } from './storage';
 import { clearReminders } from './reminders';
 import type { Me } from './types';
@@ -55,7 +56,9 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     api('POST', '/auth/logout').catch(() => {});
     setAuthToken(null);
-    keepDraft(null); // not for the next person on this phone
+    // Not for the next person on this phone.
+    keepDraft(null);
+    forgetSearches();
     await tokenStore.set(null).catch(() => {});
     clearReminders();
     setUser(null);

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { runContests, startContest } from '../src/contests.ts';
+import { latin } from '../src/lib.ts';
 import { noteUpload } from '../src/old-files.ts';
 import { call, db, register } from './helpers.ts';
 
@@ -52,4 +53,32 @@ test('a new password lets the owner in after strangers used up the tries', async
   const { devCode } = (await call('POST', '/auth/forgot', { identifier: u.snapname })).body;
   assert.equal((await call('POST', '/auth/reset', { identifier: u.snapname, code: devCode, newPassword: 'brandnew77' })).status, 200);
   assert.equal((await login('brandnew77')).status, 200);
+});
+
+test('a wrong mobile number can be corrected before the code is entered', async () => {
+  const first = await call('POST', '/auth/signup', form('wrong.number', '9876511111'));
+  const right = await call('POST', '/auth/signup', form('wrong.number', '9876522222'));
+  assert.deepEqual([right.status, right.body.userId], [201, first.body.userId]);
+  // The code that went to the wrong number is worth nothing.
+  if (first.body.devCode !== right.body.devCode) assert.equal((await call('POST', '/auth/verify', { userId: first.body.userId, code: first.body.devCode })).status, 400);
+  // Not to a number of somebody else, and not without the password.
+  const other = await register('Other');
+  const { mobile } = db.prepare('SELECT mobile FROM users WHERE id = ?').get(idOf(other)) as { mobile: string };
+  const clash = await call('POST', '/auth/signup', form('wrong.number', mobile));
+  assert.deepEqual([clash.status, clash.body.error], [409, 'Mobile number is already registered.']);
+  assert.equal((await call('POST', '/auth/signup', { ...form('wrong.number', '9876533333'), password: 'stranger1' })).status, 409);
+  assert.equal((await call('POST', '/auth/verify', { userId: right.body.userId, code: right.body.devCode })).status, 200);
+});
+
+test('names in Marathi and Hindi get fitting suggestions, and nobody can pose as YouthSnap', async () => {
+  assert.deepEqual(['श्रद्धा', 'कुलकर्णी', 'आदित्य', 'सानिका', 'संगीता', 'Asha'].map(latin), ['shraddha', 'kulakarni', 'aditya', 'sanika', 'sangita', 'Asha']);
+  const { suggestions } = (await call('GET', `/auth/snapname-suggestions?first=${encodeURIComponent('श्रद्धा')}&last=${encodeURIComponent('पाटील')}`)).body;
+  assert.ok(suggestions.includes('shraddha.patil'), suggestions.join());
+  const plain = (await call('GET', '/auth/snapname-suggestions?first=&last=')).body.suggestions as string[];
+  assert.ok(plain.length > 0 && !plain.some((x) => /youth[._]*snap/.test(x)), plain.join());
+  for (const name of ['youthsnap', 'youth_snap.official', 'admin', 'support_']) {
+    assert.equal((await call('GET', `/auth/snapname-available?name=${name}`)).body.available, false, name);
+    assert.equal((await call('POST', '/auth/signup', form(name, '9876544444'))).status, 400, name);
+  }
+  assert.equal((await call('GET', '/auth/snapname-available?name=youth.asha')).body.available, true);
 });

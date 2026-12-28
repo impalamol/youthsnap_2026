@@ -36,6 +36,9 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'audio', label: '🎙️ Audio' },
 ];
 
+/** What most people come for. The others are behind "More". */
+const FIRST_KINDS: Kind[] = ['photo', 'video', 'text'];
+
 const MAX_PHOTOS = 10;
 
 const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog', survey: 'Your question', audio: 'About it (optional)' };
@@ -56,6 +59,14 @@ const DEFAULT_CONTROLS: PostControls = {
   download: true,
 };
 
+const order = (kind: Kind) => (FIRST_KINDS.includes(kind) ? FIRST_KINDS.indexOf(kind) : FIRST_KINDS.length);
+
+function moved<T>(list: T[], from: number, to: number) {
+  const next = [...list];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
+}
+
 export default function ComposeScreen() {
   const t = useTheme();
   const me = useMe();
@@ -68,6 +79,7 @@ export default function ComposeScreen() {
   const kinds = !params.challengeId
     ? KINDS
     : KINDS.filter((k) => (params.challengeType === 'any' ? k.kind === 'photo' || k.kind === 'video' : k.kind === params.challengeType));
+  const [more, setMore] = useState(false);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
@@ -236,9 +248,10 @@ export default function ComposeScreen() {
             />
           )}
           <View style={styles.kinds}>
-            {kinds.map((k) => (
+            {[...kinds].sort((a, b) => order(a.kind) - order(b.kind)).filter((k) => more || FIRST_KINDS.includes(k.kind) || k.kind === kind).map((k) => (
               <Chip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => setKind(k.kind)} />
             ))}
+            {!more && kinds.length > FIRST_KINDS.length && <Chip label="More…" onPress={() => setMore(true)} />}
           </View>
 
           {params.challengeId && (
@@ -361,6 +374,21 @@ export default function ComposeScreen() {
                       accessibilityLabel={`Remove photo ${i + 1}`}>
                       <Icon name="x" size={16} color="#fff" />
                     </Pressable>
+                    {chosen.length > 1 && (
+                      <View style={styles.order}>
+                        {([[-1, 'caret-left', 'earlier'], [1, 'caret-right', 'later']] as const).map(([step, icon, word]) => (
+                          <Pressable
+                            key={word}
+                            onPress={() => setImages((list) => moved(list, i, i + step))}
+                            disabled={!chosen[i + step]}
+                            style={[styles.move, !chosen[i + step] && { opacity: 0.35 }]}
+                            accessibilityRole="button"
+                            accessibilityLabel={`Show photo ${i + 1} ${word}`}>
+                            <Icon name={icon} size={18} color="#fff" />
+                          </Pressable>
+                        ))}
+                      </View>
+                    )}
                   </View>
                 ))}
                 {images.length < maxPhotos && (
@@ -488,6 +516,8 @@ const styles = StyleSheet.create({
   picker: { aspectRatio: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
   cover: { aspectRatio: 2.4 },
   thumb: { width: 160, height: 200, borderRadius: Radius.md, overflow: 'hidden' },
+  order: { position: 'absolute', left: 8, right: 8, bottom: 8, flexDirection: 'row', justifyContent: 'space-between' },
+  move: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(0,0,0,0.6)', alignItems: 'center', justifyContent: 'center' },
   addMore: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed' },
   remove: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: Radius.pill, padding: 4 },
   preview: { width: '100%', height: '100%' },
