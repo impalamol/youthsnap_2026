@@ -7,6 +7,7 @@ import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { authRoutes } from './routes/auth.ts';
+import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
 import { messageRoutes } from './routes/messages.ts';
 import { postRoutes, searchRoutes } from './routes/posts.ts';
@@ -44,6 +45,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/messages', messageRoutes(db));
   app.use('/stories', storyRoutes(db));
   app.use('/challenges', challengeRoutes(db));
+  app.use('/buddies', buddyRoutes(db));
   app.use('/tags', tagRoutes(db));
   app.use('/reports', reportRoutes(db));
   app.use('/uploads', uploadRoutes(opts.uploadDir));

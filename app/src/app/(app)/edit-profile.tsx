@@ -23,6 +23,8 @@ export default function EditProfileScreen() {
   const [status, setStatus] = useState(me.activityStatus);
   const [avatarUrl, setAvatarUrl] = useState(me.avatarUrl);
   const [coverUrls, setCoverUrls] = useState(me.coverUrls);
+  const [photoNotice, setPhotoNotice] = useState<'followers' | 'buddies' | 'nobody'>('followers');
+  const newPhoto = (!!avatarUrl && avatarUrl !== me.avatarUrl) || coverUrls.some((url) => !me.coverUrls.includes(url));
   const [isPrivate, setIsPrivate] = useState(me.isPrivate);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -60,7 +62,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError(null);
     try {
-      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate });
+      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
       setUser(res.user);
       router.back();
     } catch (e) {
@@ -108,6 +110,17 @@ export default function EditProfileScreen() {
             </View>
             <AppText variant="caption">One photo fills the cover. With more, they show two at a time and change every 10 seconds.</AppText>
           </View>
+
+          {newPhoto && (
+            <View style={{ gap: Spacing.two }}>
+              <AppText variant="label">Tell people about your new photo</AppText>
+              <View style={styles.statuses}>
+                <Chip label="Followers" selected={photoNotice === 'followers'} onPress={() => setPhotoNotice('followers')} />
+                <Chip label="💛 Only B-Buddies" selected={photoNotice === 'buddies'} onPress={() => setPhotoNotice('buddies')} />
+                <Chip label="Nobody" selected={photoNotice === 'nobody'} onPress={() => setPhotoNotice('nobody')} />
+              </View>
+            </View>
+          )}
 
           <Field label="Nickname" value={nickname} onChangeText={setNickname} maxLength={40} hint="Shown on your SnapWall instead of your full name." />
           <Field

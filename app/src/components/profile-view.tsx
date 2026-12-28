@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
@@ -24,6 +24,13 @@ const TABS: { key: ProfileTab; icon: ComponentProps<typeof Ionicons>['name']; la
   { key: 'tagged', icon: 'pricetag', label: 'Tagged posts' },
 ];
 
+const BUDDY_ACTION: Record<Profile['buddy'], string> = {
+  none: 'Add as B-Buddy',
+  sent: 'Take back B-Buddy request',
+  received: 'Accept B-Buddy request',
+  buddies: 'Remove from B-Buddies',
+};
+
 export function ProfileView({ snapname, actions }: { snapname: string; actions?: ReactNode }) {
   const t = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -45,6 +52,15 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   const toggleFollow = async () => {
     const res = await api<{ user: Profile }>(profile.isFollowing || profile.followRequested ? 'DELETE' : 'POST', `/users/${snapname}/follow`);
     setProfile(res.user);
+  };
+
+  const changeBuddy = async (add: boolean) => {
+    try {
+      const { state } = await api<{ state: Profile['buddy'] }>(add ? 'POST' : 'DELETE', `/buddies/${snapname}`);
+      setProfile((p) => p && { ...p, buddy: state });
+    } catch (e) {
+      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : 'Please try again.');
+    }
   };
 
   const openChat = async () => {
@@ -72,6 +88,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           <AppText variant="small" color="textSecondary">
             @{profile.snapname}
             {profile.isPrivate && ' 🔒'}
+            {profile.buddy === 'buddies' && ' · 💛 B-Buddy'}
           </AppText>
         </View>
         <View style={[styles.status, { backgroundColor: t.surface }]}>
@@ -146,6 +163,10 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         visible={menu}
         onClose={() => setMenu(false)}
         actions={[
+          ...(profile.buddy !== 'none' || profile.canMessage
+            ? [{ label: BUDDY_ACTION[profile.buddy], icon: 'heart-circle-outline' as const, onPress: () => changeBuddy(profile.buddy === 'none' || profile.buddy === 'received') }]
+            : []),
+          ...(profile.buddy === 'received' ? [{ label: 'Delete B-Buddy request', icon: 'close-circle-outline' as const, onPress: () => changeBuddy(false) }] : []),
           {
             label: `Report @${snapname}`,
             icon: 'flag-outline',

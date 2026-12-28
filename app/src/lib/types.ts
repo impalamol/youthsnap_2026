@@ -41,6 +41,8 @@ export interface Profile extends Author {
   /** False for a private account the viewer doesn't follow. */
   canSeePosts: boolean;
   followRequested: boolean;
+  /** B-Buddy state: `received` means they asked and are waiting for your answer. */
+  buddy: 'none' | 'sent' | 'received' | 'buddies';
 }
 
 export interface PostControls {

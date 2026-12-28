@@ -6,6 +6,7 @@ import { tx, type DB } from '../db.ts';
 import { HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
 import { Limiter } from '../limits.ts';
 import { TAG_PERMISSIONS } from '../tags.ts';
+import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
 import { messagingBlockReason } from './messages.ts';
 import { ACTIVITY_STATUSES, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
 
@@ -17,6 +18,8 @@ const updateSchema = z.object({
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
   isPrivate: z.boolean().optional(),
   coverUrls: z.array(z.string().max(500).regex(UPLOAD_PATH)).max(4, 'You can use up to 4 cover photos.').optional(),
+  /** Who is told about a new profile or cover photo. */
+  photoNotice: z.enum(['followers', 'buddies', 'nobody']).default('nobody'),
   /** The nickname question was answered or skipped. */
   nicknameAsked: z.literal(true).optional(),
   tagPermission: z.enum(TAG_PERMISSIONS).optional(),
@@ -72,6 +75,7 @@ export function userRoutes(db: DB, uploadDir: string) {
   /** Profile plus whether the viewer may open a Telepathy chat with this user. */
   const fullProfile = (req: Request, user: UserRow) => ({
     ...profileView(db, user, me(req)),
+    buddy: buddyState(db, me(req), user.id),
     canMessage: user.id !== me(req) && messagingBlockReason(db, getMe(req), user) === null,
   });
 
@@ -79,6 +83,7 @@ export function userRoutes(db: DB, uploadDir: string) {
 
   r.patch('/me', (req, res) => {
     const input = updateSchema.parse(req.body);
+    const before = getMe(req);
     const columns: Record<string, string | null | undefined> = {
       nickname: input.nickname,
       native_name: input.nativeName,
@@ -94,6 +99,16 @@ export function userRoutes(db: DB, uploadDir: string) {
         ...entries.map(([, v]) => v || null),
         me(req),
       );
+    }
+    const oldCovers = JSON.parse(before.cover_urls) as string[];
+    const newPhoto = (!!input.avatarUrl && input.avatarUrl !== before.avatar_url) || !!input.coverUrls?.some((url) => !oldCovers.includes(url));
+    if (newPhoto && input.photoNotice !== 'nobody') {
+      const people = input.photoNotice === 'buddies' ? BUDDY_IDS : 'SELECT follower_id FROM follows WHERE followee_id = ?1';
+      tx(db, () => {
+        // Only the latest photo change is worth telling, so several in a row don't pile up.
+        db.prepare("DELETE FROM notifications WHERE actor_id = ? AND type = 'photo_update'").run(before.id);
+        db.prepare(`INSERT INTO notifications (user_id, actor_id, type) SELECT u.id, ?1, 'photo_update' FROM users u WHERE u.id IN (${people})`).run(before.id);
+      });
     }
     if (input.isPrivate !== undefined) {
       tx(db, () => {
@@ -260,6 +275,7 @@ export function userRoutes(db: DB, uploadDir: string) {
     );
     clearRequest(me(req), user.id);
     clearRequest(user.id, me(req));
+    removeBuddy(db, me(req), user.id);
     res.json({ blocked: true });
   });
 

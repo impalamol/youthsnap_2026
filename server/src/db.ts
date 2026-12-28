@@ -230,6 +230,15 @@ CREATE TABLE IF NOT EXISTS stories (
 );
 CREATE INDEX IF NOT EXISTS stories_author ON stories(author_id, expires_at);
 
+-- B-Buddies: close friends. One row per pair; accepted = 0 while the request waits.
+CREATE TABLE IF NOT EXISTS buddies (
+  requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  accepted     INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (requester_id, target_id)
+);
+CREATE INDEX IF NOT EXISTS buddies_target ON buddies(target_id);
+
 -- People tagged in a post. A private tag is seen only by the author and the tagged person.
 CREATE TABLE IF NOT EXISTS post_tags (
   post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
