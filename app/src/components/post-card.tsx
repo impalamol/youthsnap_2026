@@ -8,14 +8,14 @@ import { Icon, type IconName } from '@/components/icon';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
-import { PersonName } from '@/components/person-name';
+import { FollowButton, PersonName } from '@/components/person-name';
 import { SurveyBox } from '@/components/survey';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
 import { activity, compact, timeAgo, tokenize } from '@/lib/format';
 import { topicLabel } from '@/lib/topics';
-import type { Author, Post, PostTag } from '@/lib/types';
+import type { Author, Gender, Post, PostTag } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
 
 /** Text with tappable #hashtags and @mentions. */
@@ -46,7 +46,20 @@ export function RichText({ text, numberOfLines, style, linkColor }: { text: stri
   );
 }
 
-export function AuthorLine({ author, createdAt, note, right }: { author: Author; createdAt?: string; note?: string; right?: React.ReactNode }) {
+export function AuthorLine({
+  author,
+  gender,
+  createdAt,
+  note,
+  right,
+}: {
+  author: Author;
+  /** Only on a post, see PersonName. */
+  gender?: Gender | null;
+  createdAt?: string;
+  note?: string;
+  right?: React.ReactNode;
+}) {
   const status = activity(author.activityStatus);
   return (
     <View style={styles.header}>
@@ -54,7 +67,7 @@ export function AuthorLine({ author, createdAt, note, right }: { author: Author;
         <Pressable style={styles.headerLink} accessibilityRole="link">
           <Avatar user={author} size={42} showStatus />
           <View style={{ flex: 1, gap: 1 }}>
-            <PersonName user={author} />
+            <PersonName user={author} gender={gender} />
             <AppText variant="caption" numberOfLines={1}>
               @{author.snapname}
               {createdAt ? ` · ${timeAgo(createdAt)}` : ''}
@@ -130,10 +143,12 @@ export function PostCard({
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <AuthorLine
         author={post.author}
+        gender={post.authorGender}
         createdAt={post.createdAt}
         note={post.archived ? 'Archived' : post.edited ? 'Edited' : undefined}
         right={
           <View style={styles.headerRight}>
+            {!post.isAuthor && <FollowButton snapname={post.author.snapname} />}
             {post.photos.length === 0 && post.kind !== 'video' && <InlineAwards awards={post.awards} />}
             <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
               <Icon name="dots-three" weight="bold" size={22} color={t.textSecondary} />
@@ -199,7 +214,7 @@ export function PostCard({
           </View>
         )}
         {post.kind === 'video' && post.mediaUrl && (
-          <View>
+          <View style={styles.photos}>
             <FeedVideo uri={mediaUri(post.mediaUrl)!} />
             <MediaAwards awards={post.awards} video />
           </View>
@@ -366,7 +381,7 @@ const styles = StyleSheet.create({
   content: { gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.lg, overflow: 'hidden' },
+  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
   dareText: { color: '#fff', fontWeight: '700', fontSize: 10.5, letterSpacing: 0.8 },

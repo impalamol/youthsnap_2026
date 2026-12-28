@@ -43,6 +43,7 @@ export default function SnapLineScreen() {
         feed={feed}
         autoScroll={autoScroll}
         remember
+        suggestEarly
         header={
           <View>
             <StoriesTray />

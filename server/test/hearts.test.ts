@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, register } from './helpers.ts';
+import { call, register, yearsAgo } from './helpers.ts';
 
 test('follow hearts: only the gender of people I follow, and only while I follow them', async () => {
   const [a, b, c] = [await register('Asha'), await register('Bina'), await register('Chetan')];
@@ -15,4 +15,18 @@ test('follow hearts: only the gender of people I follow, and only while I follow
   assert.equal((await call('PATCH', '/users/me', { gender: null }, b.token)).body.user.gender, null);
   await call('DELETE', `/users/${b.snapname}/follow`, undefined, a.token);
   assert.deepEqual(await hearts(a), { [c.snapname]: null });
+});
+
+test('posts carry the author’s gender for the heart, but a teen’s only to followers', async () => {
+  const [viewer, adult, teen] = [await register('Vina'), await register('Omkar'), await register('Tara', yearsAgo(15))];
+  const seen: (string | null)[] = [];
+  for (const [u, gender] of [[adult, 'male'], [teen, 'female']] as const) {
+    await call('PATCH', '/users/me', { gender, isPrivate: false }, u.token);
+    const { id } = (await call('POST', '/posts', { kind: 'text', body: 'Hi' }, u.token)).body.post;
+    const look = async () => (await call('GET', `/posts/${id}`, undefined, viewer.token)).body.post.authorGender;
+    seen.push(await look());
+    await call('POST', `/users/${u.snapname}/follow`, {}, viewer.token);
+    seen.push(await look());
+  }
+  assert.deepEqual(seen, ['male', 'male', null, 'female']);
 });

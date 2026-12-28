@@ -143,7 +143,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
 }
 
 const POST_SELECT = `
-  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status
+  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.gender, u.dob
   FROM posts p JOIN users u ON u.id = p.author_id`;
 
 /**
@@ -234,6 +234,13 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fu
   if (posts.length === 0) return [];
   const ids = JSON.stringify(posts.map((p) => p.id));
   const surveys = loadSurveys(db, viewerId, posts);
+  const followed = new Set(
+    (
+      db
+        .prepare('SELECT followee_id id FROM follows WHERE follower_id = ? AND followee_id IN (SELECT value FROM json_each(?))')
+        .all(viewerId, JSON.stringify(posts.map((p) => p.author_id))) as { id: number }[]
+    ).map((x) => x.id),
+  );
   const IDS = '(SELECT value FROM json_each(?1))';
   const count = (sql: string, ...params: number[]) =>
     new Map((db.prepare(sql).all(ids, ...params) as { post_id: number; n: number }[]).map((r) => [r.post_id, r.n]));
@@ -302,6 +309,7 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fu
   return posts.map((p) =>
     postView(p, viewerId, {
       fullText,
+      follows: followed.has(p.author_id),
       survey: surveys.get(p.id) ?? null,
       likes: likes.get(p.id) ?? 0,
       dislikes: dislikes.get(p.id) ?? 0,
@@ -329,6 +337,8 @@ interface PostExtras {
   awards: AwardKind[];
   likes: number;
   fullText: boolean;
+  /** The viewer follows the author. */
+  follows: boolean;
   survey: SurveyView | null;
   dislikes: number;
   mine: number;
@@ -375,6 +385,8 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     awards: x.awards,
     archived: !!p.archived_at,
     author: authorView(p),
+    // For the heart beside the name. People under 18 stay gray to everyone who doesn't follow them.
+    authorGender: isAuthor || x.follows || ageOn(p.dob) >= 18 ? p.gender : null,
     isAuthor,
     likes: x.likes,
     dislikes: p.allow_dislike ? x.dislikes : null,

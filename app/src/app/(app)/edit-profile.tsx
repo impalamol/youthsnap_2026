@@ -139,7 +139,7 @@ export default function EditProfileScreen() {
                 <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
               ))}
             </View>
-            <AppText variant="caption">Colours the hearts next to names: pink for a girl, blue for a boy, gray if you’d rather not say. Everyone who follows you sees your colour.</AppText>
+            <AppText variant="caption">Colours the hearts next to names: pink for a girl, blue for a boy, gray if you’d rather not say. {me.isMinor ? 'Only people who follow you see your colour.' : 'People who see your posts see your colour.'}</AppText>
           </View>
           <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
 

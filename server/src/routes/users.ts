@@ -177,7 +177,7 @@ export function userRoutes(db: DB, uploadDir: string) {
     res.json({ users: rows.map(authorView) });
   });
 
-  /** Whom I follow, with their gender: the colours of the hearts beside their names. Nobody else's gender is ever sent. */
+  /** Whom I follow, with their gender: the colours of the hearts beside their names. */
   r.get('/me/hearts', (req, res) => {
     const rows = db
       .prepare('SELECT u.snapname, u.gender FROM follows f JOIN users u ON u.id = f.followee_id WHERE f.follower_id = ?')

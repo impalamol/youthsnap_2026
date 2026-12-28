@@ -12,8 +12,9 @@ import { useHearts } from '@/lib/hearts';
 import type { Author, Profile } from '@/lib/types';
 import type { usePosts } from '@/lib/use-posts';
 
-/** Spec: user & page suggestions appear after every 15 posts on the SnapLine and profiles. */
+/** Spec: user & page suggestions appear after every 15 posts. The SnapLine has them early as well (owner), after the 3rd post. */
 const SUGGESTION_INTERVAL = 15;
+const FIRST_SUGGESTION = 3;
 
 const HISTORY_MS = 10_000;
 const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
@@ -26,6 +27,7 @@ export function PostList({
   empty,
   autoScroll = null,
   remember = false,
+  suggestEarly = false,
 }: {
   feed: ReturnType<typeof usePosts>;
   header?: ReactElement;
@@ -34,6 +36,8 @@ export function PostList({
   autoScroll?: number | null;
   /** Adds posts seen here to the viewer's Last viewed list. */
   remember?: boolean;
+  /** People to follow after the 3rd post, or at the end of a shorter list. */
+  suggestEarly?: boolean;
 }) {
   const t = useTheme();
   const list = useRef<FlatList<Row>>(null);
@@ -67,9 +71,11 @@ export function PostList({
     };
   }, [remember]);
   const rows: Row[] = [];
+  const early = suggestEarly ? Math.min(FIRST_SUGGESTION, feed.posts.length) : 0;
   feed.posts.forEach((_, index) => {
     rows.push({ type: 'post', index });
-    if ((index + 1) % SUGGESTION_INTERVAL === 0) rows.push({ type: 'suggestions', key: `s${index}` });
+    if (index + 1 === early) rows.push({ type: 'suggestions', key: 'early' });
+    else if ((index + 1) % SUGGESTION_INTERVAL === 0) rows.push({ type: 'suggestions', key: `s${index}` });
   });
 
   const count = rows.length;
@@ -173,7 +179,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingVertical: Spacing.three, gap: Spacing.two },
+  wrap: { paddingVertical: Spacing.three, gap: 12, marginBottom: 10 },
   scroll: { gap: Spacing.two, paddingHorizontal: Spacing.three },
   card: { width: 150, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: Spacing.two, alignItems: 'center' },
 });

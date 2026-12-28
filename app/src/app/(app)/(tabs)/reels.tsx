@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { PersonName } from '@/components/person-name';
+import { FollowButton, PersonName } from '@/components/person-name';
 import { ReelAwards } from '@/components/award-marks';
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
@@ -178,7 +178,8 @@ function Reel({
             style={styles.author}
             onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } })}>
             <Avatar user={post.author} size={36} />
-            <PersonName user={post.author} style={styles.white} gap="#fff" />
+            <PersonName user={post.author} gender={post.authorGender} style={styles.white} gap="#fff" />
+            {!post.isAuthor && <FollowButton snapname={post.author.snapname} onMedia />}
           </Pressable>
           {post.body ? <RichText text={post.body} numberOfLines={3} style={styles.white} linkColor={LikedOnMedia} /> : null}
           {post.views !== null && (

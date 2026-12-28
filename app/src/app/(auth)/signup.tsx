@@ -121,7 +121,7 @@ export default function SignupScreen() {
             <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
           ))}
         </View>
-        <AppText variant="caption">Colours the hearts next to names. Everyone who follows you sees your colour.</AppText>
+        <AppText variant="caption">Colours the hearts next to names. People who see your posts see your colour. If you are under 18, only your followers do.</AppText>
       </View>
       <Field
         label="Snapname"

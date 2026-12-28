@@ -112,6 +112,8 @@ export interface Post {
   awards: AwardKind[];
   archived: boolean;
   author: Author;
+  /** Colour of the author's heart. Null when not given, or for a teen you don't follow. */
+  authorGender: Gender | null;
   isAuthor: boolean;
   likes: number;
   dislikes: number | null;
