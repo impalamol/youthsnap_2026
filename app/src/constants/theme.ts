@@ -13,6 +13,7 @@ export const Colors = {
     textSecondary: '#5C636A',
     background: '#ECEFF3', // the page; headers, cards and bars are `surface`
     surface: '#FFFFFF',
+    surfaceSoft: '#F3F5F8', // strips and buttons on a card
     surfaceStrong: '#DFE4EA',
     border: '#D9DEE4',
     primary: '#0B76E0',
@@ -28,6 +29,7 @@ export const Colors = {
     textSecondary: '#9BA2A9',
     background: '#0B0C0E',
     surface: '#17191C',
+    surfaceSoft: '#212428',
     surfaceStrong: '#24272B',
     border: '#2C3035',
     primary: '#2388EE',
@@ -67,5 +69,8 @@ export const Spacing = {
 } as const;
 
 export const Radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
+
+/** Cards in the feed: `edge` is the border around the strip and the photos, `corner` the rounding inside it. */
+export const FeedCard = { margin: 8, edge: 5, corner: 21, inset: 11 } as const;
 
 export const MaxContentWidth = 640;

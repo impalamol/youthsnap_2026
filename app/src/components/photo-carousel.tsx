@@ -1,7 +1,21 @@
 import { Image } from 'expo-image';
 import { useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet, useWindowDimensions, View, type ScrollView } from 'react-native';
+import Animated, {
+  Extrapolation,
+  interpolate,
+  interpolateColor,
+  useAnimatedReaction,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
@@ -10,11 +24,25 @@ import { mediaUri } from '@/lib/api';
 import type { PostPhoto } from '@/lib/types';
 
 const DOUBLE_TAP_MS = 280;
+/** Several photos lie like a deck: the open one takes this much of the width, its neighbours look out from behind it. */
+const CARD = 0.74;
+const SIDE_SCALE = 0.86;
+const SIDE_TILT = 4;
+/** How far a photo moves inside its card while swiping, which gives depth. */
+const DRIFT = 22;
+
+/** Remembers this tap, and tells whether it follows another one quickly enough to be a double tap. */
+function isSecondTap(last: { current: number }) {
+  const now = Date.now();
+  const second = now - last.current < DOUBLE_TAP_MS;
+  last.current = second ? 0 : now;
+  return second;
+}
 
 /** Tall and very wide photos are cropped to these shapes so one post never fills the whole feed. */
 const clampAspect = (aspect: number) => Math.min(1.91, Math.max(0.8, aspect));
 
-/** Swipeable photos with dots. Double-tap likes, with a heart that pops over the photo. */
+/** One photo runs edge to edge; several are a deck to swipe through. Double-tap likes, with a heart that pops over the photo. */
 export function PhotoCarousel({
   photos,
   label,
@@ -31,66 +59,91 @@ export function PhotoCarousel({
   const window = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const width = measured || Math.min(window.width, MaxContentWidth);
-  const height = width / clampAspect(photos[0].aspect);
+  const many = photos.length > 1;
+  const card = many ? Math.round(width * CARD) : width;
+  const side = (width - card) / 2;
+  const height = card / clampAspect(photos[0].aspect);
   const [index, setIndex] = useState(0);
+  const scroller = useRef<ScrollView>(null);
+
+  /** Where the swipe is, counted in photos: 1.5 is halfway between the second and the third. */
+  const place = useSharedValue(0);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    place.set(e.contentOffset.x / card);
+  }, [card]);
+  const last = photos.length - 1;
+  useAnimatedReaction(
+    () => Math.min(last, Math.max(0, Math.round(place.get()))),
+    (now, before) => {
+      if (before !== null && now !== before) scheduleOnRN(setIndex, now);
+    },
+    [last],
+  );
+
   const lastTap = useRef(0);
 
   const heart = useSharedValue(0);
   const heartStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, heart.get()), transform: [{ scale: heart.get() }] }));
 
-  const onPress = () => {
-    const now = Date.now();
-    if (now - lastTap.current < DOUBLE_TAP_MS) {
-      lastTap.current = 0;
+  const onPress = (i: number) => {
+    if (i !== index) return scroller.current?.scrollTo({ x: i * card, animated: true });
+    if (isSecondTap(lastTap)) {
       heart.set(withSequence(withSpring(1, { damping: 9, stiffness: 220 }), withDelay(350, withTiming(0, { duration: 180 }))));
       onDoubleTap();
-    } else {
-      lastTap.current = now;
     }
   };
 
   return (
     <View style={{ width: '100%' }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
-      <ScrollView
+      <Animated.ScrollView
+        ref={scroller}
         horizontal
-        pagingEnabled
+        snapToInterval={card}
+        disableIntervalMomentum
+        decelerationRate="fast"
         nestedScrollEnabled
-        scrollEnabled={photos.length > 1}
+        scrollEnabled={many}
         showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => setIndex(Math.min(photos.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}
-        style={{ height, backgroundColor: t.surface }}>
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        contentContainerStyle={{ paddingHorizontal: side }}
+        style={{ height, backgroundColor: many ? undefined : t.surface }}>
         {photos.map((photo, i) => (
-          <Pressable key={photo.url + i} onPress={onPress} accessibilityHint="Double tap to like">
-            <Image
-              source={{ uri: mediaUri(photo.url) }}
-              style={{ width, height }}
-              contentFit="cover"
-              transition={200}
-              accessibilityLabel={photos.length > 1 ? `${label}, ${i + 1} of ${photos.length}` : label}
-            />
-          </Pressable>
+          <Card
+            key={photo.url + i}
+            uri={mediaUri(photo.url)!}
+            at={i}
+            place={place}
+            width={card}
+            height={height}
+            // The neighbours end just inside the edge of the post.
+            tuck={width / 2 - 6 - (card * SIDE_SCALE) / 2}
+            many={many}
+            label={many ? `${label}, ${i + 1} of ${photos.length}` : label}
+            hint={i === index ? 'Double tap to like' : 'Shows this photo'}
+            onPress={() => onPress(i)}
+          />
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <Animated.View style={[styles.heart, heartStyle]} pointerEvents="none">
         <Icon name="heart-fill" size={96} color={LikedOnMedia} />
       </Animated.View>
 
-      <View style={[styles.over, { height }]} pointerEvents="box-none">
+      <View style={[styles.over, { height, left: side, right: side }]} pointerEvents="box-none">
         {children}
       </View>
 
-      {photos.length > 1 && (
+      {many && (
         <>
-          <View style={styles.counter} pointerEvents="none">
+          <View style={[styles.counter, { left: side + 12 }]} pointerEvents="none">
             <AppText variant="caption" style={{ color: '#fff' }}>
               {index + 1}/{photos.length}
             </AppText>
           </View>
           <View style={styles.dots}>
             {photos.map((photo, i) => (
-              <View key={photo.url + i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.border }]} />
+              <Dot key={photo.url + i} at={i} place={place} on={t.primary} off={t.border} />
             ))}
           </View>
         </>
@@ -99,11 +152,85 @@ export function PhotoCarousel({
   );
 }
 
+function Card({
+  uri,
+  at,
+  place,
+  width,
+  height,
+  tuck,
+  many,
+  label,
+  hint,
+  onPress,
+}: {
+  uri: string;
+  at: number;
+  place: SharedValue<number>;
+  width: number;
+  height: number;
+  /** How far a neighbour's middle is from the open photo's middle. */
+  tuck: number;
+  many: boolean;
+  label: string;
+  hint: string;
+  onPress: () => void;
+}) {
+  const t = useTheme();
+  const card = useAnimatedStyle(() => {
+    const from = at - place.get();
+    const near = Math.min(1, Math.max(-1, from));
+    const away = Math.abs(from);
+    // Halfway through a swipe the two cards lie side by side, so they can change places without a jump.
+    const spread = Math.sin(Math.PI * near) * Math.max(0, width * 0.47 - tuck / 2);
+    return {
+      zIndex: 100 - Math.round(away * 10),
+      opacity: interpolate(away, [1, 2], [1, 0], Extrapolation.CLAMP),
+      transform: [
+        { translateX: near * tuck + spread - from * width },
+        { scale: interpolate(away, [0, 1], [1, SIDE_SCALE], Extrapolation.CLAMP) },
+        { rotate: `${near * SIDE_TILT}deg` },
+      ],
+    };
+  });
+  const shade = useAnimatedStyle(() => ({ opacity: interpolate(Math.abs(place.get() - at), [0, 1], [0, 0.35], Extrapolation.CLAMP) }));
+  const photo = useAnimatedStyle(() => ({
+    transform: [{ translateX: interpolate(place.get() - at, [-1, 0, 1], [-DRIFT, 0, DRIFT], Extrapolation.CLAMP) }],
+  }));
+  const press = { onPress, accessibilityHint: hint };
+  if (!many)
+    return (
+      <Pressable {...press}>
+        <Image source={{ uri }} style={{ width, height }} contentFit="cover" transition={200} accessibilityLabel={label} />
+      </Pressable>
+    );
+  return (
+    <Animated.View style={[{ width, height }, card]}>
+      <Pressable {...press} style={[styles.card, { borderColor: t.surface, backgroundColor: t.surfaceStrong }]}>
+        {/* Wider than the card, so its edges never show while it drifts. */}
+        <Animated.View style={[{ width: width + 2 * DRIFT, height, marginLeft: -DRIFT }, photo]}>
+          <Image source={{ uri }} style={{ flex: 1 }} contentFit="cover" transition={200} accessibilityLabel={label} />
+        </Animated.View>
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: t.surface }, shade]} pointerEvents="none" />
+      </Pressable>
+    </Animated.View>
+  );
+}
+
+function Dot({ at, place, on, off }: { at: number; place: SharedValue<number>; on: string; off: string }) {
+  const style = useAnimatedStyle(() => {
+    const near = interpolate(Math.abs(place.get() - at), [0, 1], [1, 0], Extrapolation.CLAMP);
+    return { width: 6 + near * 14, backgroundColor: interpolateColor(near, [0, 1], [off, on]) };
+  });
+  return <Animated.View style={[styles.dot, style]} />;
+}
+
 const styles = StyleSheet.create({
+  card: { flex: 1, borderRadius: 22, borderWidth: 3, overflow: 'hidden' },
   heart: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  over: { position: 'absolute', top: 0, left: 0, right: 0 },
+  over: { position: 'absolute', top: 0 },
   // On the left: the right corner is for medals.
-  counter: { position: 'absolute', top: 12, left: 12, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill },
+  counter: { position: 'absolute', top: 12, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, paddingTop: 10 },
-  dot: { width: 6, height: 6, borderRadius: 3 },
+  dot: { height: 6, borderRadius: 3 },
 });

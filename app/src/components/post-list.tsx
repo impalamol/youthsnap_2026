@@ -6,7 +6,7 @@ import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type
 import { PersonName } from '@/components/person-name';
 import { PostCard } from '@/components/post-card';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
-import { Radius, Spacing, useTheme } from '@/constants/theme';
+import { FeedCard, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { useHearts } from '@/lib/hearts';
 import type { Author, Profile } from '@/lib/types';
@@ -142,18 +142,18 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
 
   return (
     <View style={[styles.wrap, { backgroundColor: t.surface }]}>
-      <AppText variant="label" style={{ paddingHorizontal: Spacing.three }}>
-        {title}
-      </AppText>
+      <View style={[styles.strip, { backgroundColor: t.surfaceSoft }]}>
+        <AppText variant="label">{title}</AppText>
+      </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {users.map((u) => {
           const state = followed.get(u.snapname);
           return (
-            <View key={u.snapname} style={[styles.card, { backgroundColor: t.background, borderColor: t.border }]}>
+            <View key={u.snapname} style={[styles.card, { backgroundColor: t.surfaceSoft }]}>
               <Link href={{ pathname: '/user/[snapname]', params: { snapname: u.snapname } }} asChild>
                 <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
                   <Avatar user={u} size={56} showStatus />
-                  <PersonName user={u} gap={t.background} />
+                  <PersonName user={u} gap={t.surfaceSoft} />
                   <AppText variant="caption" numberOfLines={1}>
                     @{u.snapname}
                   </AppText>
@@ -180,7 +180,9 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
 }
 
 const styles = StyleSheet.create({
-  wrap: { paddingVertical: Spacing.three, gap: 12, marginBottom: 10 },
-  scroll: { gap: Spacing.two, paddingHorizontal: Spacing.three },
-  card: { width: 150, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: Spacing.two, alignItems: 'center' },
+  // The same shape as a post.
+  wrap: { marginHorizontal: FeedCard.margin, marginBottom: 10, padding: FeedCard.edge, borderRadius: FeedCard.corner + FeedCard.edge, gap: FeedCard.edge + 1, overflow: 'hidden' },
+  strip: { borderRadius: FeedCard.corner, paddingHorizontal: 14, paddingVertical: 12 },
+  scroll: { gap: FeedCard.edge + 1 },
+  card: { width: 150, padding: Spacing.three, borderRadius: FeedCard.corner, gap: Spacing.two, alignItems: 'center' },
 });

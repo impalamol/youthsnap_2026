@@ -37,6 +37,7 @@ const OWN: Record<string, string> = {
   award_week: '🏅 Your post is Post of the Week!',
   award_month: '🏅 Your post is Post of the Month!',
   award_year: '🏆 Your post is Post of the Year!',
+  famebox: '🌟 You are in the FameBox frame today!',
   award_viral: '🔥 Your post won the ViralFire badge!',
 };
 

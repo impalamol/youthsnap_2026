@@ -11,6 +11,7 @@ import { adminRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
+import { fameboxRoutes } from './routes/famebox.ts';
 import { dayRoutes } from './routes/days.ts';
 import { insightRoutes } from './routes/insights.ts';
 import { messageRoutes } from './routes/messages.ts';
@@ -66,6 +67,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/tags', tagRoutes(db));
   app.use('/insights', insightRoutes(db));
   app.use('/days', dayRoutes(db));
+  app.use('/famebox', fameboxRoutes(db));
   app.use('/admin', adminRoutes(db, opts.uploadDir));
   app.use('/reports', reportRoutes(db));
   app.use('/feedback', feedbackRoutes(db));

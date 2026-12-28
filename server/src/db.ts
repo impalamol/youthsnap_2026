@@ -200,6 +200,13 @@ CREATE TABLE IF NOT EXISTS reels_seen (
   PRIMARY KEY (user_id, day)
 ) WITHOUT ROWID;
 
+-- FameBox: the active person shown to everyone each day (India time), with the video or photo in the frame.
+CREATE TABLE IF NOT EXISTS famebox (
+  day     TEXT PRIMARY KEY,
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
+);
+
 -- Who has seen each post, once per person. Used for trending, ViralFire and statistics.
 CREATE TABLE IF NOT EXISTS post_viewers (
   post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,

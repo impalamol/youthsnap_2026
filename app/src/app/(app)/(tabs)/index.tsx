@@ -100,7 +100,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
   },
-  tabs: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three, paddingBottom: Spacing.two },
+  tabs: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 12 },
   icon: { width: 42, height: 44, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: 4, right: 2, minWidth: 19, height: 19, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#fff', fontSize: 10, lineHeight: 13, fontWeight: '800' },

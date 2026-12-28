@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText, Avatar, avatarRadius } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
+import { FeedCard, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import { useMe } from '@/lib/session';
@@ -37,7 +37,7 @@ export function StoriesTray() {
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      style={{ backgroundColor: t.surface }}
+      style={[styles.tray, { backgroundColor: t.surface }]}
       contentContainerStyle={styles.row}>
       <View>
         <Pressable
@@ -64,6 +64,21 @@ export function StoriesTray() {
         </Pressable>
       </View>
 
+      <Pressable onPress={() => router.push('/famebox')} accessibilityRole="button" accessibilityLabel="FameBox: who is in the frame today" style={styles.item}>
+        <View style={[styles.ring, { borderColor: 'transparent' }]}>
+          <View style={styles.fame}>
+            <View style={[styles.fameSheet, { backgroundColor: '#8E56C9', transform: [{ rotate: '-20deg' }] }]} />
+            <View style={[styles.fameSheet, { backgroundColor: '#F2603C', transform: [{ rotate: '-10deg' }] }]} />
+            <View style={[styles.fameSheet, { backgroundColor: '#F5DC2A' }]}>
+              <Icon name="sparkle-fill" size={20} color="#12081C" />
+            </View>
+          </View>
+        </View>
+        <AppText variant="caption" color="text" numberOfLines={1} style={styles.name}>
+          FameBox
+        </AppText>
+      </Pressable>
+
       {others.map((item, index) => {
         const name = displayName(item.user).split(' ')[0];
         return (
@@ -87,9 +102,13 @@ export function StoriesTray() {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 12 },
+  // A card like the posts, clear of the header.
+  tray: { marginHorizontal: FeedCard.margin, marginTop: FeedCard.margin, borderRadius: FeedCard.corner + FeedCard.edge },
+  row: { gap: Spacing.two, paddingHorizontal: 12, paddingVertical: 12 },
   item: { alignItems: 'center', gap: 4, width: SIZE + 12 },
   ring: { borderWidth: 2, borderRadius: avatarRadius(SIZE) + 4, padding: 3 },
   add: { position: 'absolute', right: 0, top: SIZE - 12, width: 24, height: 24, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  fame: { width: SIZE, height: SIZE, borderRadius: avatarRadius(SIZE), backgroundColor: '#12081C', alignItems: 'center', justifyContent: 'center' },
+  fameSheet: { position: 'absolute', width: 28, height: 36, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   name: { maxWidth: SIZE + 12, textAlign: 'center' },
 });
