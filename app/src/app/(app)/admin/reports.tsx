@@ -20,6 +20,7 @@ interface Report {
   /** Not 0 when it was deleted since. */
   gone: number;
   urgent: boolean;
+  upTo: number;
   author: Author | null;
   evidence: { text: string; files: string[]; name: string }[];
 }
@@ -69,12 +70,13 @@ export default function AdminScreen() {
       await action();
       await load();
     } catch (e) {
+      await load();
       setError(e instanceof Error ? e.message : 'That didn’t work.');
     }
   };
   const resolve = (x: Report, action: 'dismiss' | 'remove' | 'suspend', days?: number) => {
     setActing(null);
-    return run(() => post('/admin/reports/resolve', { type: x.type, id: x.id, gone: x.gone, action, days }));
+    return run(() => post('/admin/reports/resolve', { type: x.type, id: x.id, gone: x.gone, upTo: x.upTo, action, days }));
   };
 
   if (!data && !error) return <Loading />;

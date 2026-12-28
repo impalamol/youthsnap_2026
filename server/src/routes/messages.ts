@@ -28,6 +28,7 @@ const sendSchema = z
     body: z.string().trim().max(2000).default(''),
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo first.').optional(),
     postId: z.number().int().optional(),
+    clientKey: z.string().min(8).max(64).optional(),
     replyTo: z.number().int().optional(),
     /** Length of a voice message; `mediaUrl` is then the recording. */
     voiceMs: z.number().int().min(1).max(VOICE_MAX_MS + 1000, 'Voice messages can be up to 2 minutes.').optional(),
@@ -258,9 +259,12 @@ export function messageRoutes(db: DB) {
 
   r.post('/:id', (req, res) => {
     const c = getConversation(req);
-    const { body, mediaUrl, postId, voiceMs, replyTo } = sendSchema.parse(req.body);
+    const { body, mediaUrl, postId, voiceMs, replyTo, clientKey } = sendSchema.parse(req.body);
     const reason = messagingBlockReason(db, getUser(me(req)), c.other);
     if (reason) throw new HttpError(403, reason);
+    // Sent again after a lost answer.
+    const sent = clientKey && (db.prepare('SELECT * FROM messages WHERE sender_id = ? AND client_key = ? AND conversation_id = ?').get(me(req), clientKey, c.id) as unknown as MessageRow | undefined);
+    if (sent) return void res.status(201).json({ message: messageView(db, sent, me(req)) });
     if (mediaUrl && !canSendMedia(getUser(me(req)), c.other)) {
       throw new HttpError(403, 'Photos and voice messages can’t be sent between teen and adult accounts.');
     }
@@ -275,8 +279,8 @@ export function messageRoutes(db: DB) {
     const kind = postId ? 'post' : voiceMs ? 'voice' : mediaUrl ? 'photo' : 'text';
     const message = tx(db, () => {
       const { lastInsertRowid } = db
-        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id, duration_ms, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null, replyTo ?? null);
+        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id, duration_ms, reply_to, client_key) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null, replyTo ?? null, clientKey ?? null);
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(lastInsertRowid) as unknown as MessageRow;
       db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(row.created_at, c.id);
       // Sending doesn't mark the chat read: a message may have come in that the sender hasn't loaded yet.

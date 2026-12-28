@@ -263,8 +263,8 @@ export function reportRoutes(db: DB, uploadDir: string) {
     if (received && !db.prepare(received).get(me(req), input.targetId)) throw new HttpError(404, 'This message is gone.');
     const kept = takeEvidence(db, uploadDir, input.targetType, input.targetId);
     if (!kept) throw new HttpError(404, 'This is gone already.');
-    // Reporting the same thing again adds nothing.
-    if (!db.prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND reason = ? AND status = 'open' AND gone = 0").get(me(req), input.targetType, input.targetId, input.reason)) {
+    // Reporting the same thing again adds nothing, unless it was changed in between.
+    if (!db.prepare("SELECT 1 FROM reports WHERE reporter_id = ? AND target_type = ? AND target_id = ? AND reason = ? AND evidence = ? AND status = 'open' AND gone = 0").get(me(req), input.targetType, input.targetId, input.reason, JSON.stringify(kept.evidence))) {
       db.prepare('INSERT INTO reports (reporter_id, target_type, target_id, reason, author_id, evidence) VALUES (?, ?, ?, ?, ?, ?)').run(
         me(req),
         input.targetType,

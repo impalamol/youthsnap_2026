@@ -10,7 +10,10 @@ export const TARGETS = {
   discussion_reply: { table: 'discussion_replies', author: 'author_id', text: 'x.body', files: null },
   story: { table: 'stories', author: 'author_id', text: "TRIM(x.caption || ' ' || COALESCE((SELECT group_concat(json_extract(value, '$.text'), ' ') FROM json_each(x.overlays)), ''))", files: 'SELECT media_url FROM stories WHERE id = ?1' },
   challenge: { table: 'challenges', author: 'author_id', text: "x.title || ' ' || x.description", files: 'SELECT media_url FROM challenges WHERE id = ?1' },
-  contest_entry: { table: 'contest_entries', author: 'author_id', text: "'Miss / Mr. contest entry'", files: 'SELECT url FROM contest_photos WHERE entry_id = ?1 UNION SELECT u.avatar_url FROM contest_entries e JOIN users u ON u.id = e.author_id WHERE e.id = ?1' },
+  contest_entry: { table: 'contest_entries', author: 'author_id', text: "'Miss / Mr. contest entry'", files: `SELECT url FROM contest_photos WHERE entry_id = ?1 UNION SELECT u.avatar_url FROM contest_entries e JOIN users u ON u.id = e.author_id WHERE e.id = ?1
+      UNION SELECT * FROM (SELECT (SELECT url FROM post_photos WHERE post_id = p.id ORDER BY position LIMIT 1) FROM posts p
+        WHERE p.author_id = (SELECT author_id FROM contest_entries WHERE id = ?1) AND p.kind = 'photo' AND p.archived_at IS NULL
+        ORDER BY (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id = p.id AND r.value = 1) DESC, p.id DESC LIMIT 8)` },
   story_reply: { table: 'story_comments', author: 'author_id', text: 'x.body', files: null },
   message: { table: 'messages', author: 'sender_id', text: 'x.body', files: 'SELECT media_url FROM messages WHERE id = ?1' },
   user: { table: 'users', author: 'id', text: "COALESCE(x.bio, '')", files: 'SELECT avatar_url FROM users WHERE id = ?1 UNION SELECT c.value FROM users, json_each(users.cover_urls) c WHERE users.id = ?1' },
@@ -65,4 +68,12 @@ export function watchReported(db: DB) {
       UPDATE reports SET gone = (SELECT MAX(id) FROM reports) WHERE target_type = '${type}' AND target_id = OLD.id AND gone = 0; END`);
   }
   db.exec('CREATE TRIGGER IF NOT EXISTS reported_author_gone AFTER DELETE ON users BEGIN UPDATE reports SET author_id = NULL WHERE author_id = OLD.id; END');
+  // Reports from before evidence was kept: find the author, but only if what is there now is older than the report.
+  for (const type of TARGET_TYPES) {
+    const { table, author } = TARGETS[type];
+    if (!(db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === 'created_at')) continue;
+    db.exec(`UPDATE reports SET author_id = (SELECT x.${author} FROM ${table} x WHERE x.id = reports.target_id AND x.created_at <= reports.created_at)
+      WHERE target_type = '${type}' AND evidence IS NULL AND author_id IS NULL AND gone = 0`);
+  }
+  db.exec('UPDATE reports SET gone = id WHERE evidence IS NULL AND author_id IS NULL AND gone = 0');
 }

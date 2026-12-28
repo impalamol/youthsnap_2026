@@ -673,6 +673,11 @@ function migrate(db: DB) {
   // What was sent with that key, to tell a repeated post from a changed one.
   if (!hasColumn('posts', 'client_hash')) db.exec('ALTER TABLE posts ADD COLUMN client_hash TEXT');
   db.exec('CREATE UNIQUE INDEX IF NOT EXISTS posts_client_key ON posts(author_id, client_key) WHERE client_key IS NOT NULL');
+  // The same for stories and messages. The app takes a new key when anything in them changes.
+  for (const [table, author] of [['stories', 'author_id'], ['messages', 'sender_id']]) {
+    if (!hasColumn(table, 'client_key')) db.exec(`ALTER TABLE ${table} ADD COLUMN client_key TEXT`);
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS ${table}_client_key ON ${table}(${author}, client_key) WHERE client_key IS NOT NULL`);
+  }
   // An answer to a private comment is as private as the comment.
   db.exec('UPDATE comments SET is_private = 1 WHERE is_private = 0 AND parent_id IN (SELECT id FROM comments WHERE is_private = 1)');
   // Posts of a day, week or month, for the awards and for who was active lately.

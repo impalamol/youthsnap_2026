@@ -10,6 +10,7 @@ import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { ReportLink } from '@/components/report-link';
+import { ReportSheet } from '@/components/report-sheet';
 import { Sheet } from '@/components/sheet';
 import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Avatar } from '@/components/ui';
@@ -26,8 +27,6 @@ interface Activity {
   viewers: { user: Author; viewedAt: string; liked: boolean }[];
   replies: { id: number; body: string; createdAt: string; user: Author }[];
 }
-
-const REPORT_REASONS = ['Nudity or sexual content', 'Bullying or hate', 'Violence or danger', 'Harms a child', 'Spam or fraud'];
 
 export default function StoryViewer() {
   // `highlight` shows one of the person's highlights instead of their current stories.
@@ -107,15 +106,6 @@ export default function StoryViewer() {
     } catch (e) {
       setToast(e instanceof Error ? e.message : 'Reply not sent.');
     }
-    setTimeout(() => setToast(null), 2000);
-  };
-
-  const report = async (reason: string) => {
-    if (!story) return;
-    await post('/reports', { targetType: 'story', targetId: story.id, reason }).then(
-      () => setToast('Reported. Thank you.'),
-      () => setToast('Not sent. Try again.'),
-    );
     setTimeout(() => setToast(null), 2000);
   };
 
@@ -271,12 +261,7 @@ export default function StoryViewer() {
           )}
         </View>
 
-      <Sheet
-        visible={reporting}
-        onClose={() => setReporting(false)}
-        title="Report this story"
-        actions={REPORT_REASONS.map((reason) => ({ label: reason, icon: 'flag' as const, destructive: true, onPress: () => report(reason) }))}
-      />
+      <ReportSheet visible={reporting} onClose={() => setReporting(false)} type="story" id={story.id} />
       <Sheet visible={activityOpen} onClose={() => setActivityOpen(false)} title="Story activity">
         <ScrollView style={{ maxHeight: 420 }}>
           {!activity ? (

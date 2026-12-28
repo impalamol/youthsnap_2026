@@ -11,6 +11,7 @@ import { HighlightsRow } from '@/components/highlights-row';
 import { linesOf, RichText } from '@/components/post-card';
 import { PostGrid } from '@/components/post-grid';
 import { PostList } from '@/components/post-list';
+import { ReportSheet } from '@/components/report-sheet';
 import { Sheet } from '@/components/sheet';
 import { AppText, Avatar, Button, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -49,6 +50,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   const { reload } = useHearts();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reporting, setReporting] = useState(false);
   const [menu, setMenu] = useState(false);
   const [tab, setTab] = useState<ProfileTab>('grid');
   const feed = usePosts(profile?.canSeePosts ? `/users/${snapname}/posts${TAB_QUERY[tab]}` : null);
@@ -220,7 +222,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             label: `Report @${snapname}`,
             icon: 'flag',
             destructive: true,
-            onPress: () => api('POST', '/reports', { targetType: 'user', targetId: profile.id, reason: `Reported profile @${snapname}` }),
+            onPress: () => setReporting(true),
           },
           {
             label: `Block @${snapname}`,
@@ -233,6 +235,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           },
         ]}
       />
+      <ReportSheet visible={reporting} onClose={() => setReporting(false)} type="user" id={profile.id} />
     </>
   );
 }

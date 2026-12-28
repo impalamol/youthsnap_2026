@@ -18,14 +18,15 @@ export function adminRoutes(db: DB, uploadDir: string) {
   /** Reports about the same thing belong together. Harm to a child comes first, however few people reported it. */
   const URGENT = "MAX(reason LIKE '%child%')";
 
+  const versions = db.prepare("SELECT evidence FROM reports WHERE status = 'open' AND target_type = ? AND target_id = ? AND gone = ? AND evidence IS NOT NULL GROUP BY evidence ORDER BY MAX(id) DESC");
   r.get('/reports', (_req, res) => {
     const rows = db
       .prepare(
-        `SELECT target_type type, target_id id, gone, COUNT(DISTINCT COALESCE(reporter_id, -id)) people, MAX(created_at) latest, MAX(author_id) author_id, ${URGENT} urgent,
-           json_group_array(DISTINCT reason) reasons, json_group_array(DISTINCT evidence) evidence
+        `SELECT target_type type, target_id id, gone, COUNT(DISTINCT COALESCE(reporter_id, -id)) people, MAX(created_at) latest, MAX(author_id) author_id, MAX(id) up_to, ${URGENT} urgent,
+           json_group_array(DISTINCT reason) reasons
          FROM reports WHERE status = 'open' GROUP BY target_type, target_id, gone ORDER BY urgent DESC, people DESC, latest DESC LIMIT 100`,
       )
-      .all() as { type: TargetType; id: number; gone: number; people: number; latest: string; author_id: number | null; urgent: number; reasons: string; evidence: string }[];
+      .all() as { type: TargetType; id: number; gone: number; people: number; latest: string; author_id: number | null; up_to: number; urgent: number; reasons: string }[];
     const { n } = db.prepare("SELECT COUNT(*) n FROM (SELECT 1 FROM reports WHERE status = 'open' GROUP BY target_type, target_id, gone)").get() as { n: number };
     res.json({
       total: n,
@@ -37,11 +38,13 @@ export function adminRoutes(db: DB, uploadDir: string) {
           gone: x.gone,
           people: x.people,
           latest: x.latest,
+          /** Sent back with the decision: it only counts for what the admin has seen. */
+          upTo: x.up_to,
           urgent: !!x.urgent,
           reasons: (JSON.parse(x.reasons) as string[]).slice(0, 10),
           author: by ? authorView(by) : null,
-          /** How it looked when it was reported. More than one if it was changed in between. */
-          evidence: (JSON.parse(x.evidence) as (string | null)[]).filter((e) => e !== null).slice(0, 5).map((e) => JSON.parse(e) as Evidence),
+          /** How it looked when it was reported. More than one if it was changed in between, the latest first. */
+          evidence: (versions.all(x.type, x.id, x.gone) as { evidence: string }[]).map((v) => JSON.parse(v.evidence) as Evidence),
         };
       }),
     });
@@ -54,13 +57,14 @@ export function adminRoutes(db: DB, uploadDir: string) {
         id: z.number().int(),
         /** From the list: which of several things that had this number. */
         gone: z.number().int().default(0),
+        upTo: z.number().int(),
         action: z.enum(['dismiss', 'remove', 'suspend']),
         /** For suspend; 0 is for good. */
         days: z.union([z.literal(7), z.literal(30), z.literal(0)]).default(7),
       })
       .parse(req.body);
-    const open = db.prepare("SELECT MAX(author_id) author_id, COUNT(*) n FROM reports WHERE status = 'open' AND target_type = ? AND target_id = ? AND gone = ?").get(input.type, input.id, input.gone) as { author_id: number | null; n: number };
-    if (!open.n) throw new HttpError(409, 'Someone settled this report already, or it was deleted just now. Load the list again.');
+    const open = db.prepare("SELECT MAX(author_id) author_id, MAX(id) up_to FROM reports WHERE status = 'open' AND target_type = ? AND target_id = ? AND gone = ?").get(input.type, input.id, input.gone) as { author_id: number | null; up_to: number | null };
+    if (open.up_to !== input.upTo) throw new HttpError(409, 'This changed since you opened the list. Look at it again.');
     const target = author(open.author_id);
     const remove = input.action !== 'dismiss' && input.type !== 'user' && !input.gone;
     if (input.action === 'remove' && input.type === 'user') throw new HttpError(400, 'An account can be suspended, not removed.');

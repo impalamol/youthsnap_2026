@@ -56,7 +56,7 @@ test('one mobile number is one account, however it is written', async () => {
 });
 
 test('an unfinished sign-up keeps an email and number for an hour, a finished one for good', async () => {
-  const stranger = await call('POST', '/auth/signup', person('real@example.com', '9812300001', 'real.name'));
+  const stranger = await call('POST', '/auth/signup', { ...person('real@example.com', '9812300001', 'real.name'), password: 'stranger1' });
   const owner = person('real@example.com', '9812300001', 'real.name');
   assert.equal((await call('POST', '/auth/signup', owner)).status, 409);
   const later = () => db.prepare("UPDATE users SET created_at = datetime('now', '-2 hours') WHERE email = 'real@example.com'").run();

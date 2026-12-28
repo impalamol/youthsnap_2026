@@ -8,6 +8,7 @@ import { Icon } from '@/components/icon';
 import { ChallengeSummary } from '@/components/challenge-card';
 import { StickyFooter } from '@/components/keyboard-screen';
 import { FeedVideo, PostCard } from '@/components/post-card';
+import { ReportSheet } from '@/components/report-sheet';
 import { Sheet } from '@/components/sheet';
 import { AppText, Button, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -29,6 +30,7 @@ export default function ChallengeScreen() {
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState<'end' | 'delete' | null>(null);
+  const [reporting, setReporting] = useState(false);
 
   const load = useCallback(
     () =>
@@ -64,7 +66,6 @@ export default function ChallengeScreen() {
     await api('DELETE', `/challenges/${c.id}`);
     goBack();
   });
-  const report = run(() => post('/reports', { targetType: 'challenge', targetId: c.id, reason: 'Reported from challenge page' }));
 
   const enter = () =>
     router.push({
@@ -144,9 +145,10 @@ export default function ChallengeScreen() {
                 ...(c.ended ? [] : [{ label: 'End challenge now', icon: 'flag' as const, onPress: () => setConfirm('end') }]),
                 { label: 'Delete challenge', icon: 'trash', destructive: true, onPress: () => setConfirm('delete') },
               ]
-            : [{ label: 'Report challenge', icon: 'flag', destructive: true, onPress: report }]
+            : [{ label: 'Report challenge', icon: 'flag', destructive: true, onPress: () => setReporting(true) }]
         }
       />
+      <ReportSheet visible={reporting} onClose={() => setReporting(false)} type="challenge" id={c.id} />
       <Sheet
         visible={confirm !== null}
         onClose={() => setConfirm(null)}

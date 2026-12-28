@@ -1,6 +1,7 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
 import { ApiError, api, setAuthToken, setUnauthorizedHandler } from './api';
+import { keepDraft } from './draft';
 import { tokenStore } from './storage';
 import { clearReminders } from './reminders';
 import type { Me } from './types';
@@ -54,6 +55,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     api('POST', '/auth/logout').catch(() => {});
     setAuthToken(null);
+    keepDraft(null); // not for the next person on this phone
     await tokenStore.set(null).catch(() => {});
     clearReminders();
     setUser(null);

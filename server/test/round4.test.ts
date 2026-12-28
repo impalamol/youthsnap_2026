@@ -9,7 +9,7 @@ import { openDb } from '../src/db.ts';
 import { mediaLinks } from '../src/media-links.ts';
 import { UPLOAD_COLUMNS, removeOldFiles } from '../src/old-files.ts';
 import { cleanSmallPhotos } from '../src/small-photos.ts';
-import { call, db, register, yearsAgo } from './helpers.ts';
+import { call, db, register, yearsAgo, settle } from './helpers.ts';
 
 type User = Awaited<ReturnType<typeof register>>;
 const makeAdmin = async () => {
@@ -51,7 +51,7 @@ test('a report never moves on to somebody else’s post, and stays when the repo
   const list = async () => (await call('GET', '/admin/reports', undefined, boss.token)).body.reports.filter((x: { id: number; type: string }) => x.type === 'post' && x.id === id);
   const first = (await list()).find((x: { gone: number }) => x.gone);
   assert.deepEqual([(await list()).length, first.author.snapname, first.evidence[0].text], [2, bad.snapname, 'Ugly words']);
-  const resolve = (body: object) => call('POST', '/admin/reports/resolve', { type: 'post', id, ...body }, boss.token);
+  const resolve = (body: { action: string; gone?: number }) => settle(boss.token, { type: 'post', id, ...body });
   assert.equal((await resolve({ action: 'remove', gone: first.gone })).status, 404);
   assert.equal((await resolve({ action: 'suspend', gone: first.gone })).status, 200);
   assert.equal((await resolve({ action: 'suspend', gone: first.gone })).status, 409); // another admin was faster

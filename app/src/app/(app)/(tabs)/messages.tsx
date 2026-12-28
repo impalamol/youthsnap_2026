@@ -3,7 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { PersonName } from '@/components/person-name';
-import { AppText, Avatar, Column, EmptyState, Loading } from '@/components/ui';
+import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
@@ -16,12 +16,16 @@ export default function InboxScreen() {
   const list = useRef<FlatList<ConversationSummary>>(null);
   useScrollToTop(list);
   const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(
     () =>
       get<{ conversations: ConversationSummary[] }>('/messages')
-        .then((r) => setItems(r.conversations))
-        .catch(() => setItems([])),
+        .then((r) => {
+          setItems(r.conversations);
+          setError(null);
+        })
+        .catch((e) => setError(e instanceof Error ? e.message : 'Could not load your chats.')),
     [],
   );
 
@@ -31,6 +35,11 @@ export default function InboxScreen() {
     }, [load]),
   );
 
+  if (!items && error) {
+    return (
+      <EmptyState icon="paper-plane-tilt" title="Your chats didn’t load" message={error} action={<Button title="Try again" variant="secondary" onPress={load} />} />
+    );
+  }
   if (!items) return <Loading />;
 
   return (
@@ -50,6 +59,7 @@ export default function InboxScreen() {
           }}
         />
       }
+      ListHeaderComponent={error ? <View style={{ padding: Spacing.three }}><ErrorBanner message={error} /></View> : null}
       ListEmptyComponent={
         <EmptyState
           icon="paper-plane-tilt"

@@ -8,6 +8,7 @@ import { Text } from '@/components/text';
 import { Icon, type IconName } from '@/components/icon';
 import { Pop, useCountUp, useGrow } from '@/components/motion';
 import { PhotoCarousel } from '@/components/photo-carousel';
+import { ReportSheet } from '@/components/report-sheet';
 import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
 import { FollowButton, PersonName } from '@/components/person-name';
@@ -109,6 +110,7 @@ export function PostCard({
   const maxLines = post.format === 'poem' ? 12 : post.format === 'blog' ? 6 : 3;
   const clipped = !detail && !expanded && linesOf(post.body) > maxLines;
   const [reported, setReported] = useState(false);
+  const [reporting, setReporting] = useState(false);
 
   // Quick taps are sent one after the other, and only the answer to the last one counts.
   const taps = useRef(0);
@@ -420,12 +422,10 @@ export function PostCard({
                 ...(!detail
                   ? [{ label: 'Not interested', icon: 'eye-slash' as const, onPress: () => hide('PUT', `/posts/${post.id}/hide`) }]
                   : []),
-                { label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag' as const, destructive: true, onPress: async () => {
-                await api('POST', '/reports', { targetType: 'post', targetId: post.id, reason: 'Reported from post menu' });
-                setReported(true);
-              } }]),
+                { label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag' as const, destructive: true, onPress: () => setReporting(!reported) }]),
         ]}
       />
+      <ReportSheet visible={reporting} onClose={() => setReporting(false)} type="post" id={post.id} onDone={() => setReported(true)} />
     </View>
   );
 }

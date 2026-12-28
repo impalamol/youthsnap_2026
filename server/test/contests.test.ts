@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { nextStart, runContests } from '../src/contests.ts';
-import { call, db, register, yearsAgo } from './helpers.ts';
+import { call, db, register, yearsAgo, settle } from './helpers.ts';
 
 type User = Awaited<ReturnType<typeof register>>;
 const at = (s: string) => Date.parse(s);
@@ -99,7 +99,7 @@ test('somebody the team removes is gone, with the votes, and is not chosen again
   assert.equal((await call('POST', '/reports', { targetType: 'contest_entry', targetId: entryId, reason: 'Not his photo' }, voter.token)).status, 201);
   const [report] = (await call('GET', '/admin/reports', undefined, host.token)).body.reports;
   assert.deepEqual([report.type, report.author.snapname], ['contest_entry', bad.snapname]);
-  assert.equal((await call('POST', '/admin/reports/resolve', { type: 'contest_entry', id: entryId, action: 'remove' }, host.token)).status, 200);
+  assert.equal((await settle(host.token, { type: 'contest_entry', id: entryId, action: 'remove' })).status, 200);
   runContests(db);
   assert.ok(!(await men()).some((e) => e.user.snapname === bad.snapname));
   assert.deepEqual((await call('GET', `/contests/${id}`, undefined, voter.token)).body.myVotes, {});

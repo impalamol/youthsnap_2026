@@ -61,3 +61,10 @@ export async function register(first = 'Asha', dob = yearsAgo(20)) {
   assert.equal(verify.status, 200);
   return { token: verify.body.token as string, snapname, user: verify.body.user };
 }
+
+/** What an admin does: opens the list and settles what is in it. */
+export async function settle(token: string, what: { type: string; id: number; gone?: number; action: string; days?: number }) {
+  const { reports } = (await call('GET', '/admin/reports', undefined, token)).body as { reports: { type: string; id: number; gone: number; upTo: number }[] };
+  const upTo = reports.find((x) => x.type === what.type && x.id === what.id && x.gone === (what.gone ?? 0))?.upTo ?? 0;
+  return call('POST', '/admin/reports/resolve', { ...what, upTo }, token);
+}

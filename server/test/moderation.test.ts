@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, db, register } from './helpers.ts';
+import { call, db, register, settle } from './helpers.ts';
 
 const admin = async () => {
   const u = await register('Admin');
@@ -31,7 +31,7 @@ test('reports are grouped; dismiss keeps the post, remove deletes it and keeps a
   assert.deepEqual([first.id, first.people, first.reasons.sort(), first.evidence[0].text, first.author.snapname], [bad, 2, ['Scam', 'This is spam'], 'Buy followers', a.snapname]);
   assert.equal(second.id, good);
 
-  const resolve = (id: number, action: string) => call('POST', '/admin/reports/resolve', { type: 'post', id, action }, boss.token);
+  const resolve = (id: number, action: string) => settle(boss.token, { type: 'post', id, action });
   assert.equal((await resolve(good, 'dismiss')).status, 200);
   assert.equal((await resolve(bad, 'remove')).status, 200);
   assert.deepEqual(await list(), []);
@@ -48,7 +48,7 @@ test('a suspended person is logged out and can’t log in until it is lifted', a
   const id = (db.prepare('SELECT id FROM users WHERE snapname = ?').get(a.snapname) as { id: number }).id;
   const bossId = (db.prepare('SELECT id FROM users WHERE snapname = ?').get(other.snapname) as { id: number }).id;
   await report(b.token, 'user', id, 'Bullying');
-  const resolve = (body: object) => call('POST', '/admin/reports/resolve', { type: 'user', ...body }, boss.token);
+  const resolve = (body: { id: number; action: string; days?: number }) => settle(boss.token, { type: 'user', ...body });
   assert.equal((await resolve({ id, action: 'remove' })).status, 400);
   await report(b.token, 'user', bossId, 'Rude');
   assert.equal((await resolve({ id: bossId, action: 'suspend' })).status, 400);
@@ -74,7 +74,7 @@ test('every kind of thing that can be reported can be opened', async () => {
   const { reports } = (await call('GET', '/admin/reports', undefined, boss.token)).body;
   for (const [type, id] of things) {
     assert.equal(reports.find((x: { type: string; id: number }) => x.type === type && x.id === id)?.author.snapname, a.snapname, type);
-    assert.equal((await call('POST', '/admin/reports/resolve', { type, id, action: 'remove' }, boss.token)).status, 200, type);
+    assert.equal((await settle(boss.token, { type, id, action: 'remove' })).status, 200, type);
   }
 });
 

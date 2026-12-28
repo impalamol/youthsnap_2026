@@ -3,7 +3,7 @@ import * as ImagePicker from 'expo-image-picker';
 
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
@@ -11,10 +11,10 @@ import { OverlayTools } from '@/components/overlay-tools';
 import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Button, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
-import { post, uploadMedia } from '@/lib/api';
 import { recordVideo, takePhoto } from '@/lib/camera';
 import type { StoryOverlay } from '@/lib/types';
 import { VIDEO_FILL, STORY_VIDEO_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
+import { makeOnce } from '@/lib/once';
 import { goBack } from '@/lib/nav';
 
 interface Picked {
@@ -33,6 +33,7 @@ export default function NewStoryScreen() {
   const [allowComments, setAllowComments] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [once] = useState(makeOnce);
   const [progress, setProgress] = useState<number | null>(null);
 
   const pick = async () => {
@@ -58,6 +59,7 @@ export default function NewStoryScreen() {
   const accept = async (asset: ImagePicker.ImagePickerAsset) => {
     const type = asset.type === 'video' || asset.mimeType?.startsWith('video/') ? 'video' : 'image';
     const durationMs = type === 'video' ? await videoDurationMs(asset) : null;
+    if (type === 'video' && !durationMs) return setError("Couldn't read that video's length. Try another file.");
     if (type === 'video' && durationMs && durationMs > STORY_VIDEO_MAX_MS + 500) {
       setError(`That video is ${formatSeconds(durationMs)}. Story videos can be up to 45 seconds — trim it and try again.`);
       return;
@@ -67,11 +69,12 @@ export default function NewStoryScreen() {
 
   const share = async () => {
     if (!picked) return;
+    Keyboard.dismiss();
     setLoading(true);
     setError(null);
     try {
-      const { url } = await uploadMedia(picked.asset, setProgress);
-      await post('/stories', {
+      const url = await once.upload(picked.asset, setProgress);
+      await once.send('/stories', {
         mediaUrl: url,
         mediaType: picked.type,
         durationMs: picked.durationMs ?? undefined,
@@ -92,7 +95,8 @@ export default function NewStoryScreen() {
   return (
     <KeyboardScreen>
       <ScrollView keyboardShouldPersistTaps="handled">
-        <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
+        {/* What is on its way can't be changed any more. */}
+        <Column style={{ padding: Spacing.three, gap: Spacing.three, pointerEvents: loading ? 'none' : 'auto', opacity: loading ? 0.6 : 1 }}>
           {picked ? (
             <>
               <View style={[styles.frame, styles.preview]}>

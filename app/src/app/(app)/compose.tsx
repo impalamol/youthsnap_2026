@@ -2,8 +2,8 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
@@ -18,6 +18,7 @@ import { useMe } from '@/lib/session';
 import { TOPIC_GROUPS, topicLabel } from '@/lib/topics';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
+import { keepDraft, readDraft, type Draft } from '@/lib/draft';
 import { goBack } from '@/lib/nav';
 import { announcePost } from '@/lib/use-posts';
 
@@ -70,6 +71,26 @@ export default function ComposeScreen() {
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
+  // The words are kept on the phone until they are posted; photos have to be chosen again.
+  const [draft] = useState(() => (params.challengeId ? null : readDraft()));
+  const posted = useRef(false);
+  const latest = useRef<Draft | null>(null);
+  useEffect(() => {
+    if (params.challengeId) return;
+    const typed = !!(title.trim() || body.trim() || linkUrl.trim());
+    if (!typed && !latest.current) return; // just opened: an older draft stays
+    latest.current = { kind, title, body, linkUrl };
+    const timer = setTimeout(() => keepDraft(typed ? latest.current : null), 600);
+    return () => clearTimeout(timer);
+  }, [kind, title, body, linkUrl, params.challengeId]);
+  // Leaving the page right after the last letter.
+  useEffect(
+    () => () => {
+      const words = latest.current;
+      if (words && !posted.current) keepDraft(words.title.trim() || words.body.trim() || words.linkUrl.trim() ? words : null);
+    },
+    [],
+  );
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<VoiceClip | null>(null);
@@ -141,6 +162,7 @@ export default function ComposeScreen() {
   };
 
   const submit = async () => {
+    Keyboard.dismiss();
     setError(null);
     setLoading(true);
     try {
@@ -172,6 +194,8 @@ export default function ComposeScreen() {
         controls,
         tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
       });
+      posted.current = true;
+      keepDraft(null);
       announcePost({ type: 'new' });
       goBack();
     } catch (e) {
@@ -196,7 +220,21 @@ export default function ComposeScreen() {
   return (
     <KeyboardScreen>
       <ScrollView keyboardShouldPersistTaps="handled">
-        <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
+        {/* What is on its way can't be changed any more. */}
+        <Column style={{ padding: Spacing.three, gap: Spacing.three, pointerEvents: loading ? 'none' : 'auto', opacity: loading ? 0.6 : 1 }}>
+          {draft && !title && !body && !linkUrl && (
+            <Button
+              title="Go on with your unfinished post"
+              icon="pencil-simple"
+              variant="secondary"
+              onPress={() => {
+                setKind(draft.kind as Kind);
+                setTitle(draft.title);
+                setBody(draft.body);
+                setLinkUrl(draft.linkUrl);
+              }}
+            />
+          )}
           <View style={styles.kinds}>
             {kinds.map((k) => (
               <Chip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => setKind(k.kind)} />

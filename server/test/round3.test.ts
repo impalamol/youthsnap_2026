@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { noteUpload, removeOldFiles } from '../src/old-files.ts';
 import { fireReminders } from '../src/routes/reminders.ts';
-import { call, db, register, yearsAgo } from './helpers.ts';
+import { call, db, register, yearsAgo, settle } from './helpers.ts';
 
 type User = Awaited<ReturnType<typeof register>>;
 const follow = (a: User, b: User) => call('POST', `/users/${b.snapname}/follow`, {}, a.token);
@@ -82,7 +82,7 @@ test('a reported message can be read and removed by the team', async () => {
   assert.deepEqual([(await report(a)).status, (await report(admin)).status, (await report(b)).status], [404, 404, 201]);
   const open = (await call('GET', '/admin/reports', undefined, admin.token)).body.reports.find((x: { type: string }) => x.type === 'message');
   assert.deepEqual([open.evidence[0].text, open.author.snapname], ['ugly words', a.snapname]);
-  assert.equal((await call('POST', '/admin/reports/resolve', { type: 'message', id, action: 'remove' }, admin.token)).status, 200);
+  assert.equal((await settle(admin.token, { type: 'message', id, action: 'remove' })).status, 200);
   assert.deepEqual({ ...(db.prepare('SELECT kind, body FROM messages WHERE id = ?').get(id) as object) }, { kind: 'unsent', body: '' });
 });
 

@@ -8,13 +8,15 @@ import { PersonName } from '@/components/person-name';
 import { ComposerInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { ReportSheet } from '@/components/report-sheet';
 import { Sheet } from '@/components/sheet';
 import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { VoiceBubble, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
-import { api, get, mediaUri, post, uploadMedia } from '@/lib/api';
+import { api, get, mediaUri } from '@/lib/api';
 import { takePhoto } from '@/lib/camera';
 import { activity, displayName, parseServerDate } from '@/lib/format';
+import { makeOnce } from '@/lib/once';
 import { copy, tick } from '@/lib/touch';
 import type { Author, ChatMessage, MessageReaction } from '@/lib/types';
 
@@ -51,18 +53,27 @@ interface ChatResponse {
 
 const time = (value: string) => parseServerDate(value).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
 
+interface UnsentText {
+  body: string;
+  answers: ChatMessage | null;
+}
+
 export default function ChatScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
   const [chat, setChat] = useState<ChatState | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [tries, setTries] = useState(0);
+  const [once] = useState(makeOnce);
   const [error, setError] = useState<string | null>(null);
-  const [reported, setReported] = useState(false);
+  const [reporting, setReporting] = useState<ChatMessage | null>(null);
+  const [asking, setAsking] = useState(false);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [unsentTexts, setUnsentTexts] = useState<UnsentText[]>([]);
   const [unsent, setUnsent] = useState<VoiceClip | null>(null);
   const [held, setHeld] = useState<ChatMessage | null>(null);
   const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
@@ -75,6 +86,7 @@ export default function ChatScreen() {
     let cancelled = false;
     const merge = (res: ChatResponse) => {
       if (cancelled) return;
+      setLoadError(null);
       lastId.current = Math.max(lastId.current, ...res.messages.map((m) => m.id));
       setChat((cur) => {
         const known = new Set(cur?.messages.map((m) => m.id));
@@ -86,21 +98,31 @@ export default function ChatScreen() {
     get<ChatResponse>(`/messages/${id}`)
       .then(merge)
       .catch((e) => !cancelled && setLoadError(e.message));
+    let asking = false;
     const timer = setInterval(() => {
-      get<ChatResponse>(`/messages/${id}?after=${lastId.current}`).then(merge).catch(() => {});
+      if (asking) return; // on a slow connection the questions would pile up
+      asking = true;
+      get<ChatResponse>(`/messages/${id}?after=${lastId.current}`)
+        .then(merge)
+        .catch(() => {})
+        .finally(() => (asking = false));
     }, POLL_MS);
     return () => {
       cancelled = true;
       clearInterval(timer);
     };
-  }, [id]);
+  }, [id, tries]);
 
-  if (loadError) return <EmptyState icon="chat-circle-dots" title="Chat unavailable" message={loadError} />;
+  if (loadError && !chat) {
+    return (
+      <EmptyState icon="chat-circle-dots" title="Chat unavailable" message={loadError} action={<Button title="Try again" variant="secondary" onPress={() => setTries((n) => n + 1)} />} />
+    );
+  }
   if (!chat) return <Loading />;
 
-  const deliver = async (message: { body?: string; mediaUrl?: string; voiceMs?: number }) => {
-    const res = await post<{ message: ChatMessage }>(`/messages/${id}`, { ...message, replyTo: replyTo?.id });
-    setReplyTo(null);
+  const deliver = async (message: { body?: string; mediaUrl?: string; voiceMs?: number }, answers = replyTo) => {
+    const res = await once.send<{ message: ChatMessage }>(`/messages/${id}`, { ...message, replyTo: answers?.id });
+    setReplyTo((now) => (now === answers ? null : now));
     setChat((cur) => {
       if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
       return { ...cur, messages: [...cur.messages, res.message] };
@@ -138,18 +160,20 @@ export default function ChatScreen() {
   const unsend = (m: ChatMessage) =>
     change(() => api('DELETE', `/messages/${id}/${m.id}`));
 
-  const report = (m: ChatMessage) =>
-    post('/reports', { targetType: 'message', targetId: m.id, reason: 'Reported message' }).then(
-      () => setReported(true),
-      () => setError('The report was not sent. Try again.'),
-    );
-
-  const send = () => {
-    const body = text.trim();
+  /** `failed` is one that didn't go out before. It goes exactly as it was, so the server knows it if it did arrive. */
+  const send = (failed?: UnsentText) => {
+    const { body, answers } = failed ?? { body: text.trim(), answers: replyTo };
     if (!body || sending) return;
+    // Emptied at once, so the next message can be written while this one is on its way.
+    if (failed) setUnsentTexts((list) => list.filter((x) => x !== failed));
+    else setText('');
     attempt(async () => {
-      await deliver({ body });
-      setText('');
+      try {
+        await deliver({ body }, answers);
+      } catch (e) {
+        setUnsentTexts((list) => [...list, { body, answers }]);
+        throw e;
+      }
     });
   };
 
@@ -168,7 +192,7 @@ export default function ChatScreen() {
 
   const uploadPhoto = async (asset: ImagePicker.ImagePickerAsset) => {
     setProgress(0);
-    await deliver({ mediaUrl: (await uploadMedia(asset, setProgress)).url });
+    await deliver({ mediaUrl: await once.upload(asset, setProgress) });
   };
 
   const sendVoice = (clip: VoiceClip) => {
@@ -177,7 +201,7 @@ export default function ChatScreen() {
     setUnsent(clip);
     attempt(async () => {
       setProgress(0);
-      const { url } = await uploadMedia(clip, setProgress);
+      const url = await once.upload(clip, setProgress);
       await deliver({ mediaUrl: url, voiceMs: clip.durationMs });
       setUnsent(null);
     });
@@ -289,6 +313,15 @@ export default function ChatScreen() {
             </View>
           )}
           <UploadProgress value={progress} />
+          {!sending && !recording && unsentTexts.map((x, i) => (
+            <View key={i} style={styles.unsent}>
+              <AppText variant="small" numberOfLines={2} style={{ flex: 1 }}>
+                Not sent: {x.body}
+              </AppText>
+              <Button small title="Delete" variant="ghost" onPress={() => setUnsentTexts((list) => list.filter((y) => y !== x))} />
+              <Button small title="Try again" onPress={() => send(x)} />
+            </View>
+          ))}
           {unsent && !sending && !recording && (
             <View style={styles.unsent}>
               <AppText variant="small" style={{ flex: 1 }}>
@@ -327,7 +360,7 @@ export default function ChatScreen() {
                 style={{ color: t.text }}
                 maxLength={2000}
                 accessibilityLabel="Message"
-                onSubmitEditing={send}
+                onSubmitEditing={() => send()}
                 submitBehavior="submit"
               />
               {chat.canSendMedia && !text.trim() ? (
@@ -343,7 +376,7 @@ export default function ChatScreen() {
                   <Icon name="microphone" size={22} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               ) : (
-                <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
+                <Pressable onPress={() => send()} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
                   <Icon name="paper-plane-right-fill" size={20} color={text.trim() ? t.primary : t.textSecondary} />
                 </Pressable>
               )}
@@ -365,7 +398,10 @@ export default function ChatScreen() {
                 ...(held.body ? [{ label: 'Copy', icon: 'copy' as const, onPress: () => copy(held.body) }] : []),
                 ...(held.isMine
                   ? [{ label: 'Unsend for both of you', icon: 'trash' as const, destructive: true, onPress: () => unsend(held) }]
-                  : [{ label: 'Report', icon: 'flag' as const, destructive: true, onPress: () => report(held) }]),
+                  : [{ label: 'Report', icon: 'flag' as const, destructive: true, onPress: () => {
+                      setReporting(held);
+                      setAsking(true);
+                    } }]),
               ]
             : []
         }>
@@ -384,9 +420,7 @@ export default function ChatScreen() {
           </View>
         )}
       </Sheet>
-      <Sheet visible={reported} onClose={() => setReported(false)} title="Reported. Thank you.">
-        <AppText color="textSecondary">We’ll look at this message. {displayName(chat.with)} isn’t told. You can also block them on their profile.</AppText>
-      </Sheet>
+      {reporting && <ReportSheet key={reporting.id} visible={asking} onClose={() => setAsking(false)} type="message" id={reporting.id} />}
       <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
         <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityLabel="Close photo">
           {viewing && <Image source={{ uri: mediaUri(viewing) }} style={StyleSheet.absoluteFill} contentFit="contain" />}

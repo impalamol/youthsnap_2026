@@ -62,6 +62,9 @@ export interface AuthOptions {
   exposeDevOtp: boolean;
 }
 
+/** The code was right, but the answer didn't reach the phone. */
+const READY = 'Your account is ready. Log in to continue.';
+
 export function authRoutes(db: DB, opts: AuthOptions) {
   const r = Router();
   const limits = authLimits();
@@ -117,6 +120,12 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       input.mobile,
       input.snapname,
     );
+    // The answer to the first try was lost on the way: the same person gets a new code instead of "already registered".
+    const mine = db.prepare('SELECT * FROM users WHERE email = ? AND mobile = ? AND snapname = ? AND verified = 0').get(input.email, input.mobile, input.snapname) as unknown as UserRow | undefined;
+    if (mine && verifyPassword(input.password, mine.password_hash)) {
+      db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ? WHERE id = ?').run(input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, mine.id);
+      return void res.status(201).json({ userId: mine.id, ...sendCode(mine, 'verify') });
+    }
     const clash = db
       .prepare('SELECT email, mobile, snapname FROM users WHERE email = ? OR mobile = ? OR snapname = ?')
       .get(input.email, input.mobile, input.snapname) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;
@@ -142,6 +151,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const { userId, code } = z.object({ userId: z.number().int(), code: z.string().length(6) }).parse(req.body);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
     if (!user) throw new HttpError(404, 'Account not found.');
+    if (user.verified) throw new HttpError(409, READY);
     checkCode(user.id, 'verify', code);
     db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(user.id);
     res.json({ token: createSession(db, user.id), user: selfView({ ...user, verified: 1 }) });
@@ -149,8 +159,9 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   r.post('/resend', (req, res) => {
     const { userId } = z.object({ userId: z.number().int() }).parse(req.body);
-    const user = db.prepare('SELECT * FROM users WHERE id = ? AND verified = 0').get(userId) as UserRow | undefined;
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
     if (!user) throw new HttpError(404, 'Nothing to verify.');
+    if (user.verified) throw new HttpError(409, READY);
     res.json(sendCode(user, 'verify'));
   });
 

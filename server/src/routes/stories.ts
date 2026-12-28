@@ -63,6 +63,7 @@ const createSchema = z
   .object({
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.'),
     mediaType: z.enum(['image', 'video']),
+    clientKey: z.string().min(8).max(64).optional(),
     caption: z.string().trim().max(200).default(''),
     durationMs: z.number().int().positive().optional(),
     allowLikes: z.boolean().default(true),
@@ -70,7 +71,9 @@ const createSchema = z
     overlays: z.array(overlaySchema).max(10, 'You can add up to 10 texts and stickers.').default([]),
   })
   .superRefine((s, ctx) => {
-    if (s.mediaType === 'video' && (!s.durationMs || s.durationMs > STORY_VIDEO_MAX_MS + 500)) {
+    if (s.mediaType === 'video' && !s.durationMs) {
+      ctx.addIssue({ code: 'custom', message: 'The length of this video could not be read. Try another one.' });
+    } else if (s.mediaType === 'video' && (!s.durationMs || s.durationMs > STORY_VIDEO_MAX_MS + 500)) {
       ctx.addIssue({ code: 'custom', message: 'Story videos can be at most 45 seconds.' });
     }
   });
@@ -243,13 +246,15 @@ export function storyRoutes(db: DB) {
 
   r.post('/', (req, res) => {
     const input = createSchema.parse(req.body);
+    const sent = input.clientKey && (db.prepare('SELECT * FROM stories WHERE author_id = ? AND client_key = ?').get(me(req), input.clientKey) as unknown as StoryRow | undefined);
+    if (sent) return void res.status(201).json({ story: storyView(sent, me(req)) });
     const duration = input.mediaType === 'image' ? STORY_PHOTO_MS : Math.min(input.durationMs!, STORY_VIDEO_MAX_MS);
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO stories (author_id, media_url, media_type, caption, duration_ms, allow_likes, allow_comments, overlays)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO stories (author_id, media_url, media_type, caption, duration_ms, allow_likes, allow_comments, overlays, client_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(me(req), input.mediaUrl, input.mediaType, input.caption, duration, input.allowLikes ? 1 : 0, input.allowComments ? 1 : 0, JSON.stringify(input.overlays));
+      .run(me(req), input.mediaUrl, input.mediaType, input.caption, duration, input.allowLikes ? 1 : 0, input.allowComments ? 1 : 0, JSON.stringify(input.overlays), input.clientKey ?? null);
     const row = db.prepare('SELECT * FROM stories WHERE id = ?').get(lastInsertRowid) as unknown as StoryRow;
     res.status(201).json({ story: storyView(row, me(req)) });
   });
