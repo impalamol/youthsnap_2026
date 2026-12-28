@@ -6,7 +6,7 @@ const REPORTS_TABLE = `
 CREATE TABLE IF NOT EXISTS reports (
   id          INTEGER PRIMARY KEY,
   reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge')),
+  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry')),
   target_id   INTEGER NOT NULL,
   reason      TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'open',
@@ -206,6 +206,42 @@ CREATE TABLE IF NOT EXISTS famebox (
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
 );
+
+-- Miss / Mr. Nation and Miss / Mr. World, one week each. See contests.ts.
+CREATE TABLE IF NOT EXISTS contests (
+  id        INTEGER PRIMARY KEY,
+  kind      TEXT NOT NULL CHECK (kind IN ('nation', 'world')),
+  task      TEXT NOT NULL,
+  starts_at TEXT NOT NULL,
+  ends_at   TEXT NOT NULL,
+  closed    INTEGER NOT NULL DEFAULT 0, -- the winners are known
+  prize     TEXT,
+  sponsor   TEXT -- who gives the prize; always shown as sponsored
+);
+CREATE TABLE IF NOT EXISTS contest_entries (
+  id         INTEGER PRIMARY KEY,
+  contest_id INTEGER NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
+  author_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  category   TEXT NOT NULL CHECK (category IN ('miss', 'mr')),
+  declined   INTEGER NOT NULL DEFAULT 0, -- chosen, but didn't want to take part
+  won        INTEGER NOT NULL DEFAULT 0,
+  UNIQUE (contest_id, author_id)
+);
+CREATE INDEX IF NOT EXISTS contest_entries_author ON contest_entries(author_id);
+CREATE TABLE IF NOT EXISTS contest_photos (
+  id       INTEGER PRIMARY KEY,
+  entry_id INTEGER NOT NULL REFERENCES contest_entries(id) ON DELETE CASCADE,
+  url      TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS contest_photos_entry ON contest_photos(entry_id);
+CREATE TABLE IF NOT EXISTS contest_votes (
+  contest_id INTEGER NOT NULL REFERENCES contests(id) ON DELETE CASCADE,
+  category   TEXT NOT NULL,
+  voter_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  entry_id   INTEGER NOT NULL REFERENCES contest_entries(id) ON DELETE CASCADE,
+  PRIMARY KEY (contest_id, category, voter_id)
+);
+CREATE INDEX IF NOT EXISTS contest_votes_entry ON contest_votes(entry_id);
 
 -- Who has seen each post, once per person. Used for trending, ViralFire and statistics.
 CREATE TABLE IF NOT EXISTS post_viewers (
@@ -490,6 +526,15 @@ function migrate(db: DB) {
   }
   // Professional accounts: JSON, see professionalSchema in routes/users.ts. Null for a personal account.
   if (!hasColumn('users', 'professional')) db.exec('ALTER TABLE users ADD COLUMN professional TEXT');
+  // The first version of the contests, where people joined by themselves.
+  if (hasColumn('contest_entries', 'complete')) {
+    db.exec(`DROP INDEX IF EXISTS contest_entries_shown;
+      ALTER TABLE contest_entries DROP COLUMN complete;
+      ALTER TABLE contest_entries ADD COLUMN declined INTEGER NOT NULL DEFAULT 0;
+      ALTER TABLE contest_photos DROP COLUMN is_task;
+      ALTER TABLE contests ADD COLUMN prize TEXT;
+      ALTER TABLE contests ADD COLUMN sponsor TEXT;`);
+  }
   if (!hasColumn('users', 'star_rank')) db.exec('ALTER TABLE users ADD COLUMN star_rank INTEGER');
   db.exec('CREATE INDEX IF NOT EXISTS users_star ON users(star_rank) WHERE star_rank IS NOT NULL');
   if (!hasColumn('messages', 'kind')) {
@@ -559,7 +604,7 @@ function migrate(db: DB) {
 
   // SQLite can't alter a CHECK constraint, so rebuild `reports` when it predates the newer target types.
   const reports = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'reports'").get() as { sql: string };
-  if (!reports.sql.includes("'challenge'")) {
+  if (!reports.sql.includes("'contest_entry'")) {
     tx(db, () => {
       db.exec('ALTER TABLE reports RENAME TO reports_old');
       db.exec(REPORTS_TABLE);

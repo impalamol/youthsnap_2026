@@ -120,7 +120,7 @@ export function FollowButton({ snapname, onMedia, big }: { snapname: string; onM
       accessibilityRole="button"
       accessibilityLabel={state === 'requested' ? 'Requested' : `Follow ${snapname}`}
       style={[styles.follow, onMedia ? styles.onMedia : { backgroundColor: state === 'requested' ? t.surfaceStrong : t.primary }, big && styles.big, state === 'busy' && { opacity: 0.6 }]}>
-      <AppText variant="caption" style={{ fontWeight: '600', ...(big && styles.bigText), color: big ? '#12081C' : onMedia ? '#fff' : state === 'requested' ? t.text : t.primaryText }}>
+      <AppText variant="caption" style={{ fontWeight: '600', ...(big && styles.bigText), color: big ? '#1B0630' : onMedia ? '#fff' : state === 'requested' ? t.text : t.primaryText }}>
         {state === 'requested' ? 'Requested' : 'Follow'}
       </AppText>
     </Pressable>
@@ -129,8 +129,8 @@ export function FollowButton({ snapname, onMedia, big }: { snapname: string; onM
 
 const styles = StyleSheet.create({
   follow: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14 },
-  big: { flex: 1, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5DC2A' },
-  bigText: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
+  big: { flex: 1, height: 46, borderRadius: 23, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fff' },
+  bigText: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
   onMedia: { borderWidth: 1, borderColor: '#fff', backgroundColor: 'rgba(0,0,0,0.25)' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 3, flexShrink: 1 },
 });

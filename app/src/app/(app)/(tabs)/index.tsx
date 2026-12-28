@@ -10,6 +10,7 @@ import { DayWish } from '@/components/day-wish';
 import { NicknamePrompt } from '@/components/nickname-prompt';
 import { PostList, Suggestions } from '@/components/post-list';
 import { SnapTimerPill } from '@/components/snap-timer';
+import { ContestBanner } from '@/components/contest-banner';
 import { StoriesTray } from '@/components/stories-tray';
 import { AppText, Button, Chip, Column, EmptyState } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -50,6 +51,7 @@ export default function SnapLineScreen() {
         header={
           <View>
             <StoriesTray />
+            <ContestBanner />
             <View style={styles.tabs}>
               <Chip label="Following" selected={scope === 'following'} onPress={() => setScope('following')} />
               <Chip label="Discover" selected={scope === 'discover'} onPress={() => setScope('discover')} />

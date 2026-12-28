@@ -12,7 +12,7 @@ import { timeAgo } from '@/lib/format';
 import type { Author } from '@/lib/types';
 
 interface Report {
-  type: 'user' | 'post' | 'comment' | 'discussion' | 'discussion_reply' | 'story' | 'challenge';
+  type: 'user' | 'post' | 'comment' | 'discussion' | 'discussion_reply' | 'story' | 'challenge' | 'contest_entry';
   id: number;
   people: number;
   latest: string;
@@ -33,6 +33,7 @@ const TYPE: Record<Report['type'], string> = {
   discussion_reply: 'Discussion reply',
   story: 'Story',
   challenge: 'Challenge',
+  contest_entry: 'Miss / Mr. contest entry',
 };
 const isPhoto = (url: string) => /\.(jpe?g|png|gif|webp)$/i.test(url) || url.startsWith('http');
 

@@ -12,6 +12,7 @@ import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
 import { snapstarRoutes } from './routes/snapstars.ts';
+import { contestRoutes } from './routes/contests.ts';
 import { fameboxRoutes } from './routes/famebox.ts';
 import { dayRoutes } from './routes/days.ts';
 import { insightRoutes } from './routes/insights.ts';
@@ -69,6 +70,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/insights', insightRoutes(db));
   app.use('/days', dayRoutes(db));
   app.use('/famebox', fameboxRoutes(db));
+  app.use('/contests', contestRoutes(db));
   app.use('/snapstars', snapstarRoutes(db));
   app.use('/admin', adminRoutes(db, opts.uploadDir));
   app.use('/reports', reportRoutes(db));

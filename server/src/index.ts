@@ -1,6 +1,7 @@
 import { resolve } from 'node:path';
 import { createApp } from './app.ts';
 import { grantAwards } from './awards.ts';
+import { runContests } from './contests.ts';
 import { openDb } from './db.ts';
 import { rankStars } from './snapstars.ts';
 
@@ -25,3 +26,4 @@ const repeat = (job: () => void, minutes: number) => {
 };
 repeat(() => grantAwards(db), 10);
 repeat(() => rankStars(db), 60);
+repeat(() => runContests(db), 1);

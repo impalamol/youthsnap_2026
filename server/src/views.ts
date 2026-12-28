@@ -141,6 +141,10 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
     bio: u.bio,
     joinedAt: u.created_at,
     coverUrls: JSON.parse(u.cover_urls) as string[],
+    /** Miss / Mr. titles won, latest first. */
+    crowns: db
+      .prepare('SELECT c.kind, e.category, substr(c.starts_at, 1, 4) year FROM contest_entries e JOIN contests c ON c.id = e.contest_id WHERE e.author_id = ? AND e.won = 1 ORDER BY c.id DESC LIMIT 5')
+      .all(u.id) as { kind: 'nation' | 'world'; category: 'miss' | 'mr'; year: string }[],
     followers: count('SELECT COUNT(*) n FROM follows WHERE followee_id = ?'),
     following: count('SELECT COUNT(*) n FROM follows WHERE follower_id = ?'),
     posts: count('SELECT COUNT(*) n FROM posts WHERE author_id = ? AND archived_at IS NULL'),

@@ -18,7 +18,8 @@ test('the most followed and active adults with public accounts are SnapStars', a
   const posts = [await write(a), await write(b), await write(c), await write(d), await write(secret), await write(teen)];
   await call('PATCH', '/users/me', { isPrivate: true }, secret.token);
   await follow(a, b);
-  await follow(c, b); // b: 3 followers
+  await follow(c, b);
+  await follow(d, b); // b: 4 followers, one point more than c
   for (const u of [b, c]) await call('POST', `/posts/${posts[0]}/react`, { value: 1 }, u.token); // a: 1 follower and 2 likes
   await call('POST', `/posts/${posts[2]}/react`, { value: 1 }, a.token);
 

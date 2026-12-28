@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { INDIA_MS, sqlTime } from '../awards.ts';
 import type { DB } from '../db.ts';
 import { me, requireAuth } from '../lib.ts';
-import { CAN_SEE_POST, loadPosts } from '../views.ts';
+import { CAN_SEE_POST, authorView, loadPosts, type UserRow } from '../views.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 /** Active means this week; the photo or video in the frame may be a bit older. */
@@ -17,6 +17,8 @@ const KNOWN_FOLLOWERS = 10_000;
 /** How many random people are compared, so it stays quick with millions of accounts. */
 const DRAW = 300;
 const PAST = 7;
+/** Their most liked and most viewed photos and videos, shown below them. */
+const BEST = 6;
 
 const dayOf = (ms: number) => new Date(ms + INDIA_MS).toISOString().slice(0, 10);
 
@@ -45,10 +47,12 @@ export function pickFrame(db: DB, now = Date.now()) {
        SELECT d.id FROM drawn d
        ORDER BY 3 * (SELECT COUNT(*) FROM posts WHERE author_id = d.id AND created_at >= ?2)
          + (SELECT COUNT(*) FROM comments WHERE author_id = d.id AND created_at >= ?2)
-         + (SELECT COUNT(*) FROM post_reactions WHERE user_id = d.id AND value = 1 AND created_at >= ?2) >= ${GOOD_ACTIVITY} DESC, random() LIMIT 1`,
+         + (SELECT COUNT(*) FROM post_reactions WHERE user_id = d.id AND value = 1 AND created_at >= ?2) >= ${GOOD_ACTIVITY} DESC,
+         -- The frame shows their profile picture, so people who have one go first.
+         (SELECT avatar_url FROM users WHERE id = d.id) IS NOT NULL DESC, random() LIMIT 1`,
     )
     .get(mediaSince, sqlTime(now - ACTIVE_DAYS * DAY_MS), day, dayOf(now - REST_DAYS * DAY_MS)) as { id: number } | undefined;
-  // Their best recent video, or else their best photo.
+  // Kept with the day: the post that made them take part.
   const winner =
     person &&
     (db
@@ -70,19 +74,26 @@ export function fameboxRoutes(db: DB): Router {
   /** Who is in the frame today, and the people of the days before. Leaves out what this viewer may not see. */
   r.get('/', (req, res) => {
     pickFrame(db);
-    const rows = db.prepare(`SELECT day, post_id FROM famebox WHERE day <= ? ORDER BY day DESC LIMIT ${PAST + 1}`).all(dayOf(Date.now())) as { day: string; post_id: number }[];
-    const posts = new Map(
-      loadPosts(db, me(req), `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(rows.map((x) => x.post_id))], PAST + 1).map((p) => [p.id, p]),
-    );
     const today = dayOf(Date.now());
-    const frames = rows.flatMap(({ day, post_id }) => (posts.has(post_id) ? [{ day, post: posts.get(post_id)! }] : []));
-    const frame = frames.find((f) => f.day === today);
-    const about = frame && (db.prepare('SELECT u.bio FROM users u JOIN posts p ON p.author_id = u.id WHERE p.id = ?').get(frame.post.id) as { bio: string | null });
-    res.json({
-      day: today,
-      frame: frame ? { ...frame, bio: about!.bio } : null,
-      past: frames.filter((f) => f.day !== today),
+    const rows = db
+      .prepare(
+        `SELECT u.*, b.day FROM famebox b JOIN users u ON u.id = b.user_id
+         WHERE b.day <= ?2 AND u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= datetime('now'))
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+         ORDER BY b.day DESC LIMIT ${PAST + 1}`,
+      )
+      .all(me(req), today) as unknown as (UserRow & { day: string })[];
+    const best = db.prepare(
+      `SELECT p.id FROM posts p WHERE p.author_id = ?2 AND p.kind IN ('photo', 'video') AND ${CAN_SEE_POST}
+       ORDER BY 2 * (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id = p.id AND r.value = 1)
+         + (SELECT COUNT(*) FROM post_viewers v WHERE v.post_id = p.id) DESC, p.id DESC LIMIT ${BEST}`,
+    );
+    const frames = rows.map((u) => {
+      const ids = (best.all(me(req), u.id) as { id: number }[]).map((x) => x.id);
+      const posts = loadPosts(db, me(req), 'p.id IN (SELECT value FROM json_each(?2))', [JSON.stringify(ids)], BEST);
+      return { day: u.day, user: authorView(u), bio: u.bio, posts: posts.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) };
     });
+    res.json({ day: today, frame: frames.find((f) => f.day === today) ?? null, past: frames.filter((f) => f.day !== today) });
   });
 
   return r;

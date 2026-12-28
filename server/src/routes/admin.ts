@@ -2,6 +2,7 @@ import { mkdirSync, renameSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
+import { CONTEST_KINDS, liveContest, startContest } from '../contests.ts';
 import { tx, type DB } from '../db.ts';
 import { HttpError, UPLOAD_PATH, me, requireAdmin } from '../lib.ts';
 import { authorView, type UserRow } from '../views.ts';
@@ -14,6 +15,7 @@ const TARGETS = {
   discussion_reply: { table: 'discussion_replies', text: 'x.body', media: 'NULL' },
   story: { table: 'stories', text: 'x.caption', media: 'x.media_url' },
   challenge: { table: 'challenges', text: "x.title || ' ' || x.description", media: 'x.media_url' },
+  contest_entry: { table: 'contest_entries', text: "'Miss / Mr. contest entry'", media: 'COALESCE((SELECT url FROM contest_photos WHERE entry_id = x.id ORDER BY id LIMIT 1), u.avatar_url)' },
   user: { table: 'users', text: "COALESCE(x.bio, '')", media: 'x.avatar_url' },
 } as const;
 type TargetType = keyof typeof TARGETS;
@@ -76,7 +78,8 @@ export function adminRoutes(db: DB, uploadDir: string) {
     tx(db, () => {
       const { table } = TARGETS[input.type];
       const row = remove ? (db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(input.id) as Record<string, unknown>) : null;
-      const photos = remove && input.type === 'post' ? (db.prepare('SELECT url FROM post_photos WHERE post_id = ?').all(input.id) as { url: string }[]) : [];
+      const photosQuery = { post: 'SELECT url FROM post_photos WHERE post_id = ?', contest_entry: 'SELECT url FROM contest_photos WHERE entry_id = ?' }[input.type as string];
+      const photos = remove && photosQuery ? (db.prepare(photosQuery).all(input.id) as { url: string }[]) : [];
       db.prepare('INSERT INTO moderation_log (admin_id, action, target_type, target_id, author_id, snapshot) VALUES (?, ?, ?, ?, ?, ?)').run(
         me(req),
         input.action === 'suspend' ? `suspend:${input.days || 'forever'}` : input.action,
@@ -121,6 +124,29 @@ export function adminRoutes(db: DB, uploadDir: string) {
     db.prepare('UPDATE users SET suspended_until = NULL WHERE id = ?').run(user.id);
     db.prepare("INSERT INTO moderation_log (admin_id, action, target_type, target_id, author_id) VALUES (?, 'unsuspend', 'user', ?, ?)").run(me(req), user.id, user.id);
     res.status(204).end();
+  });
+
+  const extras = {
+    task: z.string().trim().min(5, 'Write a task.').max(200).optional(),
+    prize: z.string().trim().max(120).optional(),
+    sponsor: z.string().trim().max(80).optional(),
+  };
+  /** Starts Miss / Mr. Nation or World now, outside the calendar. Everyone is told. */
+  r.post('/contests', (req, res) => {
+    const { kind, days, ...rest } = z.object({ kind: z.enum(CONTEST_KINDS), days: z.number().int().min(1).max(14).default(7), ...extras }).parse(req.body);
+    if (liveContest(db, kind)) throw new HttpError(409, 'This contest is running already.');
+    const now = Date.now();
+    res.status(201).json({ id: startContest(db, kind, now, now + days * 24 * 60 * 60_000, rest) });
+  });
+
+  /** The task, the prize and who gives it. An empty text takes the prize or the sponsor away. */
+  r.patch('/contests/:id', (req, res) => {
+    const { task, prize, sponsor } = z.object(extras).parse(req.body);
+    const { changes } = db
+      .prepare('UPDATE contests SET task = COALESCE(?1, task), prize = NULLIF(COALESCE(?2, prize), \'\'), sponsor = NULLIF(COALESCE(?3, sponsor), \'\') WHERE id = ?4')
+      .run(task ?? null, prize ?? null, sponsor ?? null, Number(req.params.id));
+    if (!changes) throw new HttpError(404, 'Contest not found.');
+    res.json({ ok: true });
   });
 
   r.get('/feedback', (_req, res) => {

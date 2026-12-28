@@ -31,7 +31,8 @@ test('an active adult with a public account is in the frame each day, and not ag
   await call('PATCH', '/users/me', { bio: 'I paint' }, a.token);
 
   const today = await box(viewer);
-  assert.deepEqual([today.frame.post.id, today.frame.bio, today.past], [mine[0], 'I paint', []]);
+  assert.deepEqual([today.frame.user.snapname, today.frame.bio, today.past], [a.snapname, 'I paint', []]);
+  assert.deepEqual(today.frame.posts.map((p: { id: number }) => p.id), mine); // the liked one first
   const told = (await call('GET', '/notifications', undefined, a.token)).body.notifications.filter((n: { type: string }) => n.type === 'famebox');
   assert.equal(told.length, 1);
 

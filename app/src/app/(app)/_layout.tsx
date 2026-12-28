@@ -57,6 +57,8 @@ export default function AppLayout() {
         <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="saved" options={{ title: 'Saved' }} />
         <Stack.Screen name="snapstars" options={{ title: 'SnapStars' }} />
+        <Stack.Screen name="contests" options={{ headerShown: false }} />
+        <Stack.Screen name="contest/[id]" options={{ headerShown: false }} />
         <Stack.Screen name="famebox" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="discussions" options={{ title: 'Discussions' }} />
         <Stack.Screen name="stories/[snapname]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />

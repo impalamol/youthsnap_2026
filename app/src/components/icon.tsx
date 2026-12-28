@@ -1,6 +1,7 @@
 import { AlarmIcon } from 'phosphor-react-native/src/icons/Alarm';
 import { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 import { ArrowCircleUpIcon } from 'phosphor-react-native/src/icons/ArrowCircleUp';
+import { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
 import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { BookmarkIcon } from 'phosphor-react-native/src/icons/Bookmark';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
@@ -24,6 +25,7 @@ import { DeviceMobileIcon } from 'phosphor-react-native/src/icons/DeviceMobile';
 import { DotsThreeIcon } from 'phosphor-react-native/src/icons/DotsThree';
 import { EyeIcon } from 'phosphor-react-native/src/icons/Eye';
 import { EyeSlashIcon } from 'phosphor-react-native/src/icons/EyeSlash';
+import { CrownIcon } from 'phosphor-react-native/src/icons/Crown';
 import { FilmSlateIcon } from 'phosphor-react-native/src/icons/FilmSlate';
 import { FlagIcon } from 'phosphor-react-native/src/icons/Flag';
 import { FlameIcon } from 'phosphor-react-native/src/icons/Flame';
@@ -150,6 +152,8 @@ const ICONS = {
   'thumbs-down': ThumbsDownIcon,
   timer: TimerIcon,
   trash: TrashIcon,
+  'arrow-up-right': ArrowUpRightIcon,
+  crown: CrownIcon,
   trophy: TrophyIcon,
   user: UserIcon,
   'user-circle': UserCircleIcon,

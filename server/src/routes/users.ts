@@ -45,6 +45,7 @@ const UPLOAD_COLUMNS = [
   ['post_photos', 'url', 'post_id IN (SELECT id FROM posts WHERE author_id = ?)'],
   ['stories', 'media_url', 'author_id = ?'],
   ['challenges', 'media_url', 'author_id = ?'],
+  ['contest_photos', 'url', 'entry_id IN (SELECT id FROM contest_entries WHERE author_id = ?)'],
   ['messages', 'media_url', 'sender_id = ?'],
 ] as const;
 

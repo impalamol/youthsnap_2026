@@ -6,6 +6,7 @@ import { AppText, Avatar, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { displayName, timeAgo } from '@/lib/format';
+import { TITLES } from '@/lib/names';
 import type { Notification } from '@/lib/types';
 
 const MESSAGES: Record<string, string> = {
@@ -38,6 +39,10 @@ const OWN: Record<string, string> = {
   award_month: '🏅 Your post is Post of the Month!',
   award_year: '🏆 Your post is Post of the Year!',
   snapstar: '⭐ You are a SnapStar now!',
+  contest_nation: `👑 ${TITLES.nation.both} is on! Choose your winner.`,
+  contest_world: `👑 ${TITLES.world.both} is on! Choose your winner.`,
+  contest_nominated: '👑 You are one of the 10 most followed people in the contest!',
+  contest_won: '👑 You won the title! Congratulations!',
   famebox: '🌟 You are in the FameBox frame today!',
   award_viral: '🔥 Your post won the ViralFire badge!',
 };
@@ -64,6 +69,7 @@ export default function NotificationsScreen() {
     else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
     else if (n.type === 'meeting' || n.type === 'reminder') router.push('/reminders');
     else if (n.type.startsWith('discussion')) router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
+    else if (n.type.startsWith('contest')) router.push({ pathname: '/contest/[id]', params: { id: n.entityId } });
     else if (n.type.startsWith('challenge')) router.push({ pathname: '/challenge/[id]', params: { id: n.entityId } });
     else router.push({ pathname: '/post/[id]', params: { id: n.entityId } });
   };

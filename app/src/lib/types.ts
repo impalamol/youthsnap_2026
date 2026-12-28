@@ -53,6 +53,8 @@ export interface Profile extends Author {
   joinedAt: string;
   /** Up to 4 cover photos. */
   coverUrls: string[];
+  /** Miss / Mr. titles won, latest first. */
+  crowns: { kind: ContestKind; category: ContestCategory; year: string }[];
   followers: number;
   following: number;
   posts: number;
@@ -78,6 +80,24 @@ export interface PostControls {
   privateComments: boolean;
   share: boolean;
   download: boolean;
+}
+
+export type ContestKind = 'nation' | 'world';
+export type ContestCategory = 'miss' | 'mr';
+
+export interface Contest {
+  id: number;
+  kind: ContestKind;
+  task: string;
+  startsAt: string;
+  endsAt: string;
+  live: boolean;
+  prize: string | null;
+  /** Who gives the prize. Always say that it is sponsored. */
+  sponsor: string | null;
+  /** The most photos somebody in it can add for the task. */
+  maxPhotos: number;
+  winners: { category: ContestCategory; photoUrl: string | null; user: Author }[];
 }
 
 export interface PostPhoto {

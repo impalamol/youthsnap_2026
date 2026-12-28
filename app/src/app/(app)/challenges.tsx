@@ -1,12 +1,15 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { FlatList, RefreshControl, StyleSheet } from 'react-native';
+import { FlatList, Pressable, RefreshControl, StyleSheet } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeCard } from '@/components/challenge-card';
-import { Button, Chip, Column, EmptyState, Loading } from '@/components/ui';
+import { Icon } from '@/components/icon';
+import { STAGE_DARK, STAGE_YELLOW } from '@/components/stage';
+import { AppText, Button, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
+import { TITLES } from '@/lib/names';
 import type { Challenge } from '@/lib/types';
 
 const SCOPES = [
@@ -62,6 +65,11 @@ export default function ChallengesScreen() {
         }
         ListHeaderComponent={
           <Column style={styles.filters}>
+            <Pressable onPress={() => router.push('/contests')} style={styles.contests} accessibilityRole="link">
+              <Icon name="crown-fill" size={26} color={STAGE_YELLOW} />
+              <AppText variant="label" style={{ flex: 1, color: '#fff' }}>{TITLES.nation.both} and {TITLES.world.both}</AppText>
+              <Icon name="caret-right" size={18} color="#fff" />
+            </Pressable>
             {SCOPES.map((s) => (
               <Chip key={s.key} label={s.label} selected={s.key === scope.key} onPress={() => setScope(s)} />
             ))}
@@ -92,5 +100,6 @@ export default function ChallengesScreen() {
 }
 
 const styles = StyleSheet.create({
+  contests: { width: '100%', flexDirection: 'row', alignItems: 'center', gap: 12, padding: 14, borderRadius: 18, backgroundColor: STAGE_DARK },
   filters: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, padding: Spacing.three },
 });

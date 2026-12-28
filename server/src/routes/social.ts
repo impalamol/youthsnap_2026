@@ -247,7 +247,7 @@ export function reportRoutes(db: DB) {
   r.post('/', (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge']),
+        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge', 'contest_entry']),
         targetId: z.number().int(),
         reason: z.string().trim().min(3).max(500),
       })

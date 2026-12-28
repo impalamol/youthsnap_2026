@@ -67,10 +67,10 @@ export function StoriesTray() {
       <Pressable onPress={() => router.push('/famebox')} accessibilityRole="button" accessibilityLabel="FameBox: who is in the frame today" style={styles.item}>
         <View style={[styles.ring, { borderColor: 'transparent' }]}>
           <View style={styles.fame}>
-            <View style={[styles.fameSheet, { backgroundColor: '#8E56C9', transform: [{ rotate: '-20deg' }] }]} />
-            <View style={[styles.fameSheet, { backgroundColor: '#F2603C', transform: [{ rotate: '-10deg' }] }]} />
-            <View style={[styles.fameSheet, { backgroundColor: '#F5DC2A' }]}>
-              <Icon name="sparkle-fill" size={20} color="#12081C" />
+            <View style={[styles.fameSheet, { backgroundColor: '#5B1FA6', transform: [{ rotate: '-20deg' }] }]} />
+            <View style={[styles.fameSheet, { backgroundColor: '#C04DFF', transform: [{ rotate: '-10deg' }] }]} />
+            <View style={[styles.fameSheet, { backgroundColor: '#FFCF4A' }]}>
+              <Icon name="sparkle-fill" size={20} color="#1B0630" />
             </View>
           </View>
         </View>
@@ -108,7 +108,7 @@ const styles = StyleSheet.create({
   item: { alignItems: 'center', gap: 4, width: SIZE + 12 },
   ring: { borderWidth: 2, borderRadius: avatarRadius(SIZE) + 4, padding: 3 },
   add: { position: 'absolute', right: 0, top: SIZE - 12, width: 24, height: 24, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  fame: { width: SIZE, height: SIZE, borderRadius: avatarRadius(SIZE), backgroundColor: '#12081C', alignItems: 'center', justifyContent: 'center' },
+  fame: { width: SIZE, height: SIZE, borderRadius: avatarRadius(SIZE), backgroundColor: '#1B0630', alignItems: 'center', justifyContent: 'center' },
   fameSheet: { position: 'absolute', width: 28, height: 36, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   name: { maxWidth: SIZE + 12, textAlign: 'center' },
 });

@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CrownBadge } from '@/components/crown';
 import { PersonName } from '@/components/person-name';
 import { Icon } from '@/components/icon';
 import { CoverPhoto } from '@/components/cover-photo';
@@ -15,7 +16,7 @@ import { Spacing, useTheme } from '@/constants/theme';
 import { api, get, post } from '@/lib/api';
 import { activity, compact } from '@/lib/format';
 import { useHearts } from '@/lib/hearts';
-import { CLIPS, clips } from '@/lib/names';
+import { CLIPS, TITLES, clips } from '@/lib/names';
 import type { Professional, Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
@@ -106,6 +107,13 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             </View>
           </View>
         </View>
+        {profile.crowns.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            {profile.crowns.map((c) => (
+              <CrownBadge key={`${c.kind}${c.year}${c.category}`} label={`${TITLES[c.kind][c.category]} ${c.year}`} />
+            ))}
+          </View>
+        )}
         <Bio text={profile.bio} isMe={profile.isMe} />
         {profile.professional && <Contacts of={profile.professional} />}
         <View style={styles.actions}>
