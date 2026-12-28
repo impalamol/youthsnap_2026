@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { TagPeople } from '@/components/tag-picker';
 import { AudioCard, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
@@ -154,6 +154,7 @@ export default function ComposeScreen() {
         photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
         durationMs: kind === 'video' ? video?.durationMs : kind === 'audio' ? clip?.durationMs : undefined,
+        videoAspect: kind === 'video' && video?.asset.width && video.asset.height ? Math.min(10, Math.max(0.1, video.asset.width / video.asset.height)) : undefined,
         topic: topic ?? undefined,
         survey: kind === 'survey' ? { options: answers, days } : undefined,
         format: kind === 'poem' || kind === 'blog' || kind === 'survey' || kind === 'audio' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
@@ -414,12 +415,13 @@ export default function ComposeScreen() {
               <ToggleRow label="Allow downloads" value={controls.download} onChange={setControl('download')} />
             </View>
           )}
-
-          <ErrorBanner message={error} />
-          <UploadProgress value={progress} />
-          <Button title="Post" icon="paper-plane-right-fill" onPress={submit} loading={loading} disabled={!canPost || hashtagCount > 30} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <UploadProgress value={progress} />
+        <Button title="Post" icon="paper-plane-right-fill" onPress={submit} loading={loading} disabled={!canPost || hashtagCount > 30} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

@@ -317,7 +317,8 @@ describe('reels', () => {
       (await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 75_000 }, a.token)).status,
       400,
     );
-    const reel = await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 42_000, body: '#Bhangra' }, a.token);
+    const reel = await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 42_000, videoAspect: 0.5625, body: '#Bhangra' }, a.token);
+    assert.equal(reel.body.post.videoAspect, 0.5625);
     assert.equal(reel.status, 201);
     assert.equal(reel.body.post.durationMs, 42_000);
     await call('POST', '/posts', { kind: 'text', body: 'not a reel' }, a.token);

@@ -95,7 +95,15 @@ export default function SignupScreen() {
   };
 
   return (
-    <AuthShell title="Join YouthSnap" subtitle="It takes a minute. You must be 13 or older.">
+    <AuthShell
+      title="Join YouthSnap"
+      subtitle="It takes a minute. You must be 13 or older."
+      footer={
+        <>
+          <ErrorBanner message={error} />
+          <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !form.firstName || !form.password || tooYoung} />
+        </>
+      }>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Field label="First name" value={form.firstName} onChangeText={set('firstName')} autoComplete="given-name" />
@@ -179,8 +187,6 @@ export default function SignupScreen() {
           </Link>
         ))}
       </View>
-      <ErrorBanner message={error} />
-      <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !form.firstName || !form.password || tooYoung} />
       <Link href="/" asChild>
         <Button title="I already have an account" variant="ghost" />
       </Link>

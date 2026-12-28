@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { post } from '@/lib/api';
@@ -34,10 +34,7 @@ export default function ChangePasswordScreen() {
       <ScrollView keyboardShouldPersistTaps="handled">
         <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
           {done ? (
-            <>
-              <AppText>Your password is changed, and your other devices are logged out.</AppText>
-              <Button title="Done" onPress={() => goBack()} />
-            </>
+            <AppText>Your password is changed, and your other devices are logged out.</AppText>
           ) : (
             <>
               <Field label="Current password" value={current} onChangeText={setCurrent} secureTextEntry autoCapitalize="none" autoComplete="current-password" />
@@ -59,12 +56,14 @@ export default function ChangePasswordScreen() {
                 autoComplete="new-password"
                 error={differs ? 'This isn’t the same as above.' : null}
               />
-              <ErrorBanner message={error} />
-              <Button title="Change password" onPress={save} loading={saving} disabled={!current || next.length < 8 || again !== next} />
             </>
           )}
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        {done ? <Button title="Done" onPress={() => goBack()} /> : <Button title="Change password" onPress={save} loading={saving} disabled={!current || next.length < 8 || again !== next} />}
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

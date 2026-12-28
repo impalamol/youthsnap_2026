@@ -95,19 +95,24 @@ export function PhotoCarousel({
 
   return (
     <View style={{ width: '100%' }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
-      <Animated.ScrollView
+      {!many && (
+        // Needs no measuring and no scrolling: always exactly as wide as the post.
+        <Pressable onPress={() => onPress(0)} accessibilityHint="Double tap to like" style={{ width: '100%', aspectRatio: clampAspect(photos[0].aspect), backgroundColor: t.surface }}>
+          <Image source={{ uri: mediaUri(photos[0].url)! }} style={styles.full} contentFit="cover" transition={200} accessibilityLabel={label} />
+        </Pressable>
+      )}
+      {many && <Animated.ScrollView
         ref={scroller}
         horizontal
         snapToInterval={card}
         disableIntervalMomentum
         decelerationRate="fast"
         nestedScrollEnabled
-        scrollEnabled={many}
         showsHorizontalScrollIndicator={false}
         scrollEventThrottle={16}
         onScroll={onScroll}
         contentContainerStyle={{ paddingHorizontal: side }}
-        style={{ height, backgroundColor: many ? undefined : t.surface }}>
+        style={{ height }}>
         {photos.map((photo, i) => (
           <Card
             key={photo.url + i}
@@ -118,13 +123,12 @@ export function PhotoCarousel({
             height={height}
             // The neighbours end just inside the edge of the post.
             tuck={width / 2 - 6 - (card * SIDE_SCALE) / 2}
-            many={many}
-            label={many ? `${label}, ${i + 1} of ${photos.length}` : label}
+            label={`${label}, ${i + 1} of ${photos.length}`}
             hint={i === index ? 'Double tap to like' : 'Shows this photo'}
             onPress={() => onPress(i)}
           />
         ))}
-      </Animated.ScrollView>
+      </Animated.ScrollView>}
 
       <Animated.View style={[styles.heart, heartStyle]} pointerEvents="none">
         <Icon name="heart-fill" size={96} color={LikedOnMedia} />
@@ -159,7 +163,6 @@ function Card({
   width,
   height,
   tuck,
-  many,
   label,
   hint,
   onPress,
@@ -171,7 +174,6 @@ function Card({
   height: number;
   /** How far a neighbour's middle is from the open photo's middle. */
   tuck: number;
-  many: boolean;
   label: string;
   hint: string;
   onPress: () => void;
@@ -198,12 +200,6 @@ function Card({
     transform: [{ translateX: interpolate(place.get() - at, [-1, 0, 1], [-DRIFT, 0, DRIFT], Extrapolation.CLAMP) }],
   }));
   const press = { onPress, accessibilityHint: hint };
-  if (!many)
-    return (
-      <Pressable {...press}>
-        <Image source={{ uri }} style={{ width, height }} contentFit="cover" transition={200} accessibilityLabel={label} />
-      </Pressable>
-    );
   return (
     <Animated.View style={[{ width, height }, card]}>
       <Pressable {...press} style={[styles.card, { borderColor: t.surface, backgroundColor: t.surfaceStrong }]}>
@@ -226,6 +222,7 @@ function Dot({ at, place, on, off }: { at: number; place: SharedValue<number>; o
 }
 
 const styles = StyleSheet.create({
+  full: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
   card: { flex: 1, borderRadius: 22, borderWidth: 3, overflow: 'hidden' },
   heart: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
   over: { position: 'absolute', top: 0 },

@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { TagPicker } from '@/components/tag-picker';
 import { AppText, Button, Chip, Column, ErrorBanner, Field } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -121,11 +121,12 @@ export default function NewDiscussionScreen() {
             />
             {invited.length > 0 && <AppText variant="caption">{invited.map((x) => `@${x.user.snapname}`).join(', ')}</AppText>}
           </View>
-
-          <ErrorBanner message={error} />
-          <Button title="Publish" onPress={submit} loading={loading} disabled={topic.trim().length < 5} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Publish" onPress={submit} loading={loading} disabled={topic.trim().length < 5} />
+      </StickyFooter>
       {picking && (
         <TagPicker
           plain

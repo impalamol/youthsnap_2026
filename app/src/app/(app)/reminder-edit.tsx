@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { DateTimeField } from '@/components/date-time-field';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { TagPicker } from '@/components/tag-picker';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -132,10 +132,12 @@ export default function ReminderEditScreen() {
               {people.length > 0 && <AppText variant="caption">{people.map((u) => `@${u.snapname}`).join(', ')} will be reminded too.</AppText>}
             </View>
           )}
-          <ErrorBanner message={error} />
-          <Button title="Save" onPress={save} loading={saving} disabled={!title.trim() || (isMeeting && (!withWhom.trim() || !location.trim()))} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Save" onPress={save} loading={saving} disabled={!title.trim() || (isMeeting && (!withWhom.trim() || !location.trim()))} />
+      </StickyFooter>
       {picking && (
         <TagPicker
           plain

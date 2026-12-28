@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
 import { ChallengeSummary } from '@/components/challenge-card';
+import { StickyFooter } from '@/components/keyboard-screen';
 import { FeedVideo, PostCard } from '@/components/post-card';
 import { Sheet } from '@/components/sheet';
 import { AppText, Button, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
@@ -101,9 +102,7 @@ export default function ChallengeScreen() {
                 icon="check-circle-fill"
                 onPress={() => router.push({ pathname: '/post/[id]', params: { id: c.myEntryId! } })}
               />
-            ) : (
-              !c.isAuthor && !c.ended && <Button title="Accept the challenge" icon="trophy-fill" onPress={enter} />
-            )}
+            ) : null}
             <AppText variant="label">{c.ended ? 'Final results' : 'Entries · most liked wins'}</AppText>
           </Column>
         }
@@ -131,6 +130,11 @@ export default function ChallengeScreen() {
           </Column>
         )}
       />
+      {!c.myEntryId && !c.isAuthor && !c.ended && (
+        <StickyFooter safe>
+          <Button title="Accept the challenge" icon="trophy-fill" onPress={enter} />
+        </StickyFooter>
+      )}
       <Sheet
         visible={menu}
         onClose={() => setMenu(false)}

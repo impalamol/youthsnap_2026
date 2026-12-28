@@ -558,6 +558,10 @@ function migrate(db: DB) {
   const hasColumn = (table: string, column: string) =>
     (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
   if (!hasColumn('posts', 'duration_ms')) db.exec('ALTER TABLE posts ADD COLUMN duration_ms INTEGER');
+  if (!hasColumn('posts', 'media_aspect')) {
+    db.exec('ALTER TABLE posts ADD COLUMN media_aspect REAL'); // width / height of a video
+    db.exec("UPDATE posts SET media_aspect = 1.778 WHERE media_url LIKE 'https://test-videos.co.uk/%'"); // the demo videos
+  }
   if (!hasColumn('posts', 'format')) db.exec('ALTER TABLE posts ADD COLUMN format TEXT');
   if (!hasColumn('posts', 'challenge_id')) {
     db.exec('ALTER TABLE posts ADD COLUMN challenge_id INTEGER REFERENCES challenges(id) ON DELETE SET NULL');

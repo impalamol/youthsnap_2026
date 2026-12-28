@@ -66,6 +66,7 @@ const createSchema = z
       .optional(),
     linkUrl: z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(2000).optional(),
     durationMs: z.number().int().positive().optional(), // video length, from the picker
+    videoAspect: z.number().min(0.1).max(10).optional(),
     // TwoMinuteStory (plain videos are reels), Speak in Poetry, or a blog with an optional cover photo.
     format: z.enum(['two_minute', 'poem', 'blog', 'survey', 'audio']).optional(),
     topic: z.enum(TOPICS).optional(),
@@ -313,9 +314,9 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const id = tx(db, () => {
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, format, topic, challenge_id, allow_views, allow_dislike,
+          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, media_aspect, format, topic, challenge_id, allow_views, allow_dislike,
              allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           me(req),
@@ -325,6 +326,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
           input.kind === 'photo' ? (photos[0]?.url ?? null) : (input.mediaUrl ?? null),
           input.linkUrl ?? null,
           input.kind === 'video' ? Math.min(input.durationMs!, videoLimit(input.format)) : input.format === 'audio' ? Math.min(input.durationMs!, VOICE_MAX_MS) : null,
+          input.kind === 'video' ? (input.videoAspect ?? null) : null,
           input.format ?? null,
           input.topic ?? null,
           challenge?.id ?? null,

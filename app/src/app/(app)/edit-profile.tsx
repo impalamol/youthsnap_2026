@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Chip, Column, Divider, ErrorBanner, Field, ToggleRow } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri, uploadMedia } from '@/lib/api';
@@ -175,11 +175,12 @@ export default function EditProfileScreen() {
             onChange={setIsPrivate}
           />
           {me.isPrivate && !isPrivate && <AppText variant="caption">Everyone waiting in your follow requests will be accepted.</AppText>}
-
-          <ErrorBanner message={error} />
-          <Button title="Save" onPress={save} loading={saving} disabled={uploading} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Save" onPress={save} loading={saving} disabled={uploading} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

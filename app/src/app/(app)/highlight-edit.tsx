@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { api, get, mediaUri } from '@/lib/api';
@@ -120,11 +120,11 @@ export default function HighlightEditScreen() {
           );
         }}
       />
-      <Column style={{ padding: Spacing.three, gap: Spacing.two }}>
+      <StickyFooter>
         <ErrorBanner message={error} />
         <Button title={chosen.length ? `Save (${chosen.length})` : 'Save'} onPress={save} loading={busy} disabled={!title.trim() || chosen.length === 0} />
         {id && <Button title="Delete highlight" variant="secondary" onPress={remove} disabled={busy} />}
-      </Column>
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { OverlayTools } from '@/components/overlay-tools';
 import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Button, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
@@ -148,12 +148,13 @@ export default function NewStoryScreen() {
             <ToggleRow label="Allow replies" description="Replies come to you privately" value={allowComments} onChange={setAllowComments} />
           </View>
           <AppText variant="caption">Only you and your followers can see your story.</AppText>
-
-          <ErrorBanner message={error} />
-            <UploadProgress value={progress} />
-          <Button title="Share to story" icon="plus-circle" onPress={share} loading={loading} disabled={!picked} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+          <UploadProgress value={progress} />
+        <Button title="Share to story" icon="plus-circle" onPress={share} loading={loading} disabled={!picked} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

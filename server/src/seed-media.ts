@@ -62,7 +62,7 @@ export function seedMedia(db: DB) {
       const id = userId(r.by)!;
       if (db.prepare("SELECT 1 FROM posts WHERE author_id = ? AND kind = 'video' AND media_url = ?").get(id, r.media)) continue;
       const { lastInsertRowid } = db
-        .prepare("INSERT INTO posts (author_id, kind, body, media_url, duration_ms, view_count) VALUES (?, 'video', ?, ?, 10000, ?)")
+        .prepare("INSERT INTO posts (author_id, kind, body, media_url, duration_ms, media_aspect, view_count) VALUES (?, 'video', ?, ?, 10000, 1.778, ?)")
         .run(id, r.body, r.media, 200 + Math.floor(Math.random() * 3000));
       for (const tag of extractHashtags(r.body)) {
         db.prepare('INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)').run(lastInsertRowid, tag);

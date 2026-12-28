@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Chip, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
@@ -151,10 +151,12 @@ export default function WithdrawScreen() {
               <Chip label="Email" selected={via === 'email'} onPress={() => setVia('email')} />
             </View>
           </View>
-          <ErrorBanner message={error} />
-          <Button title="Send code" onPress={askCode} loading={sending} disabled={!!problem || !whereReady || !password} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Send code" onPress={askCode} loading={sending} disabled={!!problem || !whereReady || !password} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

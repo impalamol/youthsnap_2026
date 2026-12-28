@@ -294,7 +294,7 @@ export function PostCard({
         )}
         {post.kind === 'video' && post.mediaUrl && (
           <View style={styles.photos}>
-            <FeedVideo uri={mediaUri(post.mediaUrl)!} />
+            <FeedVideo uri={mediaUri(post.mediaUrl)!} aspect={post.videoAspect} />
             <MediaAwards awards={post.awards} video />
           </View>
         )}
@@ -445,14 +445,15 @@ export function TagLine({ tags }: { tags: PostTag[] }) {
 }
 
 /** Reel inside the feed: tap to play with controls (no autoplay, to save mobile data). */
-export function FeedVideo({ uri }: { uri: string }) {
+/** As wide as the post, in the shape of the video. If the shape isn't known the whole video is shown inside a tall frame. */
+export function FeedVideo({ uri, aspect }: { uri: string; aspect?: number | null }) {
   const t = useTheme();
   const player = useVideoPlayer(uri, (p) => {
     p.loop = true;
   });
   return (
-    <View style={[styles.video, { backgroundColor: t.surface }]}>
-      <VideoView player={player} style={VIDEO_FILL} contentFit="cover" nativeControls surfaceType="textureView" />
+    <View style={[styles.video, { backgroundColor: aspect ? t.surface : '#000', aspectRatio: aspect ? Math.min(1.91, Math.max(0.67, aspect)) : 0.8 }]}>
+      <VideoView player={player} style={VIDEO_FILL} contentFit={aspect ? 'cover' : 'contain'} nativeControls surfaceType="textureView" />
     </View>
   );
 }
@@ -495,7 +496,8 @@ const styles = StyleSheet.create({
   meta: { flexDirection: 'row', gap: Spacing.two, paddingHorizontal: INSET },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
-  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, overflow: 'hidden' },
+  // No maxHeight here: with a fixed shape, a phone would make the video narrower to keep to it.
+  video: { width: '100%', overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
   dareText: { color: '#fff', fontWeight: '700', fontSize: 10.5, letterSpacing: 0.8 },

@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { TagPeople } from '@/components/tag-picker';
 import { Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
@@ -64,10 +64,12 @@ export default function EditPostScreen() {
             hint={`${body.length}/${max}`}
           />
           <TagPeople tags={tags} onChange={setTags} />
-          <ErrorBanner message={error} />
-          <Button title="Save" onPress={save} loading={saving} disabled={needsText && !body.trim()} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Save" onPress={save} loading={saving} disabled={needsText && !body.trim()} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

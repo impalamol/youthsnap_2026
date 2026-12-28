@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Chip, Column, ErrorBanner, Field } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api } from '@/lib/api';
@@ -85,15 +85,17 @@ export default function AccountTypeScreen() {
           {!type && me.professional && (
             <AppText color="textSecondary">Your category and contact buttons are removed. Posts and followers stay.</AppText>
           )}
-          <ErrorBanner message={error} />
-          <Button
-            title="Save"
-            onPress={save}
-            loading={saving}
-            disabled={type ? !!blocked || form.category.trim().length < 2 : !me.professional}
-          />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button
+          title="Save"
+          onPress={save}
+          loading={saving}
+          disabled={type ? !!blocked || form.category.trim().length < 2 : !me.professional}
+        />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

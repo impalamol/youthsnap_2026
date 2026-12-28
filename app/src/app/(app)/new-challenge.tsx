@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Checkbox, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { get, post, uploadMedia } from '@/lib/api';
@@ -155,12 +155,13 @@ export default function NewChallengeScreen() {
               })}
             </View>
           )}
-
-          <ErrorBanner message={error} />
-          <UploadProgress value={progress} />
-          <Button title="Start the challenge" icon="trophy-fill" onPress={submit} loading={loading} disabled={!ready} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <UploadProgress value={progress} />
+        <Button title="Start the challenge" icon="trophy-fill" onPress={submit} loading={loading} disabled={!ready} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

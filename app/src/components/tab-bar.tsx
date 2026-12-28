@@ -75,7 +75,9 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             accessibilityLabel={count ? `${label}, ${count} unread` : label}
             accessibilityState={create ? undefined : { selected: focused }}
             style={({ pressed }) => [styles.tab, pressed && { opacity: 0.6 }]}>
-            <View style={[styles.shape, focused && { backgroundColor: color }, create && { backgroundColor: ink }]}>
+            <View style={styles.shape}>
+              {/* A layer of its own, made together with its round corners: a colour added later was square on a phone. */}
+              {(focused || create) && <View style={[styles.fill, { backgroundColor: create ? ink : color }]} />}
               <Icon
                 name={focused ? selected : icon}
                 size={create ? 18 : 22}
@@ -100,5 +102,6 @@ const styles = StyleSheet.create({
   tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
   count: { position: 'absolute', top: -2, right: -4, minWidth: 19, height: 19, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#fff', fontSize: 10, lineHeight: 13, fontWeight: '800' },
-  shape: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
+  shape: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },
+  fill: { position: 'absolute', top: 0, left: 0, width: 38, height: 38, borderRadius: 12, overflow: 'hidden' },
 });

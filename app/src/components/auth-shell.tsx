@@ -1,12 +1,12 @@
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { Logo } from '@/components/logo';
 import { AppText, Column } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 
-export function AuthShell({ title, subtitle, children, brand }: PropsWithChildren<{ title: string; subtitle?: string; brand?: boolean }>) {
+export function AuthShell({ title, subtitle, children, brand, footer }: PropsWithChildren<{ title: string; subtitle?: string; brand?: boolean; /** Main button of a long form, always in sight. */ footer?: ReactNode }>) {
   return (
     <KeyboardScreen>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
@@ -24,6 +24,7 @@ export function AuthShell({ title, subtitle, children, brand }: PropsWithChildre
             {children}
           </Column>
         </ScrollView>
+        {footer && <StickyFooter>{footer}</StickyFooter>}
     </KeyboardScreen>
   );
 }

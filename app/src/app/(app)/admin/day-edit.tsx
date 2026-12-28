@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { DayWishCard } from '@/components/day-wish';
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field, Loading, ToggleRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api, get, uploadMedia } from '@/lib/api';
@@ -76,8 +76,6 @@ export default function DayEditScreen() {
           </View>
           <ToggleRow label="Only for adults" description="People under 18 don’t get this one" value={form.adultsOnly} onChange={(adultsOnly) => set({ adultsOnly })} />
           <ToggleRow label="On" description="Turn off to skip it without deleting" value={form.active} onChange={(active) => set({ active })} />
-          <ErrorBanner message={error} />
-          <Button title="Save" loading={busy} disabled={!date.trim()} onPress={() => run(() => api(id ? 'PUT' : 'POST', id ? `/days/${id}` : '/days', { ...form, day: flip(date) }))} />
           {id && (
             <Button
               title={confirm ? 'Tap again to delete' : 'Delete this day'}
@@ -88,6 +86,10 @@ export default function DayEditScreen() {
           )}
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Save" loading={busy} disabled={!date.trim()} onPress={() => run(() => api(id ? 'PUT' : 'POST', id ? `/days/${id}` : '/days', { ...form, day: flip(date) }))} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

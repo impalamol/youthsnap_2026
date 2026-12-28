@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
-import { KeyboardScreen } from '@/components/keyboard-screen';
+import { KeyboardScreen, StickyFooter } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { post } from '@/lib/api';
@@ -40,10 +40,12 @@ export default function DeleteAccountScreen() {
           <AppText>Nobody can bring it back, including us. If you only need a break, you can log out instead.</AppText>
           <Field label="Your password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" />
           <ToggleRow label="I understand this can’t be undone" value={sure} onChange={setSure} />
-          <ErrorBanner message={error} />
-          <Button title="Delete my account" onPress={remove} loading={busy} disabled={!sure || !password} />
         </Column>
       </ScrollView>
+      <StickyFooter>
+        <ErrorBanner message={error} />
+        <Button title="Delete my account" onPress={remove} loading={busy} disabled={!sure || !password} />
+      </StickyFooter>
     </KeyboardScreen>
   );
 }

@@ -136,6 +136,8 @@ export interface Post {
   tags: PostTag[];
   /** Length of a reel or a recording. */
   durationMs: number | null;
+  /** Width / height of the video; null if it isn't known. */
+  videoAspect: number | null;
   format: 'two_minute' | 'poem' | 'blog' | 'survey' | 'audio' | null;
   survey: Survey | null;
   /** SnapForU topic, see topics.ts. */

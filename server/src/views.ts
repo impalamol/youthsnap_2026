@@ -45,6 +45,7 @@ export interface PostRow {
   link_title: string | null;
   link_description: string | null;
   duration_ms: number | null;
+  media_aspect: number | null;
   format: string | null;
   topic: string | null;
   challenge_id: number | null;
@@ -431,6 +432,7 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     linkPreview: p.link_title ? { title: p.link_title, description: p.link_description ?? '' } : null,
     tags: x.tags.map((u) => ({ user: authorView(u), isPrivate: !!u.tag_private, isMe: u.id === viewerId })),
     durationMs: p.duration_ms,
+    videoAspect: p.media_aspect,
     format: p.format,
     challenge: x.challenge && { id: x.challenge.id, title: x.challenge.title },
     createdAt: p.created_at,
