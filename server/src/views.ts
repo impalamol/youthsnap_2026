@@ -186,10 +186,51 @@ export function viewerAgeGroup(db: DB, viewerId: number) {
   return ageGroupOf((db.prepare('SELECT dob FROM users WHERE id = ?').get(viewerId) as { dob: string }).dob);
 }
 
+interface SurveyView {
+  options: { id: number; label: string; votes: number | null }[];
+  /** Everyone sees how many voted. The split shows only to those who voted, to the author, and to all once it has ended. */
+  total: number;
+  myVote: number | null;
+  endsAt: string;
+  ended: boolean;
+}
+
+function loadSurveys(db: DB, viewerId: number, posts: PostRow[]) {
+  const surveys = new Map<number, SurveyView>();
+  const asked = posts.filter((p) => p.format === 'survey');
+  if (asked.length === 0) return surveys;
+  const rows = db
+    .prepare(
+      `SELECT o.post_id, o.id, o.label, s.ends_at, s.ends_at <= datetime('now') ended,
+         (SELECT COUNT(*) FROM survey_votes v WHERE v.option_id = o.id) votes,
+         (SELECT v.option_id FROM survey_votes v WHERE v.post_id = o.post_id AND v.user_id = ?2) mine
+       FROM survey_options o JOIN surveys s ON s.post_id = o.post_id
+       WHERE o.post_id IN (SELECT value FROM json_each(?1)) ORDER BY o.id`,
+    )
+    .all(JSON.stringify(asked.map((p) => p.id)), viewerId) as {
+    post_id: number; id: number; label: string; ends_at: string; ended: number; votes: number; mine: number | null;
+  }[];
+  for (const p of asked) {
+    const options = rows.filter((r) => r.post_id === p.id);
+    if (options.length === 0) continue;
+    const { ends_at, ended, mine } = options[0];
+    const open = mine !== null || !!ended || p.author_id === viewerId;
+    surveys.set(p.id, {
+      options: options.map((o) => ({ id: o.id, label: o.label, votes: open ? o.votes : null })),
+      total: options.reduce((n, o) => n + o.votes, 0),
+      myVote: mine,
+      endsAt: ends_at,
+      ended: !!ended,
+    });
+  }
+  return surveys;
+}
+
 /** Adds counts, photos, tags and so on. Every query covers the whole page, so their number doesn't grow with it. */
 function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fullText: boolean) {
   if (posts.length === 0) return [];
   const ids = JSON.stringify(posts.map((p) => p.id));
+  const surveys = loadSurveys(db, viewerId, posts);
   const IDS = '(SELECT value FROM json_each(?1))';
   const count = (sql: string, ...params: number[]) =>
     new Map((db.prepare(sql).all(ids, ...params) as { post_id: number; n: number }[]).map((r) => [r.post_id, r.n]));
@@ -258,6 +299,7 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fu
   return posts.map((p) =>
     postView(p, viewerId, {
       fullText,
+      survey: surveys.get(p.id) ?? null,
       likes: likes.get(p.id) ?? 0,
       dislikes: dislikes.get(p.id) ?? 0,
       mine: mine.get(p.id) ?? 0,
@@ -284,6 +326,7 @@ interface PostExtras {
   awards: AwardKind[];
   likes: number;
   fullText: boolean;
+  survey: SurveyView | null;
   dislikes: number;
   mine: number;
   comments: number;
@@ -312,6 +355,7 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     // Lists carry only the start of a blog, so a page of the feed stays small on slow networks.
     body: p.format === 'blog' && !x.fullText ? excerpt(p.body) : p.body,
     readMinutes: p.format === 'blog' ? Math.max(1, Math.round(p.body.split(/\s+/).length / 200)) : null,
+    survey: x.survey,
     title: p.title,
     mediaUrl: p.media_url,
     photos: x.photos.map(({ url, aspect }) => ({ url, aspect })),

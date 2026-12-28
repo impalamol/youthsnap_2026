@@ -16,7 +16,7 @@ import { useMe } from '@/lib/session';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
-type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog';
+type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog' | 'survey';
 
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'text', label: '✍️ Text' },
@@ -26,15 +26,17 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'dare', label: '🔥 Dare' },
   { kind: 'poem', label: '🪶 Poetry' },
   { kind: 'blog', label: '📖 Blog' },
+  { kind: 'survey', label: '📊 Survey' },
 ];
 
 const MAX_PHOTOS = 10;
 
-const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog' };
+const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog', survey: 'Your question' };
 const PLACEHOLDER: Partial<Record<Kind, string>> = {
   dare: 'I dare @friend to…',
   poem: 'A sher, a charoli, a few lines…\nin any language',
   blog: 'Tell the whole story…',
+  survey: 'Which one do you like best?',
 };
 
 const DEFAULT_CONTROLS: PostControls = {
@@ -63,6 +65,9 @@ export default function ComposeScreen() {
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [options, setOptions] = useState(['', '']);
+  const [days, setDays] = useState<1 | 3 | 7>(1);
+  const answers = options.map((o) => o.trim()).filter(Boolean);
   const [controls, setControls] = useState(DEFAULT_CONTROLS);
   const [tags, setTags] = useState<PostTag[]>([]);
   const [showControls, setShowControls] = useState(false);
@@ -131,14 +136,15 @@ export default function ComposeScreen() {
       }
       await post('/posts', {
         // A poem and a blog are text; a cover photo makes the blog a photo post.
-        kind: kind === 'poem' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
+        kind: kind === 'poem' || kind === 'survey' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
         body,
-        title: kind === 'text' || kind === 'dare' ? undefined : title.trim() || undefined,
+        title: kind === 'text' || kind === 'dare' || kind === 'survey' ? undefined : title.trim() || undefined,
         mediaUrl,
         photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
         durationMs: kind === 'video' ? video?.durationMs : undefined,
-        format: kind === 'poem' || kind === 'blog' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
+        survey: kind === 'survey' ? { options: answers, days } : undefined,
+        format: kind === 'poem' || kind === 'blog' || kind === 'survey' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
         challengeId: params.challengeId ? Number(params.challengeId) : undefined,
         controls,
         tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
@@ -156,6 +162,7 @@ export default function ComposeScreen() {
     (kind === 'text' && body.trim()) ||
     (kind === 'poem' && body.split('\n').filter((line) => line.trim()).length >= 2) ||
     (kind === 'blog' && title.trim() && body.trim()) ||
+    (kind === 'survey' && body.trim() && answers.length >= 2) ||
     (kind === 'photo' && images.length > 0) ||
     (kind === 'video' && video) ||
     (kind === 'link' && linkUrl.trim()) ||
@@ -229,7 +236,7 @@ export default function ComposeScreen() {
             </>
           )}
 
-          {kind !== 'text' && kind !== 'dare' && kind !== 'video' && (
+          {kind !== 'text' && kind !== 'dare' && kind !== 'video' && kind !== 'survey' && (
             <Field label={kind === 'poem' ? 'Title (optional)' : kind === 'blog' ? 'Blog title' : 'Title (SnapTitle)'} value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
           )}
 
@@ -297,6 +304,28 @@ export default function ComposeScreen() {
             hint={`${body.length}/${bodyLimit}${hashtagCount ? ` · ${hashtagCount}/30 hashtags` : ''}`}
             error={hashtagCount > 30 ? 'Use at most 30 hashtags.' : null}
           />
+
+          {kind === 'survey' && (
+            <>
+              {options.map((option, i) => (
+                <Field
+                  key={i}
+                  label={i < 2 ? `Answer ${i + 1}` : `Answer ${i + 1} (optional)`}
+                  value={option}
+                  onChangeText={(text) => setOptions((list) => list.map((o, x) => (x === i ? text : o)))}
+                  maxLength={60}
+                />
+              ))}
+              {options.length < 4 && <Button title="Add an answer" icon="plus" variant="secondary" small onPress={() => setOptions((list) => [...list, ''])} />}
+              <AppText variant="label">People can vote for</AppText>
+              <View style={styles.kinds}>
+                {([1, 3, 7] as const).map((n) => (
+                  <Chip key={n} label={n === 1 ? '1 day' : `${n} days`} selected={days === n} onPress={() => setDays(n)} />
+                ))}
+              </View>
+              <AppText variant="caption">Nobody sees who voted for what. Votes can’t be changed.</AppText>
+            </>
+          )}
 
           <TagPeople tags={tags} onChange={setTags} />
 

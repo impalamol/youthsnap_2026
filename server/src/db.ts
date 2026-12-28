@@ -235,6 +235,24 @@ CREATE TABLE IF NOT EXISTS messages (
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id);
 
 -- SnapStory: photo / video stories that disappear after 24 hours.
+-- Survey: a text post with format 'survey'. One vote per person.
+CREATE TABLE IF NOT EXISTS surveys (
+  post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+  ends_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS survey_options (
+  id      INTEGER PRIMARY KEY,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  label   TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS survey_options_post ON survey_options(post_id);
+CREATE TABLE IF NOT EXISTS survey_votes (
+  post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  option_id INTEGER NOT NULL REFERENCES survey_options(id) ON DELETE CASCADE,
+  PRIMARY KEY (post_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS feedback (
   id         INTEGER PRIMARY KEY,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

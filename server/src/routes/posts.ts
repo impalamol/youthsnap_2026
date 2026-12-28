@@ -63,7 +63,13 @@ const createSchema = z
     linkUrl: z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(2000).optional(),
     durationMs: z.number().int().positive().optional(), // video length, from the picker
     // TwoMinuteStory (plain videos are reels), Speak in Poetry, or a blog with an optional cover photo.
-    format: z.enum(['two_minute', 'poem', 'blog']).optional(),
+    format: z.enum(['two_minute', 'poem', 'blog', 'survey']).optional(),
+    survey: z
+      .object({
+        options: z.array(z.string().trim().min(1, 'Fill in every answer.').max(60)).min(2, 'A survey needs at least 2 answers.').max(4),
+        days: z.union([z.literal(1), z.literal(3), z.literal(7)]),
+      })
+      .optional(),
     challengeId: z.number().int().optional(), // enter this post in a challenge
     controls: controlsSchema.default({}),
     tags: tagsSchema.default([]),
@@ -78,6 +84,8 @@ const createSchema = z
     need(p.format !== 'two_minute' || p.kind === 'video', 'A TwoMinuteStory must be a video.');
     need(p.format !== 'poem' || p.kind === 'text', 'A poem is a text post.');
     need(p.format !== 'blog' || p.kind === 'text' || p.kind === 'photo', 'A blog is text with an optional cover photo.');
+    need(p.format !== 'survey' || (p.kind === 'text' && !!p.survey), 'A survey needs a question and answers.');
+    need(new Set(p.survey?.options.map((o) => o.toLowerCase())).size === (p.survey?.options.length ?? 0), 'Two answers are the same.');
     need(p.format !== 'blog' || !p.challengeId, 'A blog cannot enter a challenge.');
     need(
       p.kind !== 'video' || (!!p.durationMs && p.durationMs <= videoLimit(p.format) + 500),
@@ -251,6 +259,11 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       for (const tag of tags) insertTag.run(lastInsertRowid, tag);
       const insertPhoto = db.prepare('INSERT INTO post_photos (post_id, position, url, aspect) VALUES (?, ?, ?, ?)');
       photos.forEach((photo, i) => insertPhoto.run(lastInsertRowid, i, photo.url, photo.aspect));
+      if (input.format === 'survey') {
+        db.prepare("INSERT INTO surveys (post_id, ends_at) VALUES (?, datetime('now', ?))").run(lastInsertRowid, `+${input.survey!.days} days`);
+        const addOption = db.prepare('INSERT INTO survey_options (post_id, label) VALUES (?, ?)');
+        for (const label of input.survey!.options) addOption.run(lastInsertRowid, label);
+      }
       if (input.tags.length) setPostTags(db, Number(lastInsertRowid), getUser(me(req)), input.tags);
       if (challenge) notify(db, challenge.author_id, me(req), 'challenge_entry', challenge.id);
       return Number(lastInsertRowid);
@@ -315,6 +328,10 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const tags = [...new Set([...extractHashtags(`${title ?? ''} ${input.body}`), ...(entry?.hashtags.split(' ').filter(Boolean) ?? [])])];
     if (tags.length > MAX_HASHTAGS) throw new HttpError(400, `Use at most ${MAX_HASHTAGS} hashtags per post.`);
     if (title !== row.title || input.body !== row.body) {
+      // People voted on the question as it was.
+      if (row.format === 'survey' && db.prepare('SELECT 1 FROM survey_votes WHERE post_id = ?').get(row.id)) {
+        throw new HttpError(400, 'People have already voted, so the question can’t change.');
+      }
       tx(db, () => {
         db.prepare("UPDATE posts SET title = ?, body = ?, edited_at = datetime('now') WHERE id = ?").run(title, input.body, row.id);
         db.prepare('DELETE FROM post_hashtags WHERE post_id = ?').run(row.id);
@@ -330,6 +347,19 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const row = getOwnRow(req);
     const { tags } = z.object({ tags: tagsSchema }).parse(req.body);
     tx(db, () => setPostTags(db, row.id, getUser(me(req)), tags));
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  /** One vote per person, and it stays: otherwise people would vote just to see the result and switch. */
+  r.post('/:id/vote', (req, res) => {
+    const row = getRow(req);
+    const { optionId } = z.object({ optionId: z.number().int() }).parse(req.body);
+    const survey = db.prepare("SELECT ends_at <= datetime('now') ended FROM surveys WHERE post_id = ?").get(row.id) as { ended: number } | undefined;
+    if (!survey) throw new HttpError(400, 'This post is not a survey.');
+    if (survey.ended) throw new HttpError(400, 'This survey has ended.');
+    if (!db.prepare('SELECT 1 FROM survey_options WHERE id = ? AND post_id = ?').get(optionId, row.id)) throw new HttpError(400, 'Choose one of the answers.');
+    const { changes } = db.prepare('INSERT OR IGNORE INTO survey_votes (post_id, user_id, option_id) VALUES (?, ?, ?)').run(row.id, me(req), optionId);
+    if (!changes) throw new HttpError(400, 'You have already voted.');
     res.json({ post: loadPost(db, me(req), row.id) });
   });
 

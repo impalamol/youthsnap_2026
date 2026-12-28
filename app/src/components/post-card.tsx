@@ -8,6 +8,7 @@ import { Icon, type IconName } from '@/components/icon';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
+import { SurveyBox } from '@/components/survey';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
@@ -148,9 +149,11 @@ export function PostCard({
             <Text style={styles.dareText}>🔥 DARE</Text>
           </View>
         )}
-        {(post.format === 'poem' || post.format === 'blog') && (
-          <View style={[styles.tag, { backgroundColor: LogoColors[post.format === 'poem' ? 4 : 1] }]}>
-            <Text style={styles.tagText}>{post.format === 'poem' ? '🪶 Speak in Poetry' : `📖 Blog · ${post.readMinutes} min read`}</Text>
+        {(post.format === 'poem' || post.format === 'blog' || post.format === 'survey') && (
+          <View style={[styles.tag, { backgroundColor: LogoColors[post.format === 'poem' ? 4 : post.format === 'blog' ? 1 : 0] }]}>
+            <Text style={styles.tagText}>
+              {post.format === 'poem' ? '🪶 Speak in Poetry' : post.format === 'blog' ? `📖 Blog · ${post.readMinutes} min read` : '📊 Survey'}
+            </Text>
           </View>
         )}
         {post.challenge && (
@@ -171,6 +174,7 @@ export function PostCard({
             style={post.format === 'poem' ? [styles.poem, { borderLeftColor: t.primary }] : detail && post.format === 'blog' ? styles.article : undefined}
           />
         ) : null}
+        {post.survey && <SurveyBox postId={post.id} survey={post.survey} onChange={onChange} />}
         {post.format === 'blog' && !detail && (
           <AppText variant="small" color="primary" style={{ fontWeight: '700' }}>
             Read more

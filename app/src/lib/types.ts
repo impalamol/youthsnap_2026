@@ -94,7 +94,8 @@ export interface Post {
   tags: PostTag[];
   /** Video length for reels. */
   durationMs: number | null;
-  format: 'two_minute' | 'poem' | 'blog' | null;
+  format: 'two_minute' | 'poem' | 'blog' | 'survey' | null;
+  survey: Survey | null;
   /** For a blog. In lists its `body` is only the beginning. */
   readMinutes: number | null;
   /** Set when the post is a challenge entry and the viewer may open that challenge. */
@@ -117,6 +118,15 @@ export interface Post {
   likedByFollowing: string[];
   savedIn: string | null;
   controls: PostControls;
+}
+
+export interface Survey {
+  /** `votes` is null until you may see the split: after voting, or when it has ended. */
+  options: { id: number; label: string; votes: number | null }[];
+  total: number;
+  myVote: number | null;
+  endsAt: string;
+  ended: boolean;
 }
 
 export interface Comment {
