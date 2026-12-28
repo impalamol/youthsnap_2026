@@ -127,6 +127,19 @@ export interface Post {
   controls: PostControls;
 }
 
+/** A wish shown on one day of the year, e.g. Rose Day. */
+export interface SpecialDay {
+  id: number;
+  /** MM-DD */
+  day: string;
+  emoji: string;
+  title: string;
+  message: string;
+  bannerUrl: string | null;
+  adultsOnly: boolean;
+  active: boolean;
+}
+
 export interface Survey {
   /** `votes` is null until you may see the split: after voting, or when it has ended. */
   options: { id: number; label: string; votes: number | null }[];

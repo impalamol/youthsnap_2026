@@ -34,6 +34,8 @@ export default function AppLayout() {
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
         <Stack.Screen name="help" options={{ title: 'Help and about' }} />
+        <Stack.Screen name="admin/days" options={{ title: 'Special days' }} />
+        <Stack.Screen name="admin/day-edit" options={{ title: 'Wish of the day' }} />
         <Stack.Screen name="tag-groups" options={{ title: 'Tag groups' }} />
         <Stack.Screen name="blocked" options={{ title: 'Blocked people' }} />
         <Stack.Screen name="hidden-words" options={{ title: 'Hidden words' }} />

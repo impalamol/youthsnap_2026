@@ -4,6 +4,7 @@ import { ArrowCircleUpIcon } from 'phosphor-react-native/src/icons/ArrowCircleUp
 import { BellIcon } from 'phosphor-react-native/src/icons/Bell';
 import { BookmarkIcon } from 'phosphor-react-native/src/icons/Bookmark';
 import { CalendarBlankIcon } from 'phosphor-react-native/src/icons/CalendarBlank';
+import { CalendarHeartIcon } from 'phosphor-react-native/src/icons/CalendarHeart';
 import { CameraIcon } from 'phosphor-react-native/src/icons/Camera';
 import { CaretDownIcon } from 'phosphor-react-native/src/icons/CaretDown';
 import { CaretRightIcon } from 'phosphor-react-native/src/icons/CaretRight';
@@ -86,6 +87,7 @@ const ICONS = {
   bell: BellIcon,
   bookmark: BookmarkIcon,
   'calendar-blank': CalendarBlankIcon,
+  'calendar-heart': CalendarHeartIcon,
   camera: CameraIcon,
   'caret-down': CaretDownIcon,
   'caret-right': CaretRightIcon,

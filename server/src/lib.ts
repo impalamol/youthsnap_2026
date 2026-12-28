@@ -131,6 +131,15 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   next();
 }
 
+/** Only for YouthSnap's own team. Others get "Not found", so the pages don't give themselves away. */
+export function requireAdmin(db: DB) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (!req.userId) throw new HttpError(401, 'Please log in.');
+    if (!db.prepare('SELECT 1 FROM users WHERE id = ? AND is_admin = 1').get(req.userId)) throw new HttpError(404, 'Not found.');
+    next();
+  };
+}
+
 /** The logged-in user id. Only call behind requireAuth. */
 export const me = (req: Request) => req.userId as number;
 

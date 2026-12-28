@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon, type IconName } from '@/components/icon';
 import { Logo } from '@/components/logo';
 import { AutoScrollBar, AutoScroller } from '@/components/auto-scroller';
+import { DayWish } from '@/components/day-wish';
 import { NicknamePrompt } from '@/components/nickname-prompt';
 import { PostList, Suggestions } from '@/components/post-list';
 import { StoriesTray } from '@/components/stories-tray';
@@ -68,6 +69,7 @@ export default function SnapLineScreen() {
         }
       />
       {autoScroll !== null && <AutoScrollBar seconds={autoScroll} onStop={() => setAutoScroll(null)} />}
+      <DayWish />
       <NicknamePrompt />
     </SafeAreaView>
   );

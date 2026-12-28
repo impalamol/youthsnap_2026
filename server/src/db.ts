@@ -403,6 +403,17 @@ export function openDb(file: string): DB {
   return db;
 }
 
+const VALENTINE_WEEK: [day: string, emoji: string, title: string, message: string, adultsOnly: 0 | 1][] = [
+  ['02-07', '🌹', 'Happy Rose Day', 'A rose for a friend, a parent or someone special. Who gets yours today?', 0],
+  ['02-08', '💌', 'Happy Propose Day', 'Say what you feel, and respect the answer.', 1],
+  ['02-09', '🍫', 'Happy Chocolate Day', 'Share a chocolate and a smile today.', 0],
+  ['02-10', '🧸', 'Happy Teddy Day', 'A big soft hug from all of us at YouthSnap.', 0],
+  ['02-11', '🤝', 'Happy Promise Day', 'Make one promise today that you will keep all year.', 0],
+  ['02-12', '🤗', 'Happy Hug Day', 'Sometimes a hug says more than words.', 0],
+  ['02-13', '😘', 'Happy Kiss Day', 'Send some love to the person who matters most to you.', 1],
+  ['02-14', '❤️', 'Happy Valentine’s Day', 'Love your friends, your family and yourself.', 0],
+];
+
 /** Column additions for databases created by an earlier version of the schema. */
 function migrate(db: DB) {
   const hasColumn = (table: string, column: string) =>
@@ -442,6 +453,22 @@ function migrate(db: DB) {
   if (!hasColumn('users', 'nickname_asked')) db.exec('ALTER TABLE users ADD COLUMN nickname_asked INTEGER NOT NULL DEFAULT 0');
   // female | male | null (not given): the colour of the follow hearts.
   if (!hasColumn('users', 'gender')) db.exec('ALTER TABLE users ADD COLUMN gender TEXT');
+  // Wishes on special days. Starts with Valentine Week; admins change and add days in the app.
+  if (!hasColumn('special_days', 'id')) {
+    db.exec(`CREATE TABLE special_days (
+      id          INTEGER PRIMARY KEY,
+      day         TEXT NOT NULL UNIQUE, -- MM-DD, every year
+      emoji       TEXT NOT NULL,
+      title       TEXT NOT NULL,
+      message     TEXT NOT NULL,
+      banner_url  TEXT,
+      adults_only INTEGER NOT NULL DEFAULT 0,
+      active      INTEGER NOT NULL DEFAULT 1
+    )`);
+    const add = db.prepare('INSERT INTO special_days (day, emoji, title, message, adults_only) VALUES (?, ?, ?, ?, ?)');
+    for (const d of VALENTINE_WEEK) add.run(...d);
+  }
+  if (!hasColumn('users', 'greeted_on')) db.exec('ALTER TABLE users ADD COLUMN greeted_on TEXT'); // last day whose wish was closed
   // SnapForU topic, see topics.ts.
   if (!hasColumn('posts', 'topic')) db.exec('ALTER TABLE posts ADD COLUMN topic TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS posts_topic ON posts(topic, id) WHERE topic IS NOT NULL');
