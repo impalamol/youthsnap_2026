@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { MAX_OVERLAY_SIZE, MIN_OVERLAY_SIZE } from '@/components/story-canvas';
 import { AppText, Button, Field } from '@/components/ui';
@@ -50,10 +50,10 @@ export function OverlayTools({ overlays, onChange, selected, onSelect }: Props) 
     <View style={{ gap: Spacing.three }}>
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
-          <Button title="Text" icon="text" variant="secondary" small onPress={() => add('text', '')} disabled={full} />
+          <Button title="Text" icon="text-t" variant="secondary" small onPress={() => add('text', '')} disabled={full} />
         </View>
         <View style={{ flex: 1 }}>
-          <Button title="Sticker" icon="happy-outline" variant="secondary" small onPress={() => setStickersOpen(true)} disabled={full} />
+          <Button title="Sticker" icon="smiley" variant="secondary" small onPress={() => setStickersOpen(true)} disabled={full} />
         </View>
       </View>
 
@@ -78,12 +78,12 @@ export function OverlayTools({ overlays, onChange, selected, onSelect }: Props) 
             </>
           )}
           <View style={styles.row}>
-            <Tool icon="remove" label="Smaller" onPress={() => resize(-0.25)} />
-            <Tool icon="add" label="Bigger" onPress={() => resize(0.25)} />
+            <Tool icon="minus" label="Smaller" onPress={() => resize(-0.25)} />
+            <Tool icon="plus" label="Bigger" onPress={() => resize(0.25)} />
             <AppText variant="caption" style={{ flex: 1 }}>
               Drag it on the preview to move it.
             </AppText>
-            <Tool icon="trash-outline" label="Remove" onPress={remove} />
+            <Tool icon="trash" label="Remove" onPress={remove} />
           </View>
         </View>
       )}
@@ -109,11 +109,11 @@ export function OverlayTools({ overlays, onChange, selected, onSelect }: Props) 
   );
 }
 
-function Tool({ icon, label, onPress }: { icon: 'add' | 'remove' | 'trash-outline'; label: string; onPress: () => void }) {
+function Tool({ icon, label, onPress }: { icon: 'plus' | 'minus' | 'trash'; label: string; onPress: () => void }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={[styles.tool, { backgroundColor: t.surfaceStrong }]} accessibilityRole="button" accessibilityLabel={label}>
-      <Ionicons name={icon} size={20} color={t.text} />
+      <Icon name={icon} size={20} color={t.text} />
     </Pressable>
   );
 }

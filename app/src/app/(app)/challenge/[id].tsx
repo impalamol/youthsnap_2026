@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { ChallengeSummary } from '@/components/challenge-card';
 import { FeedVideo, PostCard } from '@/components/post-card';
 import { Sheet } from '@/components/sheet';
@@ -43,7 +43,7 @@ export default function ChallengeScreen() {
     }, [load]),
   );
 
-  if (!data) return error ? <EmptyState icon="trophy-outline" title="Challenge unavailable" message={error} /> : <Loading />;
+  if (!data) return error ? <EmptyState icon="trophy" title="Challenge unavailable" message={error} /> : <Loading />;
   const c = data.challenge;
 
   const run = (action: () => Promise<unknown>) => async () => {
@@ -76,7 +76,7 @@ export default function ChallengeScreen() {
         options={{
           headerRight: () => (
             <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Challenge options">
-              <Ionicons name="ellipsis-horizontal" size={22} color={t.text} />
+              <Icon name="dots-three" weight="bold" size={22} color={t.text} />
             </Pressable>
           ),
         }}
@@ -97,18 +97,18 @@ export default function ChallengeScreen() {
               <Button
                 title="See your entry"
                 variant="secondary"
-                icon="checkmark-circle"
+                icon="check-circle-fill"
                 onPress={() => router.push({ pathname: '/post/[id]', params: { id: c.myEntryId! } })}
               />
             ) : (
-              !c.isAuthor && !c.ended && <Button title="Accept the challenge" icon="trophy" onPress={enter} />
+              !c.isAuthor && !c.ended && <Button title="Accept the challenge" icon="trophy-fill" onPress={enter} />
             )}
             <AppText variant="label">{c.ended ? 'Final results' : 'Entries · most liked wins'}</AppText>
           </Column>
         }
         ListEmptyComponent={
           <EmptyState
-            icon="trophy-outline"
+            icon="trophy"
             title="No entries yet"
             message={c.ended ? 'This challenge ended without entries.' : c.isAuthor ? 'Entries will show up here.' : 'Be the first to accept it!'}
           />
@@ -136,10 +136,10 @@ export default function ChallengeScreen() {
         actions={
           c.isAuthor
             ? [
-                ...(c.ended ? [] : [{ label: 'End challenge now', icon: 'flag-outline' as const, onPress: () => setConfirm('end') }]),
-                { label: 'Delete challenge', icon: 'trash-outline', destructive: true, onPress: () => setConfirm('delete') },
+                ...(c.ended ? [] : [{ label: 'End challenge now', icon: 'flag' as const, onPress: () => setConfirm('end') }]),
+                { label: 'Delete challenge', icon: 'trash', destructive: true, onPress: () => setConfirm('delete') },
               ]
-            : [{ label: 'Report challenge', icon: 'flag-outline', destructive: true, onPress: report }]
+            : [{ label: 'Report challenge', icon: 'flag', destructive: true, onPress: report }]
         }
       />
       <Sheet
@@ -148,9 +148,9 @@ export default function ChallengeScreen() {
         title={confirm === 'end' ? 'End this challenge?' : 'Delete this challenge?'}
         actions={[
           confirm === 'end'
-            ? { label: 'End it and show the winner', icon: 'trophy-outline', onPress: end }
-            : { label: 'Delete', icon: 'trash-outline', destructive: true, onPress: remove },
-          { label: 'Cancel', icon: 'close', onPress: () => {} },
+            ? { label: 'End it and show the winner', icon: 'trophy', onPress: end }
+            : { label: 'Delete', icon: 'trash', destructive: true, onPress: remove },
+          { label: 'Cancel', icon: 'x', onPress: () => {} },
         ]}>
         <AppText color="textSecondary">
           {confirm === 'end' ? 'Nobody can enter after this. The most liked entry wins.' : 'This can’t be undone. Entries stay on their authors’ profiles.'}

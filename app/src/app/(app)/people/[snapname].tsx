@@ -45,9 +45,9 @@ export default function PeopleScreen() {
         keyExtractor={(u) => u.snapname}
         ListEmptyComponent={
           error ? (
-            <EmptyState icon="cloud-offline-outline" title="Couldn’t load this list" message={error} />
+            <EmptyState icon="cloud-slash" title="Couldn’t load this list" message={error} />
           ) : users ? (
-            <EmptyState icon="people-outline" title={list === 'followers' ? 'No followers yet' : 'Not following anyone yet'} />
+            <EmptyState icon="users" title={list === 'followers' ? 'No followers yet' : 'Not following anyone yet'} />
           ) : (
             <Loading />
           )

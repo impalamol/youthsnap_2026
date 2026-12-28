@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { VoiceBubble, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
@@ -73,7 +73,7 @@ export default function ChatScreen() {
     };
   }, [id]);
 
-  if (loadError) return <EmptyState icon="chatbubble-ellipses-outline" title="Chat unavailable" message={loadError} />;
+  if (loadError) return <EmptyState icon="chat-circle-dots" title="Chat unavailable" message={loadError} />;
   if (!chat) return <Loading />;
 
   const deliver = async (message: { body?: string; mediaUrl?: string; voiceMs?: number }) => {
@@ -238,12 +238,12 @@ export default function ChatScreen() {
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
               {chat.canSendMedia && (
                 <Pressable onPress={shootPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Take a photo">
-                  <Ionicons name="camera-outline" size={25} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="camera" size={25} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
               {chat.canSendMedia && (
                 <Pressable onPress={sendPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Send a photo">
-                  <Ionicons name="image-outline" size={24} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="image" size={24} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
               <TextInput
@@ -268,11 +268,11 @@ export default function ChatScreen() {
                   disabled={sending}
                   hitSlop={8}
                   accessibilityLabel="Record a voice message">
-                  <Ionicons name="mic-outline" size={25} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="microphone" size={25} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               ) : (
                 <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
-                  <Ionicons name="send" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+                  <Icon name="paper-plane-right-fill" size={22} color={text.trim() ? t.primary : t.textSecondary} />
                 </Pressable>
               )}
             </View>

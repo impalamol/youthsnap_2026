@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
+import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { MaxContentWidth, Radius, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -63,7 +63,7 @@ export function PhotoCarousel({ photos, label, onDoubleTap }: { photos: PostPhot
       </ScrollView>
 
       <Animated.View style={[styles.heart, heartStyle]} pointerEvents="none">
-        <Ionicons name="heart" size={96} color="#fff" style={styles.heartShadow} />
+        <Icon name="heart-fill" size={96} color="#FF4D6D" />
       </Animated.View>
 
       {photos.length > 1 && (
@@ -86,7 +86,6 @@ export function PhotoCarousel({ photos, label, onDoubleTap }: { photos: PostPhot
 
 const styles = StyleSheet.create({
   heart: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  heartShadow: { textShadowColor: 'rgba(0,0,0,0.35)', textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
   counter: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, paddingTop: 10 },
   dot: { width: 6, height: 6, borderRadius: 3 },

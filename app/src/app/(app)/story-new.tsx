@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
@@ -6,6 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { OverlayTools } from '@/components/overlay-tools';
 import { StoryCanvas } from '@/components/story-canvas';
@@ -124,7 +124,7 @@ export default function NewStoryScreen() {
               accessibilityRole="button"
               accessibilityLabel="Choose a photo or video">
               <View style={{ alignItems: 'center', gap: Spacing.two, padding: Spacing.four }}>
-                <Ionicons name="images-outline" size={44} color={t.textSecondary} />
+                <Icon name="images" size={44} color={t.textSecondary} />
                 <AppText variant="label">Choose a photo or video</AppText>
                 <AppText variant="caption" style={{ textAlign: 'center' }}>
                   Photos show for 10 seconds · videos up to 45 seconds · disappears after 24 hours
@@ -134,10 +134,10 @@ export default function NewStoryScreen() {
           )}
           <View style={styles.camera}>
             <View style={{ flex: 1 }}>
-              <Button title="Take photo" icon="camera-outline" variant="secondary" small onPress={() => shoot('photo')} />
+              <Button title="Take photo" icon="camera" variant="secondary" small onPress={() => shoot('photo')} />
             </View>
             <View style={{ flex: 1 }}>
-              <Button title="Record video" icon="videocam-outline" variant="secondary" small onPress={() => shoot('video')} />
+              <Button title="Record video" icon="video-camera" variant="secondary" small onPress={() => shoot('video')} />
             </View>
           </View>
 
@@ -150,7 +150,7 @@ export default function NewStoryScreen() {
 
           <ErrorBanner message={error} />
             <UploadProgress value={progress} />
-          <Button title="Share to story" icon="add-circle-outline" onPress={share} loading={loading} disabled={!picked} />
+          <Button title="Share to story" icon="plus-circle" onPress={share} loading={loading} disabled={!picked} />
         </Column>
       </ScrollView>
     </KeyboardScreen>

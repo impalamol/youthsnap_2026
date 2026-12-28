@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get, mediaUri } from '@/lib/api';
@@ -35,7 +35,7 @@ export function HighlightsRow({ snapname, isMe }: { snapname: string; isMe: bool
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {isMe && (
         <Circle label="New" accessibilityLabel="New highlight" onPress={() => router.push('/highlight-edit')}>
-          <Ionicons name="add" size={28} color={t.text} />
+          <Icon name="plus" size={28} color={t.text} />
         </Circle>
       )}
       {items.map((h) => (
@@ -48,7 +48,7 @@ export function HighlightsRow({ snapname, isMe }: { snapname: string; isMe: bool
           {h.coverUrl ? (
             <Image source={{ uri: mediaUri(h.coverUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <Ionicons name="film-outline" size={24} color={t.textSecondary} />
+            <Icon name="film-slate" size={24} color={t.textSecondary} />
           )}
         </Circle>
       ))}

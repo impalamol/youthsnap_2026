@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -6,6 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TagPeople } from '@/components/tag-picker';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
@@ -194,7 +194,7 @@ export default function ComposeScreen() {
                   <VideoPreview uri={video.asset.uri} />
                 ) : (
                   <View style={{ alignItems: 'center', gap: Spacing.two, padding: Spacing.four }}>
-                    <Ionicons name="videocam-outline" size={40} color={t.textSecondary} />
+                    <Icon name="video-camera" size={40} color={t.textSecondary} />
                     <AppText color="textSecondary">Tap to choose a video</AppText>
                     <AppText variant="caption">{twoMinute ? 'Up to 2 minutes' : 'Up to 60 seconds'} · vertical works best</AppText>
                   </View>
@@ -220,7 +220,7 @@ export default function ComposeScreen() {
                 accessibilityRole="button"
                 accessibilityLabel="Choose photos">
                 <View style={{ alignItems: 'center', gap: Spacing.two }}>
-                  <Ionicons name="images-outline" size={40} color={t.textSecondary} />
+                  <Icon name="images" size={40} color={t.textSecondary} />
                   <AppText color="textSecondary">Tap to choose photos</AppText>
                   <AppText variant="caption">Up to {MAX_PHOTOS} in one post</AppText>
                 </View>
@@ -235,7 +235,7 @@ export default function ComposeScreen() {
                       hitSlop={8}
                       style={styles.remove}
                       accessibilityLabel={`Remove photo ${i + 1}`}>
-                      <Ionicons name="close" size={18} color="#fff" />
+                      <Icon name="x" size={18} color="#fff" />
                     </Pressable>
                   </View>
                 ))}
@@ -244,7 +244,7 @@ export default function ComposeScreen() {
                     onPress={pickImages}
                     style={[styles.thumb, styles.addMore, { borderColor: t.border, backgroundColor: t.surface }]}
                     accessibilityLabel="Add more photos">
-                    <Ionicons name="add" size={36} color={t.textSecondary} />
+                    <Icon name="plus" size={36} color={t.textSecondary} />
                   </Pressable>
                 )}
               </ScrollView>
@@ -253,7 +253,7 @@ export default function ComposeScreen() {
           {(kind === 'photo' || kind === 'video') && (
             <Button
               title={kind === 'video' ? 'Record a video' : 'Take a photo'}
-              icon={kind === 'video' ? 'videocam-outline' : 'camera-outline'}
+              icon={kind === 'video' ? 'video-camera' : 'camera'}
               variant="secondary"
               small
               onPress={shoot}
@@ -279,11 +279,11 @@ export default function ComposeScreen() {
           <TagPeople tags={tags} onChange={setTags} />
 
           <Pressable onPress={() => setShowControls((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
-            <Ionicons name="options-outline" size={20} color={t.text} />
+            <Icon name="sliders-horizontal" size={20} color={t.text} />
             <AppText variant="label" style={{ flex: 1 }}>
               Post controls
             </AppText>
-            <Ionicons name={showControls ? 'chevron-up' : 'chevron-down'} size={18} color={t.textSecondary} />
+            <Icon name={showControls ? 'caret-up' : 'caret-down'} size={18} color={t.textSecondary} />
           </Pressable>
           {showControls && (
             <View style={[styles.controls, { backgroundColor: t.surface }]}>
@@ -303,7 +303,7 @@ export default function ComposeScreen() {
 
           <ErrorBanner message={error} />
           <UploadProgress value={progress} />
-          <Button title="Post" icon="send" onPress={submit} loading={loading} disabled={!canPost || hashtagCount > 30} />
+          <Button title="Post" icon="paper-plane-right-fill" onPress={submit} loading={loading} disabled={!canPost || hashtagCount > 30} />
         </Column>
       </ScrollView>
     </KeyboardScreen>

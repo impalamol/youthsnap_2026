@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine, PostCard, RichText } from '@/components/post-card';
 import { ReportLink } from '@/components/report-link';
@@ -46,7 +46,7 @@ export default function PostScreen() {
     apiPost(`/posts/${id}/view`).catch(() => {});
   }, [id, loadComments]);
 
-  if (error) return <EmptyState icon="alert-circle-outline" title="Post unavailable" message={error} />;
+  if (error) return <EmptyState icon="warning-circle" title="Post unavailable" message={error} />;
   if (!post) return <Loading />;
 
   const send = async () => {
@@ -107,7 +107,7 @@ export default function PostScreen() {
                   Replying to {displayName(replyTo.author)}
                 </AppText>
                 <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="Cancel reply">
-                  <Ionicons name="close" size={16} color={t.textSecondary} />
+                  <Icon name="x" size={16} color={t.textSecondary} />
                 </Pressable>
               </View>
             )}
@@ -127,7 +127,7 @@ export default function PostScreen() {
                 accessibilityLabel="Comment"
               />
               <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send comment">
-                <Ionicons name="send" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+                <Icon name="paper-plane-right-fill" size={22} color={text.trim() ? t.primary : t.textSecondary} />
               </Pressable>
             </View>
           </Column>

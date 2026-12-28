@@ -50,7 +50,7 @@ export default function FollowRequestsScreen() {
         ) : null
       }
       ListEmptyComponent={
-        error ? null : <EmptyState icon="person-add-outline" title="No follow requests" message="When your account is private, people who want to follow you show up here." />
+        error ? null : <EmptyState icon="user-plus" title="No follow requests" message="When your account is private, people who want to follow you show up here." />
       }
       renderItem={({ item }) => (
         <Column>

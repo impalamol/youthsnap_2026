@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import type { ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AppText, Column, ErrorBanner, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -59,7 +59,7 @@ function Tile({ post }: { post: Post }) {
             {post.body}
           </AppText>
           <View style={styles.views}>
-            <Ionicons name="play" size={13} color="#fff" />
+            <Icon name="play-fill" size={13} color="#fff" />
             {post.views !== null && (
               <AppText variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
                 {compact(post.views)}
@@ -70,9 +70,9 @@ function Tile({ post }: { post: Post }) {
       ) : (
         <Image source={{ uri: mediaUri(post.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
       )}
-      {post.pinned && <Ionicons name="pin" size={16} color="#fff" style={[styles.badge, styles.pin]} accessibilityLabel="Pinned" />}
+      {post.pinned && <Icon name="push-pin-fill" size={16} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
       {(isVideo || post.photos.length > 1) && (
-        <Ionicons name={isVideo ? 'film' : 'copy'} size={16} color="#fff" style={styles.badge} />
+        <Icon name={isVideo ? 'film-slate-fill' : 'copy-fill'} size={16} color="#fff" style={[styles.badge, { right: 7 }]} />
       )}
     </Pressable>
   );
@@ -84,6 +84,5 @@ const styles = StyleSheet.create({
   tile: { flex: 1, maxWidth: '33.1%', aspectRatio: 4 / 5, overflow: 'hidden' },
   caption: { color: 'rgba(255,255,255,0.8)', padding: Spacing.two, paddingTop: Spacing.five },
   views: { position: 'absolute', left: 6, bottom: 6, flexDirection: 'row', alignItems: 'center', gap: 3 },
-  pin: { right: undefined, left: 7 },
-  badge: { position: 'absolute', top: 7, right: 7, textShadowColor: 'rgba(0,0,0,0.5)', textShadowRadius: 4, textShadowOffset: { width: 0, height: 1 } },
+  badge: { position: 'absolute', top: 7, padding: 4, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.4)' },
 });

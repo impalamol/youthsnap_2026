@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { AppText, Chip } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -41,7 +41,7 @@ export function AutoScrollBar({ seconds, onStop }: { seconds: number; onStop: ()
   useKeepAwake();
   return (
     <Pressable onPress={onStop} style={[styles.bar, { backgroundColor: t.surfaceStrong, borderColor: t.border }]} accessibilityRole="button" accessibilityLabel="Stop Auto Scroller">
-      <Ionicons name="pause" size={18} color={t.text} />
+      <Icon name="pause-fill" size={18} color={t.text} />
       <AppText variant="label">Auto: {seconds} s</AppText>
     </Pressable>
   );

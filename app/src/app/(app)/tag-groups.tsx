@@ -62,7 +62,7 @@ export default function TagGroupsScreen() {
           <Field label="New group" value={name} onChangeText={setName} maxLength={30} placeholder="e.g. College friends" hint="Only you can see your groups." />
           <Button title="Create group" onPress={create} disabled={!name.trim()} />
           <ErrorBanner message={error} />
-          {groups.length === 0 && <EmptyState icon="people-outline" title="No groups yet" message="Make one, then tag everyone in it with one tap." />}
+          {groups.length === 0 && <EmptyState icon="users" title="No groups yet" message="Make one, then tag everyone in it with one tap." />}
           {groups.map((g) => (
             <View key={g.id} style={[styles.group, { backgroundColor: t.surface }]}>
               <AppText variant="label">{g.name}</AppText>

@@ -33,7 +33,7 @@ export default function HistoryScreen() {
           </Column>
         ) : undefined
       }
-      empty={<EmptyState icon="time-outline" title="Nothing here yet" message="Posts you look at show up here, so you can find them again." />}
+      empty={<EmptyState icon="clock" title="Nothing here yet" message="Posts you look at show up here, so you can find them again." />}
     />
   );
 }

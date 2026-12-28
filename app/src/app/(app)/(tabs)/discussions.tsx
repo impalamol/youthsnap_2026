@@ -31,7 +31,7 @@ export default function DiscussionsScreen() {
   return (
     <>
       <Stack.Screen
-        options={{ headerRight: () => <Button small title="New" icon="add" onPress={() => router.push('/new-discussion')} style={{ marginRight: Spacing.three }} /> }}
+        options={{ headerRight: () => <Button small title="New" icon="plus" onPress={() => router.push('/new-discussion')} style={{ marginRight: Spacing.three }} /> }}
       />
       <FlatList
         style={{ backgroundColor: t.background }}
@@ -60,7 +60,7 @@ export default function DiscussionsScreen() {
             <Loading />
           ) : (
             <EmptyState
-              icon="chatbubbles-outline"
+              icon="chats-circle"
               title="No discussions yet"
               message="Start a conversation or a debate — pick a topic and let people weigh in."
               action={<Button title="Start a discussion" onPress={() => router.push('/new-discussion')} />}

@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
 import { PostGrid } from '@/components/post-grid';
@@ -17,11 +17,11 @@ import { usePosts } from '@/lib/use-posts';
 
 type ProfileTab = 'grid' | 'reels' | 'all' | 'tagged';
 const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', tagged: '?media=tagged' };
-const TABS: { key: ProfileTab; icon: ComponentProps<typeof Ionicons>['name']; label: string }[] = [
-  { key: 'grid', icon: 'grid', label: 'Photos and videos' },
-  { key: 'reels', icon: 'film', label: 'Reels' },
-  { key: 'all', icon: 'list', label: 'All posts' },
-  { key: 'tagged', icon: 'pricetag', label: 'Tagged posts' },
+const TABS: { key: ProfileTab; icon: 'grid-nine' | 'film-slate' | 'list-bullets' | 'tag'; label: string }[] = [
+  { key: 'grid', icon: 'grid-nine', label: 'Photos and videos' },
+  { key: 'reels', icon: 'film-slate', label: 'Reels' },
+  { key: 'all', icon: 'list-bullets', label: 'All posts' },
+  { key: 'tagged', icon: 'tag', label: 'Tagged posts' },
 ];
 
 const BUDDY_ACTION: Record<Profile['buddy'], string> = {
@@ -45,7 +45,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
       .catch((e) => setError(e.message));
   }, [snapname]);
 
-  if (error) return <EmptyState icon="person-outline" title="Profile unavailable" message={error} />;
+  if (error) return <EmptyState icon="user" title="Profile unavailable" message={error} />;
   if (!profile) return <Loading />;
 
   const status = activity(profile.activityStatus);
@@ -108,7 +108,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
                 onPress={toggleFollow}
                 style={{ flex: 1 }}
               />
-              {profile.canMessage && <Button title="Message" variant="secondary" icon="paper-plane-outline" onPress={openChat} style={{ flex: 1 }} />}
+              {profile.canMessage && <Button title="Message" variant="secondary" icon="paper-plane-tilt" onPress={openChat} style={{ flex: 1 }} />}
               <Button title="•••" variant="secondary" onPress={() => setMenu(true)} />
             </>
           )}
@@ -125,7 +125,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: tab === key }}>
-              <Ionicons name={tab === key ? icon : (`${icon}-outline` as typeof icon)} size={22} color={tab === key ? t.text : t.textSecondary} />
+              <Icon name={tab === key && icon !== 'list-bullets' ? `${icon}-fill` : icon} size={22} color={tab === key ? t.text : t.textSecondary} />
             </Pressable>
           ))}
         </View>
@@ -140,7 +140,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           <Column>
             {header}
             <EmptyState
-              icon="lock-closed-outline"
+              icon="lock"
               title="This account is private"
               message={
                 profile.followRequested
@@ -151,12 +151,12 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           </Column>
         </ScrollView>
       ) : tab === 'all' || tab === 'tagged' ? (
-        <PostList feed={feed} header={header} empty={<EmptyState icon={tab === 'all' ? 'chatbox-outline' : 'pricetag-outline'} title={tab === 'all' ? 'No posts yet' : 'No tagged posts yet'} />} />
+        <PostList feed={feed} header={header} empty={<EmptyState icon={tab === 'all' ? 'chat-circle' : 'tag'} title={tab === 'all' ? 'No posts yet' : 'No tagged posts yet'} />} />
       ) : (
         <PostGrid
           feed={feed}
           header={header}
-          empty={<EmptyState icon={tab === 'reels' ? 'film-outline' : 'images-outline'} title={tab === 'reels' ? 'No reels yet' : 'No photos yet'} />}
+          empty={<EmptyState icon={tab === 'reels' ? 'film-slate' : 'images'} title={tab === 'reels' ? 'No reels yet' : 'No photos yet'} />}
         />
       )}
       <Sheet
@@ -164,18 +164,18 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         onClose={() => setMenu(false)}
         actions={[
           ...(profile.buddy !== 'none' || profile.canMessage
-            ? [{ label: BUDDY_ACTION[profile.buddy], icon: 'heart-circle-outline' as const, onPress: () => changeBuddy(profile.buddy === 'none' || profile.buddy === 'received') }]
+            ? [{ label: BUDDY_ACTION[profile.buddy], icon: 'hand-heart' as const, onPress: () => changeBuddy(profile.buddy === 'none' || profile.buddy === 'received') }]
             : []),
-          ...(profile.buddy === 'received' ? [{ label: 'Delete B-Buddy request', icon: 'close-circle-outline' as const, onPress: () => changeBuddy(false) }] : []),
+          ...(profile.buddy === 'received' ? [{ label: 'Delete B-Buddy request', icon: 'x-circle' as const, onPress: () => changeBuddy(false) }] : []),
           {
             label: `Report @${snapname}`,
-            icon: 'flag-outline',
+            icon: 'flag',
             destructive: true,
             onPress: () => api('POST', '/reports', { targetType: 'user', targetId: profile.id, reason: `Reported profile @${snapname}` }),
           },
           {
             label: `Block @${snapname}`,
-            icon: 'ban-outline',
+            icon: 'prohibit',
             destructive: true,
             onPress: async () => {
               await api('POST', `/users/${snapname}/block`);

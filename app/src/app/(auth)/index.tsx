@@ -1,8 +1,8 @@
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Ionicons from '@expo/vector-icons/Ionicons';
 
+import { Icon } from '@/components/icon';
 import { AuthShell } from '@/components/auth-shell';
 import { AppText, Button, Checkbox, ErrorBanner, Field } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -59,7 +59,7 @@ export default function LoginScreen() {
         onSubmitEditing={submit}
         right={
           <Pressable onPress={() => setShowPassword((s) => !s)} style={{ padding: Spacing.three }} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-            <Ionicons name={showPassword ? 'eye-off-outline' : 'eye-outline'} size={20} color={t.textSecondary} />
+            <Icon name={showPassword ? 'eye-slash' : 'eye'} size={20} color={t.textSecondary} />
           </Pressable>
         }
       />

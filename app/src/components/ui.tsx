@@ -1,6 +1,5 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
-import type { ComponentProps, PropsWithChildren, ReactNode } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 import {
   ActivityIndicator,
   Pressable,
@@ -15,6 +14,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
 import { activity } from '@/lib/format';
@@ -63,6 +63,7 @@ export function Button({
   disabled,
   icon,
   small,
+  iconOnly,
   style,
 }: {
   title: string;
@@ -70,8 +71,10 @@ export function Button({
   variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
   loading?: boolean;
   disabled?: boolean;
-  icon?: ComponentProps<typeof Ionicons>['name'];
+  icon?: IconName;
   small?: boolean;
+  /** Shows just the icon; the title is still read out by screen readers. */
+  iconOnly?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
@@ -94,8 +97,8 @@ export function Button({
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          {icon && <Ionicons name={icon} size={small ? 16 : 18} color={fg} />}
-          <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>
+          {icon && <Icon name={icon} size={iconOnly ? 22 : small ? 16 : 18} color={fg} />}
+          {!iconOnly && <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>}
         </>
       )}
     </Pressable>
@@ -166,7 +169,7 @@ export function Checkbox({ label, value, onChange }: { label: ReactNode; value: 
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-      <Ionicons name={value ? 'checkbox' : 'square-outline'} size={22} color={value ? t.primary : t.textSecondary} />
+      <Icon name={value ? 'check-square-fill' : 'square'} size={22} color={value ? t.primary : t.textSecondary} />
       <View style={{ flex: 1 }}>{typeof label === 'string' ? <AppText variant="small">{label}</AppText> : label}</View>
     </Pressable>
   );
@@ -216,11 +219,11 @@ export function Card({ children, style }: PropsWithChildren<{ style?: StyleProp<
   return <View style={[styles.card, { backgroundColor: t.background, borderColor: t.border }, style]}>{children}</View>;
 }
 
-export function EmptyState({ icon, title, message, action }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; message?: string; action?: ReactNode }) {
+export function EmptyState({ icon, title, message, action }: { icon: IconName; title: string; message?: string; action?: ReactNode }) {
   const t = useTheme();
   return (
     <View style={styles.empty}>
-      <Ionicons name={icon} size={44} color={t.textSecondary} />
+      <Icon name={icon} size={52} color={t.primary} weight="duotone" />
       <AppText variant="heading" style={{ textAlign: 'center' }}>
         {title}
       </AppText>
@@ -235,7 +238,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <View style={[styles.errorBanner, { backgroundColor: t.debateAgainst }]} accessibilityRole="alert">
-      <Ionicons name="alert-circle" size={18} color={t.danger} />
+      <Icon name="warning-circle-fill" size={18} color={t.danger} />
       <AppText variant="small" style={{ flex: 1 }}>
         {message}
       </AppText>

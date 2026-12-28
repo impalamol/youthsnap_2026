@@ -1,14 +1,14 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
-import type { ComponentProps, PropsWithChildren } from 'react';
+import type { PropsWithChildren } from 'react';
 import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
 
 export interface SheetAction {
   label: string;
-  icon: ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   onPress: () => void;
   destructive?: boolean;
 }
@@ -49,7 +49,7 @@ export function Sheet({
                   a.onPress();
                 }}
                 style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }]}>
-                <Ionicons name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
+                <Icon name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
                 <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
               </Pressable>
             ))}

@@ -108,7 +108,7 @@ export default function NewChallengeScreen() {
           <Button
             title={media ? `${media.type === 'video' ? 'Video' : 'Photo'} added · change` : 'Add an intro video or photo (optional)'}
             variant="secondary"
-            icon={media ? 'checkmark-circle' : 'videocam-outline'}
+            icon={media ? 'check-circle-fill' : 'video-camera'}
             onPress={pick}
           />
 
@@ -158,7 +158,7 @@ export default function NewChallengeScreen() {
 
           <ErrorBanner message={error} />
           <UploadProgress value={progress} />
-          <Button title="Start the challenge" icon="trophy" onPress={submit} loading={loading} disabled={!ready} />
+          <Button title="Start the challenge" icon="trophy-fill" onPress={submit} loading={loading} disabled={!ready} />
         </Column>
       </ScrollView>
     </KeyboardScreen>

@@ -127,7 +127,7 @@ export default function ReminderEditScreen() {
           <Field label="Message (optional)" value={message} onChangeText={setMessage} multiline maxLength={500} />
           {isMeeting && (
             <View style={{ gap: Spacing.two }}>
-              <Button variant="secondary" icon="person-add-outline" title={people.length ? `People: ${people.length}` : 'Tag people'} onPress={() => setPicking(true)} />
+              <Button variant="secondary" icon="user-plus" title={people.length ? `People: ${people.length}` : 'Tag people'} onPress={() => setPicking(true)} />
               {people.length > 0 && <AppText variant="caption">{people.map((u) => `@${u.snapname}`).join(', ')} will be reminded too.</AppText>}
             </View>
           )}

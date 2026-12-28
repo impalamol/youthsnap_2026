@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { AppText, Avatar } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
@@ -51,7 +51,7 @@ export function StoriesTray() {
           style={[styles.add, { backgroundColor: t.primary, borderColor: t.background }]}
           accessibilityRole="button"
           accessibilityLabel="Add to your story">
-          <Ionicons name="add" size={16} color="#fff" />
+          <Icon name="plus" size={16} color="#fff" />
         </Pressable>
         <AppText variant="caption" numberOfLines={1} style={styles.name}>
           Your story

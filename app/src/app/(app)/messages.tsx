@@ -48,7 +48,7 @@ export default function InboxScreen() {
       }
       ListEmptyComponent={
         <EmptyState
-          icon="paper-plane-outline"
+          icon="paper-plane-tilt"
           title="No messages yet"
           message="Open someone's profile and tap Message to start a Telepathy chat."
         />

@@ -30,7 +30,7 @@ export default function MyProfileScreen() {
         actions={
           <>
             <Button title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} style={{ flex: 1 }} />
-            <Button title="⚙️" variant="secondary" onPress={() => setMenu(true)} />
+            <Button title="Settings" icon="gear-six" iconOnly variant="secondary" onPress={() => setMenu(true)} />
           </>
         }
       />
@@ -40,21 +40,21 @@ export default function MyProfileScreen() {
         title="Settings"
         actions={[
           ...(me.isPrivate
-            ? [{ label: 'Follow requests', icon: 'person-add-outline' as const, onPress: () => router.push('/follow-requests') }]
+            ? [{ label: 'Follow requests', icon: 'user-plus' as const, onPress: () => router.push('/follow-requests') }]
             : []),
-          { label: 'Achievements', icon: 'trophy-outline', onPress: () => router.push('/achievements') },
-          { label: 'SnapStatistics', icon: 'stats-chart-outline', onPress: () => router.push('/statistics') },
-          { label: 'Reminders', icon: 'alarm-outline', onPress: () => router.push('/reminders') },
-          { label: 'B-Buddies', icon: 'heart-circle-outline', onPress: () => router.push('/buddies') },
-          { label: 'Archive', icon: 'archive-outline', onPress: () => router.push('/archive') },
-          { label: 'Last viewed posts', icon: 'time-outline', onPress: () => router.push('/history') },
-          { label: 'Saved posts', icon: 'bookmark-outline', onPress: () => router.push('/saved') },
+          { label: 'Achievements', icon: 'trophy', onPress: () => router.push('/achievements') },
+          { label: 'SnapStatistics', icon: 'chart-bar', onPress: () => router.push('/statistics') },
+          { label: 'Reminders', icon: 'alarm', onPress: () => router.push('/reminders') },
+          { label: 'B-Buddies', icon: 'hand-heart', onPress: () => router.push('/buddies') },
+          { label: 'Archive', icon: 'archive', onPress: () => router.push('/archive') },
+          { label: 'Last viewed posts', icon: 'clock', onPress: () => router.push('/history') },
+          { label: 'Saved posts', icon: 'bookmark', onPress: () => router.push('/saved') },
           snapTimer
-            ? { label: 'Stop SnapTimer', icon: 'timer-outline', onPress: stopSnapTimer }
-            : { label: 'Start a SnapTimer', icon: 'timer-outline', onPress: () => setTimerSetup(true) },
-          { label: 'Notification settings', icon: 'notifications-outline', onPress: () => router.push('/notification-settings') },
-          { label: 'Safety and account', icon: 'shield-checkmark-outline', onPress: () => router.push('/safety') },
-          { label: 'Log out', icon: 'log-out-outline', destructive: true, onPress: signOut },
+            ? { label: 'Stop SnapTimer', icon: 'timer', onPress: stopSnapTimer }
+            : { label: 'Start a SnapTimer', icon: 'timer', onPress: () => setTimerSetup(true) },
+          { label: 'Notification settings', icon: 'bell', onPress: () => router.push('/notification-settings') },
+          { label: 'Safety and account', icon: 'shield-check', onPress: () => router.push('/safety') },
+          { label: 'Log out', icon: 'sign-out', destructive: true, onPress: signOut },
         ]}>
         {me.isMinor && (
           <View style={[styles.teen, { backgroundColor: t.surface }]}>

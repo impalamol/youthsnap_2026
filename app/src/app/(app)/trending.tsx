@@ -44,7 +44,7 @@ export default function TrendingScreen() {
           <AppText variant="caption">Posts seen and shared by the most people in the last 7 days.</AppText>
         </Column>
       }
-      empty={<EmptyState icon="flame-outline" title="Nothing is trending yet" message="Posts that many people see and share show up here." />}
+      empty={<EmptyState icon="flame" title="Nothing is trending yet" message="Posts that many people see and share show up here." />}
     />
   );
 }

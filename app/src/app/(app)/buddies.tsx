@@ -61,7 +61,7 @@ export default function BuddiesScreen() {
           <ErrorBanner message={error} />
         </Column>
       }
-      ListEmptyComponent={error ? null : <EmptyState icon="heart-circle-outline" title="No B-Buddies yet" message="Add your best friends from their profiles." />}
+      ListEmptyComponent={error ? null : <EmptyState icon="hand-heart" title="No B-Buddies yet" message="Add your best friends from their profiles." />}
       renderSectionHeader={({ section }) => (
         <Column style={{ paddingHorizontal: Spacing.three, paddingTop: Spacing.three }}>
           <AppText variant="heading">{section.title}</AppText>

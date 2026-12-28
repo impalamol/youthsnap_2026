@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
-import { useState, type ComponentProps } from 'react';
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { AppText, Chip, Column, ErrorBanner } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, post } from '@/lib/api';
@@ -40,8 +40,8 @@ export default function SafetyScreen() {
       <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
         <ErrorBanner message={error} />
         <View style={[styles.group, { backgroundColor: t.surface }]}>
-          <Row icon="ban-outline" title="Blocked people" detail="See who you blocked, and unblock them" onPress={() => router.push('/blocked')} />
-          <Row icon="eye-off-outline" title="Hidden words" detail="Hide comments with words you don’t want to see" onPress={() => router.push('/hidden-words')} />
+          <Row icon="prohibit" title="Blocked people" detail="See who you blocked, and unblock them" onPress={() => router.push('/blocked')} />
+          <Row icon="eye-slash" title="Hidden words" detail="Hide comments with words you don’t want to see" onPress={() => router.push('/hidden-words')} />
         </View>
         <View style={[styles.group, styles.tags, { backgroundColor: t.surface }]}>
           <AppText variant="label">Who can tag you in posts</AppText>
@@ -54,29 +54,29 @@ export default function SafetyScreen() {
           <AppText variant="caption">You can always remove your tag from a post’s menu.</AppText>
         </View>
         <View style={[styles.group, { backgroundColor: t.surface }]}>
-          <Row icon="people-outline" title="Tag groups" detail="Tag the same friends together" onPress={() => router.push('/tag-groups')} />
+          <Row icon="users" title="Tag groups" detail="Tag the same friends together" onPress={() => router.push('/tag-groups')} />
         </View>
         <View style={[styles.group, { backgroundColor: t.surface }]}>
-          <Row icon="phone-portrait-outline" title="Log out other devices" detail={message ?? 'Stay logged in only on this phone'} onPress={signOutOthers} />
-          <Row icon="trash-outline" title="Delete account" detail="Remove your account and everything in it" onPress={() => router.push('/delete-account')} danger />
+          <Row icon="device-mobile" title="Log out other devices" detail={message ?? 'Stay logged in only on this phone'} onPress={signOutOthers} />
+          <Row icon="trash" title="Delete account" detail="Remove your account and everything in it" onPress={() => router.push('/delete-account')} danger />
         </View>
       </Column>
     </ScrollView>
   );
 }
 
-function Row({ icon, title, detail, onPress, danger }: { icon: ComponentProps<typeof Ionicons>['name']; title: string; detail: string; onPress: () => void; danger?: boolean }) {
+function Row({ icon, title, detail, onPress, danger }: { icon: IconName; title: string; detail: string; onPress: () => void; danger?: boolean }) {
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={styles.row} accessibilityRole="button">
-      <Ionicons name={icon} size={22} color={danger ? t.danger : t.text} />
+      <Icon name={icon} size={22} color={danger ? t.danger : t.text} />
       <View style={{ flex: 1 }}>
         <AppText variant="label" color={danger ? 'danger' : 'text'}>
           {title}
         </AppText>
         <AppText variant="caption">{detail}</AppText>
       </View>
-      <Ionicons name="chevron-forward" size={18} color={t.textSecondary} />
+      <Icon name="caret-right" size={18} color={t.textSecondary} />
     </Pressable>
   );
 }

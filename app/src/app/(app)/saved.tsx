@@ -31,7 +31,7 @@ export default function SavedScreen() {
           </ScrollView>
         ) : undefined
       }
-      empty={<EmptyState icon="bookmark-outline" title="Nothing saved yet" message="Tap the bookmark on any post to save it for later." />}
+      empty={<EmptyState icon="bookmark" title="Nothing saved yet" message="Tap the bookmark on any post to save it for later." />}
     />
   );
 }

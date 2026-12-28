@@ -33,7 +33,7 @@ export default function HashtagScreen() {
             )}
           </View>
         }
-        empty={<EmptyState icon="pricetag-outline" title="No posts with this hashtag yet" message="Be the first to use it!" />}
+        empty={<EmptyState icon="tag" title="No posts with this hashtag yet" message="Be the first to use it!" />}
       />
     </>
   );

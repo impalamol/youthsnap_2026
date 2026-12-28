@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
 import { ReportLink } from '@/components/report-link';
@@ -37,7 +37,7 @@ export default function DiscussionScreen() {
     load();
   }, [load]);
 
-  if (loadError) return <EmptyState icon="alert-circle-outline" title="Discussion unavailable" message={loadError} />;
+  if (loadError) return <EmptyState icon="warning-circle" title="Discussion unavailable" message={loadError} />;
   if (!data) return <Loading />;
   const { discussion: d, replies } = data;
   const isDebate = d.kind === 'debate';
@@ -106,7 +106,7 @@ export default function DiscussionScreen() {
             {!d.isAuthor && <ReportLink type="discussion" id={d.id} />}
             {d.isAuthor && !d.ended && (
               <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-              <Button small icon="person-add-outline" title={d.invited ? `Invite (${d.invited})` : 'Invite'} onPress={() => setInviting(true)} />
+              <Button small icon="user-plus" title={d.invited ? `Invite (${d.invited})` : 'Invite'} onPress={() => setInviting(true)} />
               <Button
                 small
                 variant="secondary"
@@ -138,7 +138,7 @@ export default function DiscussionScreen() {
                 <AppText>{r.body}</AppText>
                 <View style={styles.replyMeta}>
                 <Pressable onPress={() => vote(r)} style={styles.vote} hitSlop={8} accessibilityRole="button" accessibilityLabel={r.voted ? 'Remove vote' : 'Vote'}>
-                  <Ionicons name={r.voted ? 'arrow-up-circle' : 'arrow-up-circle-outline'} size={20} color={r.voted ? t.primary : t.textSecondary} />
+                  <Icon name={r.voted ? 'arrow-circle-up-fill' : 'arrow-circle-up'} size={20} color={r.voted ? t.primary : t.textSecondary} />
                   <AppText variant="small" color={r.voted ? 'primary' : 'textSecondary'}>
                     {r.votes}
                   </AppText>
@@ -181,7 +181,7 @@ export default function DiscussionScreen() {
                 disabled={sending || !text.trim() || (isDebate && !stance)}
                 hitSlop={8}
                 accessibilityLabel="Send reply">
-                <Ionicons name="send" size={22} color={text.trim() && (!isDebate || stance) ? t.primary : t.textSecondary} />
+                <Icon name="paper-plane-right-fill" size={22} color={text.trim() && (!isDebate || stance) ? t.primary : t.textSecondary} />
               </Pressable>
             </View>
           </Column>

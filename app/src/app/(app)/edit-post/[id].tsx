@@ -29,7 +29,7 @@ export default function EditPostScreen() {
       .catch((e: Error) => setError(e.message));
   }, [id]);
 
-  if (!post) return error ? <EmptyState icon="alert-circle-outline" title="Post unavailable" message={error} /> : <Loading />;
+  if (!post) return error ? <EmptyState icon="warning-circle" title="Post unavailable" message={error} /> : <Loading />;
 
   const max = post.kind === 'dare' ? 300 : 2000;
   const needsText = post.kind === 'text' || post.kind === 'dare';

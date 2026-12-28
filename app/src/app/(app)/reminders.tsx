@@ -69,14 +69,14 @@ export default function RemindersScreen() {
       ListHeaderComponent={
         <Column style={{ padding: Spacing.three, gap: Spacing.two }}>
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-            <Button small icon="people-outline" title="SnapMeeting" onPress={() => create('meeting')} style={{ flex: 1 }} />
-            <Button small icon="gift-outline" title="SnapLifeEvent" onPress={() => create('life_event')} style={{ flex: 1 }} />
+            <Button small icon="users" title="SnapMeeting" onPress={() => create('meeting')} style={{ flex: 1 }} />
+            <Button small icon="gift" title="SnapLifeEvent" onPress={() => create('life_event')} style={{ flex: 1 }} />
           </View>
           {Platform.OS === 'web' && <AppText variant="caption">On your phone, reminders also ring when the app is closed.</AppText>}
           <ErrorBanner message={error} />
         </Column>
       }
-      ListEmptyComponent={error ? null : <EmptyState icon="alarm-outline" title="No reminders yet" message="Plan a meeting, or never forget a birthday again." />}
+      ListEmptyComponent={error ? null : <EmptyState icon="alarm" title="No reminders yet" message="Plan a meeting, or never forget a birthday again." />}
       renderSectionHeader={({ section }) => (
         <Column style={{ paddingHorizontal: Spacing.three, paddingVertical: Spacing.two }}>
           <AppText variant="heading">{section.title}</AppText>

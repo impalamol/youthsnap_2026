@@ -8,7 +8,7 @@ export default function ArchiveScreen() {
   return (
     <PostGrid
       feed={feed}
-      empty={<EmptyState icon="archive-outline" title="Nothing archived" message="Archived posts are hidden from everyone but keep their likes and comments." />}
+      empty={<EmptyState icon="archive" title="Nothing archived" message="Archived posts are hidden from everyone but keep their likes and comments." />}
     />
   );
 }

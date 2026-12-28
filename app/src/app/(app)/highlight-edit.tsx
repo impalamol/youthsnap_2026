@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
@@ -92,7 +92,7 @@ export default function HighlightEditScreen() {
             <AppText variant="caption">Everyone who can see your profile will see these stories, for as long as you keep the highlight.</AppText>
           </Column>
         }
-        ListEmptyComponent={error ? null : <EmptyState icon="time-outline" title="No stories yet" message="Post a story first. You can add it here even after its 24 hours are over." />}
+        ListEmptyComponent={error ? null : <EmptyState icon="clock" title="No stories yet" message="Post a story first. You can add it here even after its 24 hours are over." />}
         renderItem={({ item }) => {
           const selected = chosen.includes(item.id);
           return (
@@ -106,14 +106,14 @@ export default function HighlightEditScreen() {
                 <Image source={{ uri: mediaUri(item.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : (
                 <View style={styles.video}>
-                  <Ionicons name="videocam" size={26} color={t.textSecondary} />
+                  <Icon name="video-camera-fill" size={26} color={t.textSecondary} />
                   <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
                     {item.caption || timeAgo(item.createdAt)}
                   </AppText>
                 </View>
               )}
               <View style={[styles.check, { backgroundColor: selected ? t.primary : 'rgba(0,0,0,0.35)' }]}>
-                {selected && <Ionicons name="checkmark" size={16} color="#fff" />}
+                {selected && <Icon name="check" size={16} color="#fff" />}
               </View>
             </Pressable>
           );

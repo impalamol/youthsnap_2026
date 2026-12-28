@@ -1,4 +1,3 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
@@ -6,6 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Sheet } from '@/components/sheet';
 import { StoryCanvas } from '@/components/story-canvas';
@@ -189,24 +189,24 @@ export default function StoryViewer() {
             </Pressable>
             {story.mediaType === 'video' && (
               <Pressable onPress={() => setMuted((m) => !m)} hitSlop={10} accessibilityLabel={muted ? 'Unmute' : 'Mute'}>
-                <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color="#fff" />
+                <Icon name={muted ? 'speaker-slash-fill' : 'speaker-high-fill'} size={24} color="#fff" />
               </Pressable>
             )}
             {story.isAuthor && highlight && (
               <Pressable onPress={() => router.replace({ pathname: '/highlight-edit', params: { id: highlight } })} hitSlop={10} accessibilityLabel="Edit highlight">
-                <Ionicons name="create-outline" size={22} color="#fff" />
+                <Icon name="pencil-simple" size={22} color="#fff" />
               </Pressable>
             )}
             {story.isAuthor && !highlight && (
               <Pressable onPress={remove} hitSlop={10} accessibilityLabel="Delete story">
-                <Ionicons name="trash-outline" size={22} color="#fff" />
+                <Icon name="trash" size={22} color="#fff" />
               </Pressable>
             )}
             <Pressable
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               hitSlop={10}
               accessibilityLabel="Close stories">
-              <Ionicons name="close" size={28} color="#fff" />
+              <Icon name="x" size={28} color="#fff" />
             </Pressable>
           </View>
         </View>
@@ -216,7 +216,7 @@ export default function StoryViewer() {
           {toast && <AppText style={[styles.white, { textAlign: 'center' }]}>{toast}</AppText>}
           {story.isAuthor ? (
             <Pressable style={styles.activityButton} onPress={openActivity} accessibilityRole="button">
-              <Ionicons name="eye-outline" size={20} color="#fff" />
+              <Icon name="eye" size={20} color="#fff" />
               <AppText style={styles.white}>
                 {story.viewCount ?? 0} {story.viewCount === 1 ? 'view' : 'views'} · ❤️ {story.likeCount ?? 0} · 💬 {story.replyCount ?? 0}
               </AppText>
@@ -241,11 +241,11 @@ export default function StoryViewer() {
               )}
               {story.allowComments && reply.trim() ? (
                 <Pressable onPress={sendReply} hitSlop={8} accessibilityLabel="Send reply">
-                  <Ionicons name="send" size={24} color="#fff" />
+                  <Icon name="paper-plane-right-fill" size={24} color="#fff" />
                 </Pressable>
               ) : story.allowLikes ? (
                 <Pressable onPress={toggleLike} hitSlop={8} accessibilityLabel={story.liked ? 'Unlike story' : 'Like story'}>
-                  <Ionicons name={story.liked ? 'heart' : 'heart-outline'} size={28} color={story.liked ? '#FF4D6D' : '#fff'} />
+                  <Icon name={story.liked ? 'heart-fill' : 'heart'} size={28} color={story.liked ? '#FF4D6D' : '#fff'} />
                 </Pressable>
               ) : null}
             </View>
@@ -283,7 +283,7 @@ export default function StoryViewer() {
                     <AppText variant="label">{displayName(v.user)}</AppText>
                     <AppText variant="caption">{timeAgo(v.viewedAt)}</AppText>
                   </View>
-                  {v.liked && <Ionicons name="heart" size={18} color="#FF4D6D" />}
+                  {v.liked && <Icon name="heart-fill" size={18} color="#FF4D6D" />}
                 </View>
               ))}
             </View>

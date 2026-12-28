@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Share, StyleSheet, TextInput, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -30,7 +30,7 @@ export default function ShareScreen() {
       .catch((e: Error) => setError(e.message));
   }, [id]);
 
-  if (!post || !people) return error ? <EmptyState icon="alert-circle-outline" title="Can’t share this post" message={error} /> : <Loading />;
+  if (!post || !people) return error ? <EmptyState icon="warning-circle" title="Can’t share this post" message={error} /> : <Loading />;
 
   const send = async (user: Author) => {
     setError(null);
@@ -79,7 +79,7 @@ export default function ShareScreen() {
               maxLength={2000}
             />
             <Pressable onPress={shareOutside} style={styles.outside} accessibilityRole="button">
-              <Ionicons name="share-social-outline" size={22} color={t.primary} />
+              <Icon name="share-network" size={22} color={t.primary} />
               <AppText color="primary" variant="label">
                 Share outside YouthSnap
               </AppText>
@@ -87,7 +87,7 @@ export default function ShareScreen() {
           </Column>
         }
         ListEmptyComponent={
-          <EmptyState icon="people-outline" title={q ? 'No one found' : 'No one to send to yet'} message={q ? undefined : 'People you follow and chat with show up here.'} />
+          <EmptyState icon="users" title={q ? 'No one found' : 'No one to send to yet'} message={q ? undefined : 'People you follow and chat with show up here.'} />
         }
         renderItem={({ item: u }) => (
           <Column style={styles.row}>

@@ -1,7 +1,7 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -59,7 +59,7 @@ export default function HiddenWordsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${word}`}>
                 <AppText variant="small">{word}</AppText>
-                <Ionicons name="close" size={16} color={t.textSecondary} />
+                <Icon name="x" size={16} color={t.textSecondary} />
               </Pressable>
             ))}
           </View>

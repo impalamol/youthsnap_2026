@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
+import { Icon, type IconName } from '@/components/icon';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { AwardBadge } from '@/components/award-badge';
@@ -133,7 +133,7 @@ export function PostCard({
         note={post.archived ? 'Archived' : post.edited ? 'Edited' : undefined}
         right={
           <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
-            <Ionicons name="ellipsis-horizontal" size={20} color={t.textSecondary} />
+            <Icon name="dots-three" weight="bold" size={22} color={t.textSecondary} />
           </Pressable>
         }
       />
@@ -175,7 +175,7 @@ export function PostCard({
           <Pressable
             onPress={() => Linking.openURL(post.linkUrl!)}
             style={[styles.link, { backgroundColor: t.surface, borderColor: t.border }]}>
-            <Ionicons name="link" size={18} color={t.primary} />
+            <Icon name="link" size={18} color={t.primary} />
             {post.linkPreview ? (
               <View style={{ flex: 1, gap: 2 }}>
                 {/* The real website is always shown, because a page can put anything in its title. */}
@@ -209,7 +209,7 @@ export function PostCard({
 
       <View style={styles.bar}>
         <BarButton
-          icon={post.myReaction === 1 ? 'heart' : 'heart-outline'}
+          icon={post.myReaction === 1 ? 'heart-fill' : 'heart'}
           color={post.myReaction === 1 ? t.accent : t.textSecondary}
           label={compact(post.likes)}
           onPress={() => react(1)}
@@ -217,7 +217,7 @@ export function PostCard({
         />
         {post.dislikes !== null && (
           <BarButton
-            icon={post.myReaction === -1 ? 'thumbs-down' : 'thumbs-down-outline'}
+            icon={post.myReaction === -1 ? 'thumbs-down-fill' : 'thumbs-down'}
             color={post.myReaction === -1 ? t.text : t.textSecondary}
             label={compact(post.dislikes)}
             onPress={() => react(-1)}
@@ -225,18 +225,18 @@ export function PostCard({
           />
         )}
         {post.controls.comments && (
-          <BarButton icon="chatbubble-outline" color={t.textSecondary} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
+          <BarButton icon="chat-circle" color={t.textSecondary} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
         )}
-        {post.controls.share && <BarButton icon="paper-plane-outline" color={t.textSecondary} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
+        {post.controls.share && <BarButton icon="paper-plane-tilt" color={t.textSecondary} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
         <View style={{ flex: 1 }} />
         {post.views !== null && (
           <View style={styles.views}>
-            <Ionicons name="eye-outline" size={16} color={t.textSecondary} />
+            <Icon name="eye" size={16} color={t.textSecondary} />
             <AppText variant="caption">{compact(post.views)}</AppText>
           </View>
         )}
         <BarButton
-          icon={post.savedIn ? 'bookmark' : 'bookmark-outline'}
+          icon={post.savedIn ? 'bookmark-fill' : 'bookmark'}
           color={post.savedIn ? t.primary : t.textSecondary}
           onPress={toggleSave}
           accessibilityLabel={post.savedIn ? 'Remove from saved' : 'Save'}
@@ -247,21 +247,21 @@ export function PostCard({
         visible={menu}
         onClose={() => setMenu(false)}
         actions={[
-          { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark-outline', onPress: toggleSave },
-          { label: `View @${post.author.snapname}`, icon: 'person-outline', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
-          ...(post.tags.some((x) => x.isMe) ? [{ label: 'Remove my tag', icon: 'pricetag-outline' as const, onPress: removeMyTag }] : []),
+          { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark', onPress: toggleSave },
+          { label: `View @${post.author.snapname}`, icon: 'user', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
+          ...(post.tags.some((x) => x.isMe) ? [{ label: 'Remove my tag', icon: 'tag' as const, onPress: removeMyTag }] : []),
           ...(post.isAuthor
             ? [
-                { label: 'Edit', icon: 'create-outline' as const, onPress: () => router.push({ pathname: '/edit-post/[id]', params: { id: post.id } }) },
+                { label: 'Edit', icon: 'pencil-simple' as const, onPress: () => router.push({ pathname: '/edit-post/[id]', params: { id: post.id } }) },
                 ...(post.archived
                   ? []
-                  : [{ label: post.pinned ? 'Unpin from profile' : 'Pin to profile', icon: 'pin-outline' as const, onPress: () => change(post.pinned ? 'DELETE' : 'PUT', 'pin') }]),
-                { label: post.archived ? 'Show on profile again' : 'Archive', icon: 'archive-outline' as const, onPress: () => change(post.archived ? 'DELETE' : 'PUT', 'archive') },
-                { label: 'Delete post', icon: 'trash-outline' as const, destructive: true, onPress: async () => {
+                  : [{ label: post.pinned ? 'Unpin from profile' : 'Pin to profile', icon: 'push-pin' as const, onPress: () => change(post.pinned ? 'DELETE' : 'PUT', 'pin') }]),
+                { label: post.archived ? 'Show on profile again' : 'Archive', icon: 'archive' as const, onPress: () => change(post.archived ? 'DELETE' : 'PUT', 'archive') },
+                { label: 'Delete post', icon: 'trash' as const, destructive: true, onPress: async () => {
                 await api('DELETE', `/posts/${post.id}`);
                 onDelete?.(post.id);
               } }]
-            : [{ label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag-outline' as const, destructive: true, onPress: async () => {
+            : [{ label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag' as const, destructive: true, onPress: async () => {
                 await api('POST', '/reports', { targetType: 'post', targetId: post.id, reason: 'Reported from post menu' });
                 setReported(true);
               } }]),
@@ -313,7 +313,7 @@ function BarButton({
   onPress,
   accessibilityLabel,
 }: {
-  icon: React.ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   color: string;
   label?: string;
   onPress: () => void;
@@ -321,7 +321,7 @@ function BarButton({
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.barButton} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Ionicons name={icon} size={21} color={color} />
+      <Icon name={icon} size={21} color={color} />
       {label !== undefined && <AppText variant="small" color="textSecondary">{label}</AppText>}
     </Pressable>
   );

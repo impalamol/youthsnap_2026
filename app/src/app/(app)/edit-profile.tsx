@@ -1,10 +1,10 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -94,7 +94,7 @@ export default function EditProfileScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Remove cover photo ${i + 1}`}>
                   <Image source={{ uri: mediaUri(url) }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                  <Ionicons name="close-circle" size={22} color="#fff" style={styles.removeCover} />
+                  <Icon name="x-circle-fill" size={22} color="#fff" style={styles.removeCover} />
                 </Pressable>
               ))}
               {coverUrls.length < 4 && (
@@ -104,7 +104,7 @@ export default function EditProfileScreen() {
                   style={[styles.cover, styles.addCover, { borderColor: t.border }]}
                   accessibilityRole="button"
                   accessibilityLabel="Add a cover photo">
-                  <Ionicons name="add" size={26} color={t.textSecondary} />
+                  <Icon name="plus" size={26} color={t.textSecondary} />
                 </Pressable>
               )}
             </View>

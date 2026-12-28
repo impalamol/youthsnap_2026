@@ -22,14 +22,14 @@ export function DateTimeField({ label, value, onChange }: DateTimeFieldProps) {
             <Button
               small
               variant="secondary"
-              icon="calendar-outline"
+              icon="calendar-blank"
               title={value.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' })}
               onPress={() => open('date')}
             />
             <Button
               small
               variant="secondary"
-              icon="time-outline"
+              icon="clock"
               title={value.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}
               onPress={() => open('time')}
             />

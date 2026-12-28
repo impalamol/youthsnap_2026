@@ -48,7 +48,7 @@ export default function BlockedScreen() {
           </Column>
         ) : null
       }
-      ListEmptyComponent={error ? null : <EmptyState icon="ban-outline" title="Nobody is blocked" message="People you block can’t see your profile or message you." />}
+      ListEmptyComponent={error ? null : <EmptyState icon="prohibit" title="Nobody is blocked" message="People you block can’t see your profile or message you." />}
       renderItem={({ item }) => (
         <Column>
           {/* No link to the profile: it can't be opened while they are blocked. */}

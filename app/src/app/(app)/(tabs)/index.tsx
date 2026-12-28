@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { AutoScrollBar, AutoScroller } from '@/components/auto-scroller';
 import { NicknamePrompt } from '@/components/nickname-prompt';
 import { PostList, Suggestions } from '@/components/post-list';
@@ -36,14 +36,14 @@ export default function SnapLineScreen() {
         </AppText>
         <View style={{ flexDirection: 'row', gap: Spacing.three }}>
           <Pressable onPress={() => router.push('/search')} hitSlop={10} accessibilityLabel="Search and explore">
-            <Ionicons name="search-outline" size={24} color={t.text} />
+            <Icon name="magnifying-glass" size={24} color={t.text} />
           </Pressable>
           <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel={`Notifications, ${unread} unread`}>
-            <Ionicons name="notifications-outline" size={24} color={t.text} />
+            <Icon name="bell" size={24} color={t.text} />
             <Badge count={unread} />
           </Pressable>
           <Pressable onPress={() => router.push('/messages')} hitSlop={10} accessibilityLabel={`Messages, ${unreadMessages} unread`}>
-            <Ionicons name="paper-plane-outline" size={24} color={t.text} />
+            <Icon name="paper-plane-tilt" size={24} color={t.text} />
             <Badge count={unreadMessages} />
           </Pressable>
         </View>
@@ -66,7 +66,7 @@ export default function SnapLineScreen() {
         empty={
           <View>
             <EmptyState
-              icon="sparkles-outline"
+              icon="sparkle"
               title="Your SnapLine is empty"
               message="Follow people to see their posts here, or explore what everyone is sharing."
               action={<Button title="Discover posts" onPress={() => setScope('discover')} />}

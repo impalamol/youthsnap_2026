@@ -42,7 +42,7 @@ export default function ChallengesScreen() {
 
   return (
     <>
-      <Stack.Screen options={{ headerRight: () => <Button small title="New" icon="add" onPress={() => router.push('/new-challenge')} /> }} />
+      <Stack.Screen options={{ headerRight: () => <Button small title="New" icon="plus" onPress={() => router.push('/new-challenge')} /> }} />
       <FlatList
         style={{ backgroundColor: t.background }}
         contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.four }}
@@ -71,10 +71,10 @@ export default function ChallengesScreen() {
           !current ? (
             <Loading />
           ) : current.failed ? (
-            <EmptyState icon="cloud-offline-outline" title="Couldn’t load challenges" action={<Button title="Try again" onPress={load} />} />
+            <EmptyState icon="cloud-slash" title="Couldn’t load challenges" action={<Button title="Try again" onPress={load} />} />
           ) : (
             <EmptyState
-              icon="trophy-outline"
+              icon="trophy"
               title="Nothing here yet"
               message={scope.empty}
               action={<Button title="Start a challenge" onPress={() => router.push('/new-challenge')} />}

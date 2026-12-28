@@ -115,7 +115,7 @@ export default function NewDiscussionScreen() {
           <View style={{ gap: Spacing.two }}>
             <Button
               title={invited.length ? `Invited: ${invited.length}` : 'Invite people'}
-              icon="person-add-outline"
+              icon="user-plus"
               variant="secondary"
               onPress={() => setPicking(true)}
             />

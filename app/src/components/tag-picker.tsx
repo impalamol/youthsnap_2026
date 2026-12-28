@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { AppText, Avatar, Button, Chip, Column, EmptyState } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
@@ -18,12 +18,12 @@ export function TagPeople({ tags, onChange }: { tags: PostTag[]; onChange: (tags
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={styles.trigger} accessibilityRole="button">
-        <Ionicons name="pricetag-outline" size={20} color={t.text} />
+        <Icon name="tag" size={20} color={t.text} />
         <AppText variant="label">Tag people</AppText>
         <AppText variant="small" color="textSecondary" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
           {tags.map((x) => `@${x.user.snapname}${x.isPrivate ? ' 🔒' : ''}`).join(', ')}
         </AppText>
-        <Ionicons name="chevron-forward" size={18} color={t.textSecondary} />
+        <Icon name="caret-right" size={18} color={t.textSecondary} />
       </Pressable>
       {open && (
         <TagPicker
@@ -101,7 +101,7 @@ export function TagPicker({
       <View style={{ flex: 1, backgroundColor: t.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <Column style={styles.top}>
           <Pressable onPress={onCancel} hitSlop={10} accessibilityLabel="Cancel">
-            <Ionicons name="close" size={26} color={t.text} />
+            <Icon name="x" size={26} color={t.text} />
           </Pressable>
           <AppText variant="heading" style={{ flex: 1 }}>
             {title}
@@ -150,7 +150,7 @@ export function TagPicker({
           keyExtractor={(u) => u.snapname}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            found ? <EmptyState icon="people-outline" title="No one to show" message={query ? contacts ? 'Nobody with that name in your chats or following.' : 'Nobody with that name can be tagged by you.' : contacts ? 'People you follow and chat with show up here.' : 'People you follow and your followers show up here.'} /> : null
+            found ? <EmptyState icon="users" title="No one to show" message={query ? contacts ? 'Nobody with that name in your chats or following.' : 'Nobody with that name can be tagged by you.' : contacts ? 'People you follow and chat with show up here.' : 'People you follow and your followers show up here.'} /> : null
           }
           renderItem={({ item: u }) => (
             <Column>
@@ -165,7 +165,7 @@ export function TagPicker({
                   <AppText variant="label">{displayName(u)}</AppText>
                   <AppText variant="caption">@{u.snapname}</AppText>
                 </View>
-                <Ionicons name={has(u.snapname) ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={has(u.snapname) ? t.primary : t.textSecondary} />
+                <Icon name={has(u.snapname) ? 'check-circle-fill' : 'circle'} size={24} color={has(u.snapname) ? t.primary : t.textSecondary} />
               </Pressable>
             </Column>
           )}

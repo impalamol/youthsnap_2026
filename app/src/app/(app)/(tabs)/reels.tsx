@@ -1,11 +1,11 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
 import { AppText, Avatar, Button } from '@/components/ui';
 import { MaxContentWidth, Spacing } from '@/constants/theme';
@@ -64,12 +64,12 @@ export default function ReelsScreen() {
           </View>
         ) : feed.posts.length === 0 ? (
           <View style={[styles.center, { gap: Spacing.three, padding: Spacing.four }]}>
-            <Ionicons name="film-outline" size={48} color="#fff" />
+            <Icon name="film-slate" size={48} color="#fff" />
             <AppText style={[styles.white, { textAlign: 'center' }]} variant="heading">
               {section === 'reels' ? 'No reels yet' : 'No 2-minute stories yet'}
             </AppText>
             <AppText style={[styles.dim, { textAlign: 'center' }]}>Show the world your talent — dance, acting, comedy, anything!</AppText>
-            <Button title="Create a reel" icon="videocam" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
+            <Button title="Create a reel" icon="video-camera-fill" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
           </View>
         ) : (
           <FlatList
@@ -149,10 +149,10 @@ function Reel({
 
         {/* Right-side actions */}
         <View style={styles.actions}>
-          <Action icon={post.myReaction === 1 ? 'heart' : 'heart-outline'} color={post.myReaction === 1 ? '#FF4D6D' : '#fff'} label={compact(post.likes)} onPress={like} accessibilityLabel="Like" />
+          <Action icon={post.myReaction === 1 ? 'heart-fill' : 'heart'} color={post.myReaction === 1 ? '#FF4D6D' : '#fff'} label={compact(post.likes)} onPress={like} accessibilityLabel="Like" />
           {post.controls.comments && (
             <Action
-              icon="chatbubble-outline"
+              icon="chat-circle"
               label={compact(post.commentCount)}
               onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
               accessibilityLabel="Comments"
@@ -160,13 +160,13 @@ function Reel({
           )}
           {post.controls.share && (
             <Action
-              icon="paper-plane-outline"
+              icon="paper-plane-tilt"
               label="Share"
               onPress={() => router.push({ pathname: '/share/[id]', params: { id: post.id } })}
               accessibilityLabel="Share"
             />
           )}
-          <Action icon={muted ? 'volume-mute' : 'volume-high'} onPress={onToggleMute} accessibilityLabel={muted ? 'Unmute' : 'Mute'} />
+          <Action icon={muted ? 'speaker-slash-fill' : 'speaker-high-fill'} onPress={onToggleMute} accessibilityLabel={muted ? 'Unmute' : 'Mute'} />
         </View>
 
         {/* Author + caption */}
@@ -210,7 +210,7 @@ function Action({
   onPress,
   accessibilityLabel,
 }: {
-  icon: ComponentProps<typeof Ionicons>['name'];
+  icon: IconName;
   color?: string;
   label?: string;
   onPress: () => void;
@@ -218,7 +218,7 @@ function Action({
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Ionicons name={icon} size={30} color={color} />
+      <Icon name={icon} size={30} color={color} />
       {label !== undefined && (
         <AppText variant="caption" style={styles.white}>
           {label}

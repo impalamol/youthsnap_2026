@@ -65,7 +65,7 @@ export default function NotificationsScreen() {
       style={{ backgroundColor: t.background }}
       data={items}
       keyExtractor={(n) => String(n.id)}
-      ListEmptyComponent={<EmptyState icon="notifications-outline" title="No notifications yet" message="Likes, comments and new followers show up here." />}
+      ListEmptyComponent={<EmptyState icon="bell" title="No notifications yet" message="Likes, comments and new followers show up here." />}
       renderItem={({ item: n }) => (
         <Column>
           <Pressable

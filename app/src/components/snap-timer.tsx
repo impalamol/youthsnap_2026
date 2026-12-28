@@ -1,8 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
 import { AppText, Button, Checkbox, Chip } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
@@ -64,7 +64,7 @@ export function SnapTimerBanner() {
 
   return (
     <View style={[styles.banner, { top: insets.top + Spacing.two, backgroundColor: t.text }]} accessibilityRole="alert">
-      <Ionicons name="timer-outline" size={22} color={t.background} />
+      <Icon name="timer" size={22} color={t.background} />
       <AppText style={{ color: t.background, flex: 1, fontWeight: '600' }}>
         {expired ? "Time's up! Take a break 🌿" : `SnapTimer: ${remaining}s left`}
       </AppText>

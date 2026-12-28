@@ -1,9 +1,9 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import { Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { AuthorLine, PostCard } from '@/components/post-card';
 import { PostGrid } from '@/components/post-grid';
 import { Suggestions } from '@/components/post-list';
@@ -54,7 +54,7 @@ export default function ExploreScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top', 'left', 'right']}>
       <Column style={{ padding: Spacing.three }}>
         <View style={[styles.search, { backgroundColor: t.surface }]}>
-          <Ionicons name="search" size={18} color={t.textSecondary} />
+          <Icon name="magnifying-glass" size={18} color={t.textSecondary} />
           <TextInput
             value={q}
             onChangeText={onChangeQuery}
@@ -66,7 +66,7 @@ export default function ExploreScreen() {
           />
           {q ? (
             <Pressable onPress={() => onChangeQuery('')} accessibilityLabel="Clear search">
-              <Ionicons name="close-circle" size={18} color={t.textSecondary} />
+              <Icon name="x-circle-fill" size={18} color={t.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -86,7 +86,7 @@ export default function ExploreScreen() {
               <Suggestions />
             </View>
           }
-          empty={<EmptyState icon="images-outline" title="You’re all caught up" message="New photos and reels from people you don’t follow yet show up here." />}
+          empty={<EmptyState icon="images" title="You’re all caught up" message="New photos and reels from people you don’t follow yet show up here." />}
         />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: Spacing.six }}>
@@ -94,7 +94,7 @@ export default function ExploreScreen() {
             {loading && !results.posts.length ? (
               <Loading />
             ) : results.users.length + results.hashtags.length + results.posts.length === 0 ? (
-              <EmptyState icon="search-outline" title="Nothing found" message={`No results for “${q}”.`} />
+              <EmptyState icon="magnifying-glass" title="Nothing found" message={`No results for “${q}”.`} />
             ) : (
               <>
                 {results.users.length > 0 && (
@@ -148,7 +148,7 @@ function TagRow({ tag, count }: { tag: string; count: number }) {
             {count} {count === 1 ? 'post' : 'posts'}
           </AppText>
         </View>
-        <Ionicons name="chevron-forward" size={18} color={t.textSecondary} />
+        <Icon name="caret-right" size={18} color={t.textSecondary} />
       </Pressable>
     </Link>
   );
