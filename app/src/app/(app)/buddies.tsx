@@ -43,8 +43,8 @@ export default function BuddiesScreen() {
   };
 
   const sections = [
-    { key: 'received' as const, title: 'Want to be your B-Buddy', data: data.received },
-    { key: 'buddies' as const, title: 'Your B-Buddies', data: data.buddies },
+    { key: 'received' as const, title: 'Want to be your Best Buddy', data: data.received },
+    { key: 'buddies' as const, title: 'Your Best Buddies', data: data.buddies },
     { key: 'sent' as const, title: 'Waiting for an answer', data: data.sent },
   ].filter((s) => s.data.length > 0);
 
@@ -57,11 +57,11 @@ export default function BuddiesScreen() {
       stickySectionHeadersEnabled={false}
       ListHeaderComponent={
         <Column style={{ padding: Spacing.three, gap: Spacing.two }}>
-          <AppText variant="caption">B-Buddies are your closest friends. You both have to say yes. To add someone, open their profile and tap •••.</AppText>
+          <AppText variant="caption">Best Buddies are your closest friends. You both have to say yes. To add someone, open their profile and tap •••.</AppText>
           <ErrorBanner message={error} />
         </Column>
       }
-      ListEmptyComponent={error ? null : <EmptyState icon="hand-heart" title="No B-Buddies yet" message="Add your best friends from their profiles." />}
+      ListEmptyComponent={error ? null : <EmptyState icon="hand-heart" title="No Best Buddies yet" message="Add your best friends from their profiles." />}
       renderSectionHeader={({ section }) => (
         <Column style={{ paddingHorizontal: Spacing.three, paddingTop: Spacing.three }}>
           <AppText variant="heading">{section.title}</AppText>

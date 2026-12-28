@@ -109,7 +109,7 @@ export default function ContestScreen() {
                   </View>
                 </Rise>
               )}
-              {me.isAdmin && <PrizeForm key={`${contest.prize}${contest.sponsor}`} contest={contest} onChange={load} />}
+              {me.isAdmin && !contest.prizesOff && <PrizeForm key={`${contest.prize}${contest.sponsor}`} contest={contest} onChange={load} />}
               <Rise i={2} style={styles.task}>
                 <AppText style={styles.taskLabel}>Their task</AppText>
                 <AppText style={styles.taskText}>{contest.task}</AppText>

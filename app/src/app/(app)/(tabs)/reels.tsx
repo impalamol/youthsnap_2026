@@ -11,9 +11,11 @@ import { ReelAwards } from '@/components/award-marks';
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
 import { SnapTimerPill } from '@/components/snap-timer';
+import { TapToPlay } from '@/components/tap-to-play';
 import { AppText, Avatar, Button } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Spacing } from '@/constants/theme';
 import { api, mediaUri, post as apiPost } from '@/lib/api';
+import { useDataSaver } from '@/lib/data-saver';
 import { compact } from '@/lib/format';
 import { CLIP, CLIPS, clips } from '@/lib/names';
 import type { Post } from '@/lib/types';
@@ -32,6 +34,9 @@ export default function ReelsScreen() {
   const height = measured || window.height;
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(START_MUTED);
+  const saver = useDataSaver();
+  /** With Data Saver: the one that was tapped. */
+  const [tapped, setTapped] = useState<number | null>(null);
   const viewed = useRef(new Set<number>());
   const [seen, setSeen] = useState(0);
 
@@ -49,12 +54,12 @@ export default function ReelsScreen() {
   // Count a view the first time each reel becomes active.
   const current = feed.posts[active];
   useEffect(() => {
-    if (current && focused && !viewed.current.has(current.id)) {
+    if (current && focused && (!saver || tapped === current.id) && !viewed.current.has(current.id)) {
       viewed.current.add(current.id);
       setSeen((n) => n + 1);
       apiPost(`/posts/${current.id}/view`, { reel: true }).catch(() => {});
     }
-  }, [current, focused]);
+  }, [current, focused, saver, tapped]);
 
   return (
     <SafeAreaView style={styles.screen} edges={['top', 'left', 'right']}>
@@ -94,7 +99,8 @@ export default function ReelsScreen() {
                 height={height}
                 active={focused && index === active}
                 // Keep neighbours mounted (preloaded) but paused.
-                mounted={Math.abs(index - active) <= 1}
+                mounted={saver ? index === active && tapped === item.id : Math.abs(index - active) <= 1}
+                onPlay={saver && tapped !== item.id ? () => setTapped(item.id) : undefined}
                 muted={muted}
                 onToggleMute={() => setMuted((m) => !m)}
                 onChange={feed.update}
@@ -131,6 +137,7 @@ function Reel({
   active,
   mounted,
   muted,
+  onPlay,
   onToggleMute,
   onChange,
 }: {
@@ -139,6 +146,8 @@ function Reel({
   active: boolean;
   mounted: boolean;
   muted: boolean;
+  /** Data Saver: it waits for a tap. */
+  onPlay?: () => void;
   onToggleMute: () => void;
   onChange: (p: Post) => void;
 }) {
@@ -158,6 +167,7 @@ function Reel({
       <View style={styles.frame}>
         {mounted && <ReelVideo uri={mediaUri(post.mediaUrl)!} active={active} muted={muted} />}
         <Pressable style={StyleSheet.absoluteFill} onPress={onToggleMute} accessibilityLabel={muted ? 'Unmute' : 'Mute'} />
+        {onPlay && <TapToPlay onPress={onPlay} />}
 
         {/* Right-side actions */}
         <View style={styles.actions}>

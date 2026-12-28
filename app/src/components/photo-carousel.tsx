@@ -21,6 +21,7 @@ import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Radius, useTheme } from '@/constants/theme';
 import { photoUri } from '@/lib/api';
+import { useDataSaver } from '@/lib/data-saver';
 import type { PostPhoto } from '@/lib/types';
 
 const DOUBLE_TAP_MS = 280;
@@ -86,6 +87,7 @@ export function PhotoCarousel({
   );
 
   const lastTap = useRef(0);
+  const saver = useDataSaver();
 
   const heart = useSharedValue(0);
   const heartStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, heart.get()), transform: [{ scale: heart.get() }] }));
@@ -122,7 +124,7 @@ export function PhotoCarousel({
           <Card
             key={photo.url + i}
             // Loaded when it is next, and kept from then on.
-            uri={i <= seen + 1 ? photoUri(photo.url, 'screen')! : null}
+            uri={i <= seen + (saver ? 0 : 1) ? photoUri(photo.url, 'screen')! : null}
             at={i}
             place={place}
             width={card}

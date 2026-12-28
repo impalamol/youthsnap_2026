@@ -2,6 +2,8 @@ import Constants from 'expo-constants';
 import { File as LocalFile, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
 
+import { dataSaverOn } from './data-saver';
+
 /**
  * Where the API runs. A release build must set EXPO_PUBLIC_API_URL (https). In development we use the
  * address the app was loaded from: the PC serving the bundle also runs the API on port 4000, so a phone
@@ -94,10 +96,10 @@ export function mediaUri(url: string | null | undefined): string | undefined {
   return url.startsWith('/') ? API_URL + url : url;
 }
 
-/** A smaller copy of an uploaded photo: `tile` for grids, `screen` for a photo as wide as the phone. */
+/** A smaller copy of an uploaded photo: `tile` for grids, `screen` for a photo as wide as the phone (less with Data Saver). */
 export function photoUri(url: string | null | undefined, size: 'tile' | 'screen'): string | undefined {
   const uri = mediaUri(url);
-  return uri && url!.startsWith('/uploads/') ? `${uri}${uri.includes('?') ? '&' : '?'}w=${size === 'tile' ? 400 : 1080}` : uri;
+  return uri && url!.startsWith('/uploads/') ? `${uri}${uri.includes('?') ? '&' : '?'}w=${size === 'tile' ? 400 : dataSaverOn() ? 640 : 1080}` : uri;
 }
 
 interface PickedMedia {

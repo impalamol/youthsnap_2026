@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { DB } from '../db.ts';
+import { tx, type DB } from '../db.ts';
+import { BETA_MIN_AGE, openInvitation, useInvitation } from '../invitations.ts';
 import {
   HttpError,
   MIN_AGE,
@@ -54,6 +55,7 @@ const signupSchema = z.object({
   password,
   dob: z.iso.date(),
   gender: z.enum(['female', 'male']).optional(),
+  invitation: z.string().max(40).default(''),
   acceptTerms: z.literal(true, { error: 'You must accept the Privacy Policy and Terms' }),
 });
 
@@ -61,6 +63,8 @@ export interface AuthOptions {
   sendOtp: OtpSender;
   /** Include OTP codes in API responses. Development only. */
   exposeDevOtp: boolean;
+  /** Only invited adults may sign up. */
+  beta?: boolean;
 }
 
 /** The code was right, but the answer didn't reach the phone. */
@@ -69,6 +73,7 @@ const READY = 'Your account is ready. Log in to continue.';
 export function authRoutes(db: DB, opts: AuthOptions) {
   const r = Router();
   const limits = authLimits();
+  const minAge = opts.beta ? BETA_MIN_AGE : MIN_AGE;
   const network = (req: Request) => req.ip ?? 'unknown';
 
   /** consumeOtp, but giving up after too many wrong codes even if new ones keep being requested. */
@@ -95,6 +100,23 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     return opts.exposeDevOtp ? { devCode: code } : {};
   };
 
+  /** What the sign-up page has to ask. */
+  r.get('/start', (_req, res) => res.json({ inviteOnly: !!opts.beta, minAge }));
+
+  const checkInvitation = (req: Request, code: string) => {
+    limits.wrongInvitation.check(network(req));
+    try {
+      return openInvitation(db, code);
+    } catch (err) {
+      limits.wrongInvitation.add(network(req));
+      throw err;
+    }
+  };
+  r.post('/invitation', (req, res) => {
+    checkInvitation(req, z.object({ code: z.string().max(40) }).parse(req.body).code);
+    res.json({ ok: true });
+  });
+
   r.get('/snapname-suggestions', (req, res) => {
     const first = String(req.query.first ?? '');
     const last = String(req.query.last ?? '');
@@ -112,9 +134,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const input = signupSchema.parse(req.body);
     limits.signupNetwork.check(network(req));
     limits.signupTaken.check(network(req));
-    if (ageOn(input.dob) < MIN_AGE) {
-      throw new HttpError(400, `You must be at least ${MIN_AGE} years old to join YouthSnap.`);
+    if (ageOn(input.dob) < minAge) {
+      throw new HttpError(400, opts.beta ? `This first test is for people of ${minAge} and older.` : `You must be at least ${minAge} years old to join YouthSnap.`);
     }
+    const invitation = opts.beta ? checkInvitation(req, input.invitation) : null;
     // Nobody can log in to an account before its code is entered, so there is nothing in it to lose.
     db.prepare(`DELETE FROM users WHERE (email = ? OR mobile = ? OR snapname = ?) AND verified = 0 AND created_at < datetime('now', '${UNFINISHED}')`).run(
       input.email,
@@ -129,8 +152,8 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const mine = same && verifyPassword(input.password, same.password_hash) ? same : undefined;
     const taken = mine && db.prepare('SELECT 1 FROM users WHERE id != ? AND (email = ? OR mobile = ? OR snapname = ?)').get(mine.id, input.email, input.mobile, input.snapname);
     if (mine && !taken) {
-      db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ?, email = ?, mobile = ?, snapname = ? WHERE id = ?').run(
-        input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, input.email, input.mobile, input.snapname, mine.id,
+      db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ?, email = ?, mobile = ?, snapname = ?, invitation_id = ? WHERE id = ?').run(
+        input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, input.email, input.mobile, input.snapname, invitation?.id ?? null, mine.id,
       );
       return void res.status(201).json({ userId: mine.id, ...sendCode({ ...mine, email: input.email, mobile: input.mobile }, 'verify') });
     }
@@ -146,10 +169,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, is_private, gender)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, is_private, gender, invitation_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null); // teens start private
+      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, invitation?.id ?? null); // teens start private
     limits.signupNetwork.add(network(req));
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid) as unknown as UserRow;
     res.status(201).json({ userId: user.id, ...sendCode(user, 'verify') });
@@ -161,7 +184,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     if (!user) throw new HttpError(404, 'Account not found.');
     if (user.verified) throw new HttpError(409, READY);
     checkCode(user.id, 'verify', code);
-    db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(user.id);
+    tx(db, () => {
+      if (opts.beta) useInvitation(db, user.id);
+      db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(user.id);
+    });
     res.json({ token: createSession(db, user.id), user: selfView({ ...user, verified: 1 }) });
   });
 

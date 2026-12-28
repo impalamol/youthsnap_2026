@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import type { NextFunction, Request, Response } from 'express';
 
 /** Widths the app may ask for: a tile in a grid, and a photo as wide as a phone. */
-const WIDTHS = ['400', '1080'];
+const WIDTHS = ['400', '640', '1080'];
 const PHOTO = /^[A-Za-z0-9_-]+\.(jpe?g|png|webp)$/i;
 const folderOf = (uploadDir: string) => `${uploadDir}-small`;
 const exists = (path: string) => stat(path).then(() => true, () => false);

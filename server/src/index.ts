@@ -10,8 +10,10 @@ const isDev = process.env.NODE_ENV !== 'production' && process.env.npm_lifecycle
 const sendOtp = otpSender(isDev);
 const dbFile = resolve(process.env.DB_FILE ?? 'data/youthsnap.db');
 const db = openDb(dbFile);
+/** The first test: invited adults only, no withdrawals, no prizes. Stays on until it is switched off on purpose. */
+const beta = process.env.BETA !== 'off';
 const uploadDir = resolve(process.env.UPLOAD_DIR ?? 'uploads');
-const app = createApp(db, { uploadDir, sendOtp, signMedia: true, exposeDevOtp: isDev, trustProxy: Number(process.env.TRUST_PROXY ?? 0) });
+const app = createApp(db, { uploadDir, sendOtp, signMedia: true, exposeDevOtp: isDev, trustProxy: Number(process.env.TRUST_PROXY ?? 0), beta });
 
 app.listen(port, () => console.log(`YouthSnap API on http://localhost:${port}${isDev ? ' (dev: OTPs returned in responses)' : ''}`));
 

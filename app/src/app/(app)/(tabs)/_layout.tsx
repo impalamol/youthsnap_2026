@@ -23,7 +23,7 @@ export default function TabsLayout() {
           },
         }}
       />
-      <Tabs.Screen name="messages" options={{ title: 'Telepathy', headerRight: () => <View style={{ marginRight: Spacing.three }}><SnapTimerPill /></View> }} />
+      <Tabs.Screen name="messages" options={{ title: 'Messages', headerRight: () => <View style={{ marginRight: Spacing.three }}><SnapTimerPill /></View> }} />
       <Tabs.Screen name="profile" options={{ title: 'Me', headerShown: false }} />
     </Tabs>
   );

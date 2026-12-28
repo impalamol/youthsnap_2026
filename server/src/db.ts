@@ -2,6 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { watchReported } from './evidence.ts';
+import { watchInvitations } from './invitations.ts';
 import { watchFiles } from './old-files.ts';
 
 const REPORTS_TABLE = `
@@ -445,7 +446,7 @@ CREATE TABLE IF NOT EXISTS reminder_people (
 );
 CREATE INDEX IF NOT EXISTS reminder_people_due ON reminder_people(user_id, next_at);
 
--- B-Buddies: close friends. One row per pair; accepted = 0 while the request waits.
+-- Best Buddies: close friends. One row per pair; accepted = 0 while the request waits.
 CREATE TABLE IF NOT EXISTS buddies (
   requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   target_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -705,6 +706,7 @@ function migrate(db: DB) {
   db.exec('CREATE INDEX IF NOT EXISTS reports_target ON reports(target_type, target_id, status)');
   watchFiles(db);
   watchReported(db);
+  watchInvitations(db);
   db.exec('CREATE INDEX IF NOT EXISTS users_suspended ON users(suspended_until) WHERE suspended_until IS NOT NULL');
 }
 

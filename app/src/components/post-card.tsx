@@ -16,9 +16,11 @@ import { SurveyBox } from '@/components/survey';
 import { copy, tick } from '@/lib/touch';
 import { SaveSheet } from '@/components/save-sheet';
 import { AudioCard } from '@/components/voice-message';
+import { TapToPlay } from '@/components/tap-to-play';
 import { AppText, Avatar } from '@/components/ui';
 import { FeedCard, LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
+import { useDataSaver } from '@/lib/data-saver';
 import { MOODS, activity, compact, timeAgo, tokenize } from '@/lib/format';
 import { topicLabel } from '@/lib/topics';
 import type { Author, Gender, Post, PostTag } from '@/lib/types';
@@ -456,8 +458,12 @@ export function TagLine({ tags }: { tags: PostTag[] }) {
 /** As wide as the post, in the shape of the video. If the shape isn't known the whole video is shown inside a tall frame. */
 export function FeedVideo({ uri, aspect }: { uri: string; aspect?: number | null }) {
   const t = useTheme();
-  const player = useVideoPlayer(uri, (p) => {
+  const saver = useDataSaver();
+  const [tapped, setTapped] = useState(false);
+  const wait = saver && !tapped;
+  const player = useVideoPlayer(wait ? null : uri, (p) => {
     p.loop = true;
+    if (tapped) p.play();
   });
   // Goes quiet when another page is opened over it.
   const focused = useIsFocused();
@@ -466,7 +472,8 @@ export function FeedVideo({ uri, aspect }: { uri: string; aspect?: number | null
   }, [focused, player]);
   return (
     <View style={[styles.video, { backgroundColor: aspect ? t.surface : '#000', aspectRatio: aspect ? Math.min(1.91, Math.max(0.67, aspect)) : 0.8 }]}>
-      <VideoView player={player} style={VIDEO_FILL} contentFit={aspect ? 'cover' : 'contain'} nativeControls surfaceType="textureView" />
+      <VideoView player={player} style={VIDEO_FILL} contentFit={aspect ? 'cover' : 'contain'} nativeControls={!wait} surfaceType="textureView" />
+      {wait && <TapToPlay onPress={() => setTapped(true)} />}
     </View>
   );
 }

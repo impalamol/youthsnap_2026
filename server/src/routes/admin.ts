@@ -10,7 +10,7 @@ import { isUsed } from '../old-files.ts';
 import { authorView, type UserRow } from '../views.ts';
 
 /** Reports, removing content, suspending accounts and reading feedback. For YouthSnap's own team. */
-export function adminRoutes(db: DB, uploadDir: string) {
+export function adminRoutes(db: DB, uploadDir: string, beta = false) {
   const r = Router();
   r.use(requireAdmin(db));
 
@@ -128,6 +128,7 @@ export function adminRoutes(db: DB, uploadDir: string) {
     res.status(204).end();
   });
 
+  const NO_PRIZES = 'No prizes during the first test.';
   const extras = {
     task: z.string().trim().min(5, 'Write a task.').max(200).optional(),
     prize: z.string().trim().max(120).optional(),
@@ -136,6 +137,7 @@ export function adminRoutes(db: DB, uploadDir: string) {
   /** Starts Miss / Mr. Nation or World now, outside the calendar. Everyone is told. */
   r.post('/contests', (req, res) => {
     const { kind, days, ...rest } = z.object({ kind: z.enum(CONTEST_KINDS), days: z.number().int().min(1).max(14).default(7), ...extras }).parse(req.body);
+    if (beta && (rest.prize || rest.sponsor)) throw new HttpError(403, NO_PRIZES);
     if (liveContest(db, kind)) throw new HttpError(409, 'This contest is running already.');
     const now = Date.now();
     res.status(201).json({ id: startContest(db, kind, now, now + days * 24 * 60 * 60_000, rest) });
@@ -144,6 +146,7 @@ export function adminRoutes(db: DB, uploadDir: string) {
   /** The task, the prize and who gives it. An empty text takes the prize or the sponsor away. */
   r.patch('/contests/:id', (req, res) => {
     const { task, prize, sponsor } = z.object(extras).parse(req.body);
+    if (beta && (prize || sponsor)) throw new HttpError(403, NO_PRIZES);
     const { changes } = db
       .prepare('UPDATE contests SET task = COALESCE(?1, task), prize = NULLIF(COALESCE(?2, prize), \'\'), sponsor = NULLIF(COALESCE(?3, sponsor), \'\') WHERE id = ?4')
       .run(task ?? null, prize ?? null, sponsor ?? null, Number(req.params.id));

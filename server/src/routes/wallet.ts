@@ -7,6 +7,7 @@ import { Limiter } from '../limits.ts';
 import { authorView, type UserRow } from '../views.ts';
 import { FEE_PERCENT, GST_PERCENT, MAX_REWARD, MAX_WITHDRAWAL, MIN_WITHDRAWAL, addEntry, balanceOf, masked, split, tellWallet, type Destination, type NewEntry } from '../wallet.ts';
 
+const LATER = 'You can withdraw money after the first test of YouthSnap. Your balance is kept.';
 const PAGE = 30;
 /** After this long another admin may take over a withdrawal that somebody started paying. */
 const CLAIM_MS = 24 * 60 * 60_000;
@@ -52,7 +53,7 @@ interface RequestRow {
   attempts: number;
 }
 
-export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: boolean }): Router {
+export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: boolean; beta: boolean }): Router {
   const r = Router();
   const codesSent = new Limiter(5, 15 * 60_000);
   const passwordTries = new Limiter(5, 15 * 60_000);
@@ -86,6 +87,7 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
       last: entries(me(req), Number.MAX_SAFE_INTEGER, 1)[0] ?? null,
       waiting: waiting ? { payout: waiting.payout, to: masked(JSON.parse(waiting.destination) as Destination), createdAt: waiting.created_at } : null,
       isAdult: ageOn(dob) >= 18,
+      withdrawalsOff: opts.beta,
       rules: { feePercent: FEE_PERCENT, gstPercent: GST_PERCENT, min: MIN_WITHDRAWAL, max: MAX_WITHDRAWAL },
     });
   });
@@ -106,6 +108,7 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
    * changed afterwards. Asking again replaces it.
    */
   r.post('/withdraw/code', (req, res) => {
+    if (opts.beta) throw new HttpError(403, LATER);
     const input = z
       .object({ amount: z.number().int().positive(), to: destination, password: z.string().min(1, 'Enter your password.'), via: z.enum(['mobile', 'email']) })
       .parse(req.body);
@@ -136,6 +139,7 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
 
   /** Step 2: the code. Only now the money leaves the balance. */
   r.post('/withdraw', (req, res) => {
+    if (opts.beta) throw new HttpError(403, LATER);
     const { code } = z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the 6-digit code.') }).parse(req.body);
     const asked = db.prepare('SELECT * FROM withdrawal_requests WHERE user_id = ?').get(me(req)) as RequestRow | undefined;
     if (!asked || asked.expires_at < Date.now() || asked.attempts >= OTP_MAX_ATTEMPTS) throw new HttpError(400, 'Code expired. Please request a new one.');
@@ -159,7 +163,7 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
 }
 
 /** For YouthSnap's own team: giving rewards, and paying out. The money itself is sent outside the app. */
-export function walletAdminRoutes(db: DB): Router {
+export function walletAdminRoutes(db: DB, beta = false): Router {
   const r = Router();
   r.use(requireAdmin(db));
   /** Who did what with a payout, kept for good. */
@@ -167,6 +171,7 @@ export function walletAdminRoutes(db: DB): Router {
     db.prepare("INSERT INTO moderation_log (admin_id, action, target_type, target_id, author_id) VALUES (?, ?, 'withdrawal', ?, ?)").run(adminId, action, id, userId ?? null);
 
   r.post('/rewards', (req, res) => {
+    if (beta) throw new HttpError(403, 'No prizes during the first test.');
     const input = z
       .object({
         snapname: z.string().trim().toLowerCase().min(1),

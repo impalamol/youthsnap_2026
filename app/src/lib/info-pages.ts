@@ -16,7 +16,7 @@ export const INFO_PAGES = {
     title: 'About YouthSnap',
     intro: 'YouthSnap is a social app made in India for young people everywhere. Share moments, share happiness ✨',
     sections: [
-      { heading: 'What you can do', text: 'Post photos, ' + clips + ', blogs and poems, share SnapStories, take part in challenges and debates, and talk to friends in Telepathy. Write in any language you like.' },
+      { heading: 'What you can do', text: 'Post photos, ' + clips + ', blogs and poems, share SnapStories, take part in challenges and debates, and talk to friends in Messages. Write in any language you like.' },
       { heading: 'Made for everyone from 13', text: 'Accounts of people aged 13 to 17 start private and have extra protection: adults they don’t follow can’t message them, and photos and voice messages aren’t sent between teens and adults.' },
     ],
   },
@@ -44,7 +44,7 @@ export const INFO_PAGES = {
       { heading: 'Photos and videos', text: 'We take the hidden details out of the photos and MP4 or MOV videos you upload, such as the place where they were taken and the model of your phone. What can be seen in the picture itself stays.' },
       { heading: 'What we use it for', text: 'To run the app: show your posts to the people you chose, send codes and notifications, suggest people, give awards, and keep everyone safe. We don’t show ads and we don’t sell your data.' },
       { heading: 'Who sees it', text: 'Public posts can be seen by everyone on YouthSnap. A private account is seen only by followers you accept. Your email, mobile number and date of birth aren’t shown on your profile. If you gave your gender, people who see your posts see it as the colour of a heart; under 18, only your followers do. We also use companies that store data and send codes for us: [list of providers]. We give data to the authorities only when the law requires it.' },
-      { heading: 'Telepathy', text: 'Chats are visible to the people in them. They aren’t end-to-end encrypted, so don’t send passwords or bank details.' },
+      { heading: 'Messages', text: 'Chats are visible to the people in them. They aren’t end-to-end encrypted, so don’t send passwords or bank details.' },
       { heading: 'Ages 13 to 17', text: 'You must be 13 or older. Accounts under 18 start private and have limits on messages and tagging. [Parental consent as required by the Digital Personal Data Protection Act, 2023: to be decided.]' },
       { heading: 'Your choices', text: 'You can change your details, make your account private, choose who may tag you, and mute notifications. Deleting your account in “Safety and account” removes your profile, posts, comments and chats right away and can’t be undone. [Backup period.]' },
       { heading: 'Complaints', text: 'Grievance Officer: [name, email, phone]. We acknowledge complaints within [24 hours] and resolve them within [15 days].' },

@@ -27,7 +27,7 @@ export default function AppLayout() {
         <Stack.Screen name="statistics" options={{ title: 'SnapStatistics' }} />
         <Stack.Screen name="achievements" options={{ title: 'Achievements' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notification settings' }} />
-        <Stack.Screen name="buddies" options={{ title: 'B-Buddies' }} />
+        <Stack.Screen name="buddies" options={{ title: 'Best Buddies' }} />
         <Stack.Screen name="history" options={{ title: 'Last viewed' }} />
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Share' }} />
@@ -37,7 +37,9 @@ export default function AppLayout() {
         <Stack.Screen name="help" options={{ title: 'Help and about' }} />
         <Stack.Screen name="earnings" options={{ title: 'Earnings' }} />
         <Stack.Screen name="withdraw" options={{ presentation: 'modal', title: 'Withdraw' }} />
+        <Stack.Screen name="data-saver" options={{ title: 'Data Saver' }} />
         <Stack.Screen name="admin/payouts" options={{ title: 'Payouts and rewards' }} />
+        <Stack.Screen name="admin/invitations" options={{ title: 'Invitations' }} />
         <Stack.Screen name="admin/reports" options={{ title: 'Admin' }} />
         <Stack.Screen name="admin/days" options={{ title: 'Special days' }} />
         <Stack.Screen name="admin/day-edit" options={{ title: 'Wish of the day' }} />

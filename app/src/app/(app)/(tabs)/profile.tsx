@@ -56,7 +56,7 @@ export default function MyProfileScreen() {
           { label: 'Achievements', icon: 'trophy', onPress: () => router.push('/achievements') },
           { label: 'SnapStatistics', icon: 'chart-bar', onPress: () => router.push('/statistics') },
           { label: 'Reminders', icon: 'alarm', onPress: () => router.push('/reminders') },
-          { label: 'B-Buddies', icon: 'hand-heart', onPress: () => router.push('/buddies') },
+          { label: 'Best Buddies', icon: 'hand-heart', onPress: () => router.push('/buddies') },
           { label: 'Archive', icon: 'archive', onPress: () => router.push('/archive') },
           { label: 'Last viewed posts', icon: 'clock', onPress: () => router.push('/history') },
           { label: 'Saved posts', icon: 'bookmark', onPress: () => router.push('/saved') },
@@ -64,6 +64,7 @@ export default function MyProfileScreen() {
             ? { label: 'Stop SnapTimer', icon: 'timer', onPress: stopSnapTimer }
             : { label: 'Start a SnapTimer', icon: 'timer', onPress: () => setTimerSetup(true) },
           { label: 'Light or dark mode', icon: 'moon', onPress: () => router.push('/appearance') },
+          { label: 'Data Saver', icon: 'device-mobile', onPress: () => router.push('/data-saver') },
           { label: 'Notification settings', icon: 'bell', onPress: () => router.push('/notification-settings') },
           { label: 'Safety and account', icon: 'shield-check', onPress: () => router.push('/safety') },
           { label: 'Help and about', icon: 'question', onPress: () => router.push('/help') },

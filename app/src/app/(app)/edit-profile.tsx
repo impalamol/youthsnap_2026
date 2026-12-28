@@ -120,7 +120,7 @@ export default function EditProfileScreen() {
               <AppText variant="label">Tell people about your new photo</AppText>
               <View style={styles.statuses}>
                 <Chip label="Followers" selected={photoNotice === 'followers'} onPress={() => setPhotoNotice('followers')} />
-                <Chip label="💛 Only B-Buddies" selected={photoNotice === 'buddies'} onPress={() => setPhotoNotice('buddies')} />
+                <Chip label="💛 Only Best Buddies" selected={photoNotice === 'buddies'} onPress={() => setPhotoNotice('buddies')} />
                 <Chip label="Nobody" selected={photoNotice === 'nobody'} onPress={() => setPhotoNotice('nobody')} />
               </View>
             </View>

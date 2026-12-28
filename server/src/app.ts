@@ -9,6 +9,7 @@ import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
 import { evidenceDir } from './evidence.ts';
 import { ownFilesOnly } from './old-files.ts';
+import { invitationAdminRoutes } from './invitations.ts';
 import { mediaLinks } from './media-links.ts';
 import { smallPhotos } from './small-photos.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -38,6 +39,8 @@ export interface AppOptions {
   signMedia?: boolean;
   /** Number of reverse proxies in front of the API, so limits see the caller's real address. */
   trustProxy?: number;
+  /** The first test: invited adults only, no withdrawals, no prizes. */
+  beta?: boolean;
 }
 
 export function createApp(db: DB, opts: AppOptions) {
@@ -73,7 +76,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use(ownFilesOnly(db));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
-  app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
+  app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp, beta: !!opts.beta }));
   app.use('/users', userRoutes(db, opts.uploadDir));
   app.use('/posts', postRoutes(db, opts.previewLink ?? fetchLinkPreview));
   app.use('/search', searchRoutes(db));
@@ -88,11 +91,12 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/insights', insightRoutes(db));
   app.use('/days', dayRoutes(db));
   app.use('/famebox', fameboxRoutes(db));
-  app.use('/contests', contestRoutes(db));
+  app.use('/contests', contestRoutes(db, !!opts.beta));
   app.use('/snapstars', snapstarRoutes(db));
-  app.use('/wallet', walletRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
-  app.use('/admin/wallet', walletAdminRoutes(db));
-  app.use('/admin', adminRoutes(db, opts.uploadDir));
+  app.use('/wallet', walletRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp, beta: !!opts.beta }));
+  app.use('/admin/wallet', walletAdminRoutes(db, !!opts.beta));
+  app.use('/admin/invitations', invitationAdminRoutes(db));
+  app.use('/admin', adminRoutes(db, opts.uploadDir, !!opts.beta));
   app.use('/reports', reportRoutes(db, opts.uploadDir));
   app.use('/feedback', feedbackRoutes(db));
   app.use('/uploads', uploadRoutes(db, opts.uploadDir));

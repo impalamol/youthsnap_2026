@@ -9,7 +9,7 @@ const state = async (a: User, b: User) => (await call('GET', `/users/${b.snapnam
 const notes = async (u: User) =>
   (await call('GET', '/notifications', undefined, u.token)).body.notifications.map((n: { type: string }) => n.type);
 
-test('both people have to say yes to be B-Buddies', async () => {
+test('both people have to say yes to be Best Buddies', async () => {
   const [a, b] = [await register('Asha'), await register('Bina')];
   assert.equal((await add(a, b)).body.state, 'sent');
   assert.equal((await add(a, b)).body.state, 'sent'); // asking twice can't accept for the other person
@@ -33,7 +33,7 @@ test('requests follow blocks and teen safety, and a block ends the friendship', 
   assert.equal((await add(a, b)).status, 403);
 });
 
-test('a new photo is told to followers, only B-Buddies, or nobody', async () => {
+test('a new photo is told to followers, only Best Buddies, or nobody', async () => {
   const [a, fan, pal] = [await register('Asha'), await register('Fan'), await register('Pal')];
   for (const u of [fan, pal]) await call('POST', `/users/${a.snapname}/follow`, {}, u.token);
   await add(a, pal);

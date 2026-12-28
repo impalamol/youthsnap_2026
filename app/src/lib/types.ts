@@ -72,7 +72,7 @@ export interface Profile extends Author {
   isMuted: boolean;
   followRequested: boolean;
   professional: Professional | null;
-  /** B-Buddy state: `received` means they asked and are waiting for your answer. */
+  /** Best Buddy state: `received` means they asked and are waiting for your answer. */
   buddy: 'none' | 'sent' | 'received' | 'buddies';
 }
 
@@ -96,6 +96,8 @@ export interface Contest {
   startsAt: string;
   endsAt: string;
   live: boolean;
+  /** During the first test. */
+  prizesOff: boolean;
   prize: string | null;
   /** Who gives the prize. Always say that it is sponsored. */
   sponsor: string | null;
@@ -163,7 +165,7 @@ export interface Post {
   myReaction: -1 | 0 | 1;
   views: number | null;
   commentCount: number;
-  /** Times it was sent in Telepathy. */
+  /** Times it was sent in chats. */
   shareCount: number;
   reshareCount: number;
   reshared: boolean;
@@ -369,5 +371,7 @@ export interface Wallet {
   last: WalletEntry | null;
   waiting: { payout: number; to: string; createdAt: string } | null;
   isAdult: boolean;
+  /** During the first test nobody can take money out. */
+  withdrawalsOff: boolean;
   rules: { feePercent: number; gstPercent: number; min: number; max: number };
 }

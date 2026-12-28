@@ -10,8 +10,6 @@ import { passwordStrength } from '@/lib/format';
 import { INFO_PAGES } from '@/lib/info-pages';
 import type { Gender } from '@/lib/types';
 
-const MIN_AGE = 13;
-
 /** Accepts DD-MM-YYYY (the format Indian users expect) and returns YYYY-MM-DD, or null. */
 function parseDob(input: string): string | null {
   const m = input.trim().match(/^(\d{1,2})[-/. ](\d{1,2})[-/. ](\d{4})$/);
@@ -32,7 +30,9 @@ function ageFrom(iso: string) {
 
 export default function SignupScreen() {
   const t = useTheme();
-  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', mobile: '', snapname: '', password: '', dob: '' });
+  const [form, setForm] = useState({ firstName: '', lastName: '', email: '', mobile: '', snapname: '', password: '', dob: '', invitation: '' });
+  // What the server asks for. During the first test: an invitation, and being 18.
+  const [rules, setRules] = useState({ inviteOnly: false, minAge: 13 });
   const [gender, setGender] = useState<Gender | null>(null);
   const [step, setStep] = useState<1 | 2>(1);
   const [accept, setAccept] = useState(false);
@@ -41,6 +41,10 @@ export default function SignupScreen() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+
+  useEffect(() => {
+    get<typeof rules>('/auth/start').then(setRules).catch(() => {});
+  }, []);
 
   // Spec: "show a few auto-generated snapnames using the user's first and last name".
   useEffect(() => {
@@ -70,16 +74,26 @@ export default function SignupScreen() {
   }, [snapname]);
 
   const dobIso = parseDob(form.dob);
-  const tooYoung = dobIso !== null && ageFrom(dobIso) < MIN_AGE;
+  const tooYoung = dobIso !== null && ageFrom(dobIso) < rules.minAge;
   const strength = passwordStrength(form.password);
   const strengthColors = [t.danger, t.danger, '#F2A13A', t.success, t.success];
 
-  const next = () => {
+  const next = async () => {
     setError(null);
     if (!dobIso) return setError('Enter your date of birth as DD-MM-YYYY.');
-    if (tooYoung) return setError(`You must be at least ${MIN_AGE} years old to join YouthSnap.`);
+    if (tooYoung) return setError(`You must be at least ${rules.minAge} years old to join YouthSnap.`);
     if (!/^\S+@\S+\.\S+$/.test(form.email.trim())) return setError('Enter a valid email address.');
     if (form.password.length < 8 || !/[A-Za-z]/.test(form.password) || !/[0-9]/.test(form.password)) return setError('Your password needs at least 8 characters with a letter and a number.');
+    if (rules.inviteOnly) {
+      setLoading(true);
+      try {
+        await post('/auth/invitation', { code: form.invitation });
+      } catch (e) {
+        return setError(e instanceof Error ? e.message : 'Could not check your invitation. Please try again.');
+      } finally {
+        setLoading(false);
+      }
+    }
     setStep(2);
   };
 
@@ -100,7 +114,7 @@ export default function SignupScreen() {
       router.push({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.mobile } });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Sign up failed.';
-      if (/email|mobile|password/i.test(message)) setStep(1); // where it can be corrected
+      if (/email|mobile|password|invitation/i.test(message)) setStep(1); // where it can be corrected
       setError(message);
     } finally {
       setLoading(false);
@@ -110,12 +124,12 @@ export default function SignupScreen() {
   return (
     <AuthShell
       title={step === 1 ? 'Join YouthSnap' : 'Make it yours'}
-      subtitle={step === 1 ? 'Step 1 of 2. You must be 13 or older.' : 'Step 2 of 2. How others will find you.'}
+      subtitle={step === 1 ? `Step 1 of 2. You must be ${rules.minAge} or older.` : 'Step 2 of 2. How others will find you.'}
       footer={
         <>
           <ErrorBanner message={error} />
           {step === 1 ? (
-            <Button title="Continue" onPress={next} disabled={!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.mobile.trim() || !form.dob || !form.password || tooYoung} />
+            <Button title="Continue" onPress={next} loading={loading} disabled={(rules.inviteOnly && !form.invitation.trim()) || !form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.mobile.trim() || !form.dob || !form.password || tooYoung} />
           ) : (
             <>
               <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !snapname} />
@@ -126,6 +140,7 @@ export default function SignupScreen() {
       }>
       {step === 1 ? (
         <>
+      {rules.inviteOnly && <Field label="Invitation code" value={form.invitation} onChangeText={set('invitation')} autoCapitalize="characters" autoCorrect={false} placeholder="ABCD-EFGH" hint="YouthSnap is open to invited people first." />}
       <View style={styles.row}>
         <View style={{ flex: 1 }}>
           <Field label="First name" value={form.firstName} onChangeText={set('firstName')} autoComplete="given-name" />
@@ -142,7 +157,7 @@ export default function SignupScreen() {
         onChangeText={set('dob')}
         placeholder="DD-MM-YYYY"
         keyboardType="numbers-and-punctuation"
-        error={tooYoung ? `Sorry — YouthSnap is for people aged ${MIN_AGE} and above.` : null}
+        error={tooYoung ? rules.inviteOnly ? `This first test is for people of ${rules.minAge} and older.` : `Sorry — YouthSnap is for people aged ${rules.minAge} and above.` : null}
       />
       <Field
         label="Password"

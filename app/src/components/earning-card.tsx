@@ -15,7 +15,7 @@ const FACE = 46;
 export function EarningCard({ wallet: w }: { wallet: Wallet }) {
   const t = useTheme();
   const balance = useCountUp(w.balance);
-  const canWithdraw = w.isAdult && !w.waiting && w.balance >= w.rules.min;
+  const canWithdraw = !w.withdrawalsOff && w.isAdult && !w.waiting && w.balance >= w.rules.min;
   return (
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <View style={[styles.panel, w.people.length > 0 && { paddingBottom: FACE / 2 + 18 }]}>
@@ -61,7 +61,9 @@ export function EarningCard({ wallet: w }: { wallet: Wallet }) {
         {w.waiting
           ? `${rupees(w.waiting.payout)} is on its way to ${w.waiting.to}`
           : !w.isAdult
-            ? 'You can withdraw money from the age of 18.'
+            ? 'You can earn and withdraw money from the age of 18.'
+            : w.withdrawalsOff
+            ? 'You can withdraw after the first test of YouthSnap. Your balance is kept.'
             : w.balance < w.rules.min
               ? `You can withdraw once you have ${rupees(w.rules.min)}.`
               : `${w.rules.feePercent}% platform fee + GST is taken off when you withdraw.`}

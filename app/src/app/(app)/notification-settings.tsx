@@ -44,7 +44,7 @@ export default function NotificationSettingsScreen() {
         {GROUPS.map(([group, label, description]) => (
           <ToggleRow key={group} label={label} description={description} value={!muted.includes(group)} onChange={(on) => toggle(group, on)} />
         ))}
-        <AppText variant="caption">Follow and B-Buddy requests, reminders, new logins and badges you win always arrive.</AppText>
+        <AppText variant="caption">Follow and Best Buddy requests, reminders, new logins and badges you win always arrive.</AppText>
       </Column>
     </ScrollView>
   );

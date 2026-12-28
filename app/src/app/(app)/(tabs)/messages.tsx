@@ -56,7 +56,7 @@ function StartChat() {
   );
 }
 
-/** Telepathy inbox. */
+/** Inbox. */
 export default function InboxScreen() {
   const t = useTheme();
   const [items, setItems] = useState<ConversationSummary[] | null>(null);

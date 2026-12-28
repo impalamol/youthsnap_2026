@@ -98,8 +98,11 @@ test('a withdrawal leaves the balance at once and is paid or returned one time',
 });
 
 test('withdrawing starts at 18, and the password can’t be guessed', async () => {
-  const [teen, asha] = [await register('Tara', yearsAgo(15)), await register('Asha')];
+  const [teen, asha] = [await register('Tara'), await register('Asha')];
   for (const u of [teen, asha]) addEntry(db, { userId: idOf(u), kind: 'reward', amount: 500_00, ref: `s${u.snapname}` });
+  // Money from before the rule that nobody under 18 earns.
+  db.prepare('UPDATE users SET dob = ? WHERE id = ?').run(yearsAgo(15), idOf(teen));
+  assert.throws(() => addEntry(db, { userId: idOf(teen), kind: 'reward', amount: 100_00, ref: 'teen' }), /under 18/);
   assert.equal((await withdraw(teen, 200_00)).status, 403);
   assert.equal((await wallet(teen)).isAdult, false);
   for (let i = 0; i < 5; i++) assert.equal((await withdraw(asha, 200_00, { password: 'guess' })).status, 400);

@@ -39,10 +39,10 @@ const EMPTY = {
 } as const;
 
 const BUDDY_ACTION: Record<Profile['buddy'], string> = {
-  none: 'Add as B-Buddy',
-  sent: 'Take back B-Buddy request',
-  received: 'Accept B-Buddy request',
-  buddies: 'Remove from B-Buddies',
+  none: 'Add as Best Buddy',
+  sent: 'Take back Best Buddy request',
+  received: 'Accept Best Buddy request',
+  buddies: 'Remove from Best Buddies',
 };
 
 export function ProfileView({ snapname, actions }: { snapname: string; actions?: ReactNode }) {
@@ -98,7 +98,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
     !profile.isMe && profile.mood && MOODS[profile.mood] && `${MOODS[profile.mood].emoji} ${MOODS[profile.mood].label}`,
     profile.professional?.category,
     profile.isStar && 'SnapStar',
-    profile.buddy === 'buddies' && '💛 B-Buddy',
+    profile.buddy === 'buddies' && '💛 Best Buddy',
   ]
     .filter(Boolean)
     .join(' · ');
@@ -205,7 +205,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           ...(profile.buddy !== 'none' || profile.canMessage
             ? [{ label: BUDDY_ACTION[profile.buddy], icon: 'hand-heart' as const, onPress: () => changeBuddy(profile.buddy === 'none' || profile.buddy === 'received') }]
             : []),
-          ...(profile.buddy === 'received' ? [{ label: 'Delete B-Buddy request', icon: 'x-circle' as const, onPress: () => changeBuddy(false) }] : []),
+          ...(profile.buddy === 'received' ? [{ label: 'Delete Best Buddy request', icon: 'x-circle' as const, onPress: () => changeBuddy(false) }] : []),
           {
             label: profile.isMuted ? `Unmute @${snapname}` : `Mute @${snapname}`,
             icon: profile.isMuted ? 'speaker-high' : 'speaker-slash',

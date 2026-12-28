@@ -30,7 +30,7 @@ const iso = (time: string) => `${time.replace(' ', 'T')}Z`;
 const SHOWN_PHOTOS = 8;
 
 /** Miss / Mr. Nation and Miss / Mr. World. The most followed people are in it, everyone votes. */
-export function contestRoutes(db: DB): Router {
+export function contestRoutes(db: DB, beta = false): Router {
   const r = Router();
   r.use(requireAuth);
 
@@ -77,8 +77,10 @@ export function contestRoutes(db: DB): Router {
     startsAt: iso(c.starts_at),
     endsAt: iso(c.ends_at),
     live: !!c.live,
-    prize: c.prize,
-    sponsor: c.sponsor,
+    // No prizes during the first test.
+    prizesOff: beta,
+    prize: beta ? null : c.prize,
+    sponsor: beta ? null : c.sponsor,
     maxPhotos: MAX_PHOTOS,
     winners: c.closed ? winners(me(req), c.id) : [],
   });

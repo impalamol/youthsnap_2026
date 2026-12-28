@@ -1,4 +1,5 @@
 import type { DB } from './db.ts';
+import { HttpError, ageOn } from './lib.ts';
 
 /*
  * Money people earn. Every amount is in paise (1 rupee = 100), so nothing is lost by rounding. The balance is never
@@ -32,8 +33,12 @@ export interface NewEntry {
   ref: string;
 }
 
+/** Owner's decision: no money for children. What somebody got before that waits until they are 18. */
+export const mayEarn = (db: DB, userId: number) => ageOn((db.prepare('SELECT dob FROM users WHERE id = ?').get(userId) as { dob: string }).dob) >= 18;
+
 /** Adds one line. False when this event was already counted. Gifts may only come from a confirmed payment. */
 export function addEntry(db: DB, e: NewEntry): boolean {
+  if ((e.kind === 'gift' || e.kind === 'reward') && !mayEarn(db, e.userId)) throw new HttpError(403, 'People under 18 can’t earn money on YouthSnap.');
   if (!Number.isSafeInteger(e.amount) || e.amount === 0 || e.amount < 0 !== (e.kind === 'withdrawal')) throw new Error('Wrong amount');
   const { changes } = db
     .prepare('INSERT INTO wallet_entries (user_id, kind, amount, from_id, note, ref) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (ref) DO NOTHING')

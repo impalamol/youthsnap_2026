@@ -65,6 +65,8 @@ export const authLimits = () => ({
   changePassword: new Limiter(10, 15 * MINUTE),
   /** New accounts from one network. Mistakes in the form don't count. */
   signupNetwork: new Limiter(500, 60 * MINUTE),
+  /** Wrong invitation codes from one network. */
+  wrongInvitation: new Limiter(100, 60 * MINUTE),
   /** "Already registered" answers for one network, so nobody can test long lists of numbers. */
   signupTaken: new Limiter(300, 60 * MINUTE),
 });

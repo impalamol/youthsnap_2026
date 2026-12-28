@@ -12,7 +12,7 @@ import { get, post as apiPost } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import type { Author, Post } from '@/lib/types';
 
-/** Send a post to people in Telepathy, or outside the app. */
+/** Send a post to people in a chat, or outside the app. */
 export default function ShareScreen() {
   const t = useTheme();
   const { id } = useLocalSearchParams<{ id: string }>();

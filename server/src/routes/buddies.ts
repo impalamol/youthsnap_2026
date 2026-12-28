@@ -23,11 +23,11 @@ export function removeBuddy(db: DB, a: number, b: number) {
   db.prepare("DELETE FROM notifications WHERE type = 'buddy_request' AND ((user_id = ?1 AND actor_id = ?2) OR (user_id = ?2 AND actor_id = ?1))").run(a, b);
 }
 
-/** Ids of a person's B-Buddies. Binds the person as ?1. */
+/** Ids of a person's Best Buddies. Binds the person as ?1. */
 export const BUDDY_IDS = `SELECT target_id FROM buddies WHERE requester_id = ?1 AND accepted = 1
   UNION SELECT requester_id FROM buddies WHERE target_id = ?1 AND accepted = 1`;
 
-/** B-Buddies: close friends who both said yes. */
+/** Best Buddies: close friends who both said yes. */
 export function buddyRoutes(db: DB) {
   const r = Router();
   r.use(requireAuth);
@@ -48,16 +48,16 @@ export function buddyRoutes(db: DB) {
     return user;
   };
 
-  /** Asks someone to be a B-Buddy, or accepts if they already asked. */
+  /** Asks someone to be a Best Buddy, or accepts if they already asked. */
   r.post('/:snapname', (req, res) => {
     const other = find(req);
     const self = db.prepare('SELECT * FROM users WHERE id = ?').get(me(req)) as unknown as UserRow;
     // A request reaches the person directly, so it follows the messaging rules (blocks, teen safety).
-    if (messagingBlockReason(db, self, other) !== null) throw new HttpError(403, `You can’t add @${other.snapname} as a B-Buddy.`);
+    if (messagingBlockReason(db, self, other) !== null) throw new HttpError(403, `You can’t add @${other.snapname} as a Best Buddy.`);
     const state = buddyState(db, self.id, other.id);
     if (state === 'none' || state === 'received') {
       const { n } = db.prepare('SELECT COUNT(*) n FROM buddies WHERE requester_id = ?1 OR (target_id = ?1 AND accepted = 1)').get(self.id) as { n: number };
-      if (n >= MAX_BUDDIES) throw new HttpError(400, `You can have up to ${MAX_BUDDIES} B-Buddies.`);
+      if (n >= MAX_BUDDIES) throw new HttpError(400, `You can have up to ${MAX_BUDDIES} Best Buddies.`);
       tx(db, () => {
         if (state === 'none') {
           db.prepare('INSERT INTO buddies (requester_id, target_id) VALUES (?, ?)').run(self.id, other.id);
@@ -71,7 +71,7 @@ export function buddyRoutes(db: DB) {
     res.json({ state: buddyState(db, self.id, other.id) });
   });
 
-  /** Removes a B-Buddy, takes back a request or declines one. The other person isn't told. */
+  /** Removes a Best Buddy, takes back a request or declines one. The other person isn't told. */
   r.delete('/:snapname', (req, res) => {
     removeBuddy(db, me(req), find(req).id);
     res.json({ state: 'none' });
