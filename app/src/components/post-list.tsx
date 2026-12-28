@@ -1,6 +1,7 @@
 import { Link } from 'expo-router';
-import { useEffect, useState, type ReactElement } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { useIsFocused } from 'expo-router/react-navigation';
+import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
 import { PostCard } from '@/components/post-card';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
@@ -13,26 +14,53 @@ import type { usePosts } from '@/lib/use-posts';
 /** Spec: user & page suggestions appear after every 15 posts on the SnapLine and profiles. */
 const SUGGESTION_INTERVAL = 15;
 
+const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
+
 type Row = { type: 'post'; index: number } | { type: 'suggestions'; key: string };
 
 export function PostList({
   feed,
   header,
   empty,
+  autoScroll = null,
 }: {
   feed: ReturnType<typeof usePosts>;
   header?: ReactElement;
   empty?: ReactElement;
+  /** Auto Scroller: seconds per post, or null when it's off. */
+  autoScroll?: number | null;
 }) {
   const t = useTheme();
+  const list = useRef<FlatList<Row>>(null);
+  const firstVisible = useRef(0);
+  const focused = useIsFocused();
+  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<Row>[] }) => {
+    if (viewableItems.length) firstVisible.current = Math.min(...viewableItems.map((v) => v.index ?? 0));
+  }, []);
   const rows: Row[] = [];
   feed.posts.forEach((_, index) => {
     rows.push({ type: 'post', index });
     if ((index + 1) % SUGGESTION_INTERVAL === 0) rows.push({ type: 'suggestions', key: `s${index}` });
   });
 
+  const count = rows.length;
+  useEffect(() => {
+    if (!autoScroll || !focused || !count) return;
+    const go = (index: number) => {
+      if (index < count) list.current?.scrollToIndex({ index, animated: true });
+    };
+    go(firstVisible.current);
+    // Counts from the post on screen, so scrolling by hand in between works too.
+    const timer = setInterval(() => go(firstVisible.current + 1), autoScroll * 1000);
+    return () => clearInterval(timer);
+  }, [autoScroll, focused, count]);
+
   return (
     <FlatList
+      ref={list}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={VIEWABILITY}
+      onScrollToIndexFailed={({ averageItemLength, index }) => list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })}
       data={rows}
       keyExtractor={(r) => (r.type === 'post' ? `p${feed.posts[r.index].id}` : r.key)}
       renderItem={({ item }) => (

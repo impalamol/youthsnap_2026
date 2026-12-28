@@ -2,6 +2,8 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
+import type { LinkPreviewer } from '../link-preview.ts';
+import { Limiter } from '../limits.ts';
 import { setPostTags, tagsSchema } from '../tags.ts';
 import {
   CAN_OPEN_POST,
@@ -75,9 +77,21 @@ const commentSchema = z.object({
   parentId: z.number().int().optional(),
 });
 
-export function postRoutes(db: DB) {
+export function postRoutes(db: DB, previewLink: LinkPreviewer) {
   const r = Router();
   r.use(requireAuth);
+  const previews = new Limiter(30, 60 * 60_000);
+
+  /** Looks the link up after the post is saved, so a slow website doesn't hold up posting. */
+  const addPreview = async (postId: number, userId: number, url: string) => {
+    try {
+      previews.use(String(userId));
+      const preview = await previewLink(url);
+      if (preview) db.prepare('UPDATE posts SET link_title = ?, link_description = ? WHERE id = ?').run(preview.title, preview.description, postId);
+    } catch {
+      // The post is fine without a preview.
+    }
+  };
   const getUser = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow;
 
   const getRow = (req: Request) => {
@@ -197,6 +211,7 @@ export function postRoutes(db: DB) {
       if (challenge) notify(db, challenge.author_id, me(req), 'challenge_entry', challenge.id);
       return Number(lastInsertRowid);
     });
+    if (input.kind === 'link') void addPreview(id, me(req), input.linkUrl!);
     res.status(201).json({ post: loadPost(db, me(req), id) });
   });
 

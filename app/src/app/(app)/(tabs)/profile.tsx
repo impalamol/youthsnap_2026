@@ -17,7 +17,7 @@ export default function MyProfileScreen() {
   const [menu, setMenu] = useState(false);
   const [timerSetup, setTimerSetup] = useState(false);
   // Remount the profile when edits change what it shows.
-  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}|${me.isPrivate}`;
+  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}|${me.isPrivate}|${me.coverUrls}`;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top', 'left', 'right']}>

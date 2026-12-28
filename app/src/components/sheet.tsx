@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, PropsWithChildren } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui';
@@ -25,32 +25,35 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
-        <Pressable
-          style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + Spacing.three }]}
-          onPress={(e) => e.stopPropagation()}>
-          <View style={[styles.handle, { backgroundColor: t.border }]} />
-          {title && (
-            <AppText variant="heading" style={{ marginBottom: Spacing.two }}>
-              {title}
-            </AppText>
-          )}
-          {children}
-          {actions?.map((a) => (
-            <Pressable
-              key={a.label}
-              accessibilityRole="button"
-              onPress={() => {
-                onClose();
-                a.onPress();
-              }}
-              style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }]}>
-              <Ionicons name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
-              <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
-            </Pressable>
-          ))}
+      {/* Keeps text fields in a sheet above the keyboard. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+        <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
+          <Pressable
+            style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + Spacing.three }]}
+            onPress={(e) => e.stopPropagation()}>
+            <View style={[styles.handle, { backgroundColor: t.border }]} />
+            {title && (
+              <AppText variant="heading" style={{ marginBottom: Spacing.two }}>
+                {title}
+              </AppText>
+            )}
+            {children}
+            {actions?.map((a) => (
+              <Pressable
+                key={a.label}
+                accessibilityRole="button"
+                onPress={() => {
+                  onClose();
+                  a.onPress();
+                }}
+                style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }]}>
+                <Ionicons name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
+                <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
+              </Pressable>
+            ))}
+          </Pressable>
         </Pressable>
-      </Pressable>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

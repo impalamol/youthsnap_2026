@@ -4,6 +4,8 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { AutoScrollBar, AutoScroller } from '@/components/auto-scroller';
+import { NicknamePrompt } from '@/components/nickname-prompt';
 import { PostList, Suggestions } from '@/components/post-list';
 import { StoriesTray } from '@/components/stories-tray';
 import { AppText, Button, Chip, Column, EmptyState } from '@/components/ui';
@@ -16,6 +18,7 @@ export default function SnapLineScreen() {
   const [scope, setScope] = useState<'following' | 'discover'>('following');
   const [unread, setUnread] = useState(0);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [autoScroll, setAutoScroll] = useState<number | null>(null);
   const feed = usePosts(`/posts/feed?scope=${scope}`);
 
   useFocusEffect(
@@ -47,12 +50,15 @@ export default function SnapLineScreen() {
       </Column>
       <PostList
         feed={feed}
+        autoScroll={autoScroll}
         header={
           <View>
             <StoriesTray />
             <View style={styles.tabs}>
               <Chip label="Following" selected={scope === 'following'} onPress={() => setScope('following')} />
               <Chip label="Discover" selected={scope === 'discover'} onPress={() => setScope('discover')} />
+              <View style={{ flex: 1 }} />
+              <AutoScroller seconds={autoScroll} onChange={setAutoScroll} />
             </View>
           </View>
         }
@@ -68,6 +74,8 @@ export default function SnapLineScreen() {
           </View>
         }
       />
+      {autoScroll !== null && <AutoScrollBar seconds={autoScroll} onStop={() => setAutoScroll(null)} />}
+      <NicknamePrompt />
     </SafeAreaView>
   );
 }

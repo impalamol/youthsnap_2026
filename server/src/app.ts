@@ -5,6 +5,7 @@ import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
+import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { authRoutes } from './routes/auth.ts';
 import { challengeRoutes } from './routes/challenges.ts';
 import { messageRoutes } from './routes/messages.ts';
@@ -18,6 +19,7 @@ export interface AppOptions {
   uploadDir: string;
   exposeDevOtp?: boolean;
   sendOtp?: OtpSender;
+  previewLink?: LinkPreviewer;
   /** Number of reverse proxies in front of the API, so limits see the caller's real address. */
   trustProxy?: number;
 }
@@ -35,7 +37,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
   app.use('/users', userRoutes(db, opts.uploadDir));
-  app.use('/posts', postRoutes(db));
+  app.use('/posts', postRoutes(db, opts.previewLink ?? fetchLinkPreview));
   app.use('/search', searchRoutes(db));
   app.use('/discussions', discussionRoutes(db));
   app.use('/notifications', notificationRoutes(db));

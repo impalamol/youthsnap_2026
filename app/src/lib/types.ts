@@ -19,6 +19,9 @@ export interface Me extends Author {
   isAdmin: boolean;
   isPrivate: boolean;
   hiddenWords: string[];
+  coverUrls: string[];
+  /** True until the first-login nickname question is answered or skipped. */
+  askNickname: boolean;
   tagPermission: 'everyone' | 'following' | 'nobody';
 }
 
@@ -26,6 +29,8 @@ export interface Profile extends Author {
   id: number;
   bio: string | null;
   joinedAt: string;
+  /** Up to 4 cover photos. */
+  coverUrls: string[];
   followers: number;
   following: number;
   posts: number;
@@ -76,6 +81,7 @@ export interface Post {
   mediaUrl: string | null;
   photos: PostPhoto[];
   linkUrl: string | null;
+  linkPreview: { title: string; description: string } | null;
   tags: PostTag[];
   /** Video length for reels. */
   durationMs: number | null;
@@ -93,6 +99,8 @@ export interface Post {
   myReaction: -1 | 0 | 1;
   views: number | null;
   commentCount: number;
+  /** Times it was sent in Telepathy. */
+  shareCount: number;
   likedByFollowing: string[];
   savedIn: string | null;
   controls: PostControls;

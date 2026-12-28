@@ -167,9 +167,26 @@ export function PostCard({
             onPress={() => Linking.openURL(post.linkUrl!)}
             style={[styles.link, { backgroundColor: t.surface, borderColor: t.border }]}>
             <Ionicons name="link" size={18} color={t.primary} />
-            <AppText variant="small" numberOfLines={1} style={{ flex: 1 }}>
-              {post.linkUrl}
-            </AppText>
+            {post.linkPreview ? (
+              <View style={{ flex: 1, gap: 2 }}>
+                {/* The real website is always shown, because a page can put anything in its title. */}
+                <AppText variant="caption" numberOfLines={1}>
+                  {new URL(post.linkUrl).hostname}
+                </AppText>
+                <AppText variant="label" numberOfLines={2}>
+                  {post.linkPreview.title}
+                </AppText>
+                {post.linkPreview.description ? (
+                  <AppText variant="small" color="textSecondary" numberOfLines={2}>
+                    {post.linkPreview.description}
+                  </AppText>
+                ) : null}
+              </View>
+            ) : (
+              <AppText variant="small" numberOfLines={1} style={{ flex: 1 }}>
+                {post.linkUrl}
+              </AppText>
+            )}
           </Pressable>
         )}
       </Pressable>
@@ -201,7 +218,7 @@ export function PostCard({
         {post.controls.comments && (
           <BarButton icon="chatbubble-outline" color={t.textSecondary} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
         )}
-        {post.controls.share && <BarButton icon="paper-plane-outline" color={t.textSecondary} onPress={share} accessibilityLabel="Share" />}
+        {post.controls.share && <BarButton icon="paper-plane-outline" color={t.textSecondary} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
         <View style={{ flex: 1 }} />
         {post.views !== null && (
           <View style={styles.views}>

@@ -16,6 +16,9 @@ const updateSchema = z.object({
   avatarUrl: z.string().max(500).regex(UPLOAD_PATH).nullable().optional(),
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
   isPrivate: z.boolean().optional(),
+  coverUrls: z.array(z.string().max(500).regex(UPLOAD_PATH)).max(4, 'You can use up to 4 cover photos.').optional(),
+  /** The nickname question was answered or skipped. */
+  nicknameAsked: z.literal(true).optional(),
   tagPermission: z.enum(TAG_PERMISSIONS).optional(),
   hiddenWords: z.array(z.string().trim().min(1).max(40)).max(100, 'You can hide up to 100 words.').optional(),
 });
@@ -83,6 +86,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       avatar_url: input.avatarUrl,
       activity_status: input.activityStatus,
       tag_permission: input.tagPermission,
+      cover_urls: input.coverUrls && JSON.stringify(input.coverUrls),
     };
     const entries = Object.entries(columns).filter(([, v]) => v !== undefined) as [string, string | null][];
     if (entries.length) {
@@ -98,6 +102,7 @@ export function userRoutes(db: DB, uploadDir: string) {
         if (!input.isPrivate) for (const user of requesters(req)) acceptRequest(user.id, me(req));
       });
     }
+    if (input.nicknameAsked) db.prepare('UPDATE users SET nickname_asked = 1 WHERE id = ?').run(me(req));
     if (input.hiddenWords) {
       const words = [...new Set(input.hiddenWords.map((w) => w.toLowerCase()))];
       tx(db, () => {
@@ -124,7 +129,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       deleteTries.add(String(me(req)));
       throw new HttpError(400, 'Wrong password.');
     }
-    const files = new Set<string>();
+    const files = new Set<string>(JSON.parse(getMe(req).cover_urls) as string[]);
     for (const [table, column, owner] of UPLOAD_COLUMNS) {
       const rows = db.prepare(`SELECT ${column} url FROM ${table} WHERE ${owner} AND ${column} IS NOT NULL`).all(me(req)) as { url: string }[];
       for (const { url } of rows) files.add(url);
@@ -136,7 +141,9 @@ export function userRoutes(db: DB, uploadDir: string) {
     });
     for (const url of files) {
       // Someone else's post can point at the same file, so only unused files are removed.
-      const used = UPLOAD_COLUMNS.some(([table, column]) => db.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`).get(url));
+      const used =
+        UPLOAD_COLUMNS.some(([table, column]) => db.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`).get(url)) ||
+        db.prepare('SELECT 1 FROM users, json_each(users.cover_urls) c WHERE c.value = ? LIMIT 1').get(url);
       if (!used && UPLOAD_PATH.test(url)) rmSync(join(uploadDir, basename(url)), { force: true });
     }
     res.status(204).end();

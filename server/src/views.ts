@@ -20,6 +20,8 @@ export interface UserRow {
   is_admin: number;
   is_private: number;
   hidden_words: string;
+  cover_urls: string;
+  nickname_asked: number;
   tag_permission: 'everyone' | 'following' | 'nobody';
   created_at: string;
 }
@@ -32,6 +34,8 @@ export interface PostRow {
   title: string | null;
   media_url: string | null;
   link_url: string | null;
+  link_title: string | null;
+  link_description: string | null;
   duration_ms: number | null;
   format: string | null;
   challenge_id: number | null;
@@ -94,6 +98,9 @@ export function selfView(u: UserRow) {
     isPrivate: !!u.is_private,
     hiddenWords: JSON.parse(u.hidden_words) as string[],
     tagPermission: tagPermission(u),
+    coverUrls: JSON.parse(u.cover_urls) as string[],
+    /** Spec: ask for a nickname once, after the first login. */
+    askNickname: !u.nickname && !u.nickname_asked,
     minAge: MIN_AGE,
   };
 }
@@ -111,6 +118,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
     ...authorView(u),
     bio: u.bio,
     joinedAt: u.created_at,
+    coverUrls: JSON.parse(u.cover_urls) as string[],
     followers: count('SELECT COUNT(*) n FROM follows WHERE followee_id = ?'),
     following: count('SELECT COUNT(*) n FROM follows WHERE follower_id = ?'),
     posts: count('SELECT COUNT(*) n FROM posts WHERE author_id = ? AND archived_at IS NULL'),
@@ -193,6 +201,7 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
   const comments = db
     .prepare(`SELECT COUNT(*) n FROM comments c WHERE c.post_id = ? AND ${PRIVATE_COMMENT_FILTER}`)
     .get(p.id, viewerId) as { n: number };
+  const shares = db.prepare('SELECT COUNT(*) n FROM messages WHERE post_id = ?').get(p.id) as { n: number };
   const saved = db.prepare('SELECT category FROM saved_posts WHERE user_id = ? AND post_id = ?').get(viewerId, p.id) as
     | { category: string }
     | undefined;
@@ -229,6 +238,7 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
     mediaUrl: p.media_url,
     photos: photos.map((x) => ({ url: x.url, aspect: x.aspect })),
     linkUrl: p.link_url,
+    linkPreview: p.link_title ? { title: p.link_title, description: p.link_description ?? '' } : null,
     tags: tags.map((u) => ({ user: authorView(u), isPrivate: !!u.tag_private, isMe: u.id === viewerId })),
     durationMs: p.duration_ms,
     format: p.format,
@@ -244,6 +254,7 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
     myReaction: mine?.value ?? 0,
     views: p.allow_views || isAuthor ? p.view_count : null,
     commentCount: comments.n,
+    shareCount: shares.n,
     likedByFollowing: likedByFollowing.map((r) => r.snapname),
     savedIn: saved?.category ?? null,
     controls: {

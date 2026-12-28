@@ -1,3 +1,5 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -5,13 +7,14 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
-import { Spacing } from '@/constants/theme';
-import { api, uploadMedia } from '@/lib/api';
+import { Spacing, useTheme } from '@/constants/theme';
+import { api, mediaUri, uploadMedia } from '@/lib/api';
 import { ACTIVITY_STATUSES } from '@/lib/format';
 import { useMe, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
 
 export default function EditProfileScreen() {
+  const t = useTheme();
   const me = useMe();
   const { setUser } = useSession();
   const [nickname, setNickname] = useState(me.nickname ?? '');
@@ -19,6 +22,7 @@ export default function EditProfileScreen() {
   const [bio, setBio] = useState(me.bio ?? '');
   const [status, setStatus] = useState(me.activityStatus);
   const [avatarUrl, setAvatarUrl] = useState(me.avatarUrl);
+  const [coverUrls, setCoverUrls] = useState(me.coverUrls);
   const [isPrivate, setIsPrivate] = useState(me.isPrivate);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -37,11 +41,26 @@ export default function EditProfileScreen() {
     }
   };
 
+  const addCover = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], allowsEditing: true, aspect: [4, 3], quality: 0.85 });
+    if (res.canceled) return;
+    setUploading(true);
+    setError(null);
+    try {
+      const { url } = await uploadMedia(res.assets[0]);
+      setCoverUrls((list) => [...list, url].slice(0, 4));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Upload failed.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
   const save = async () => {
     setSaving(true);
     setError(null);
     try {
-      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, isPrivate });
+      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate });
       setUser(res.user);
       router.back();
     } catch (e) {
@@ -61,6 +80,34 @@ export default function EditProfileScreen() {
               {uploading ? 'Uploading…' : 'Change profile photo'}
             </AppText>
           </Pressable>
+
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="label">Cover photos</AppText>
+            <View style={styles.covers}>
+              {coverUrls.map((url, i) => (
+                <Pressable
+                  key={url}
+                  onPress={() => setCoverUrls((list) => list.filter((x) => x !== url))}
+                  style={[styles.cover, { backgroundColor: t.surface }]}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove cover photo ${i + 1}`}>
+                  <Image source={{ uri: mediaUri(url) }} style={StyleSheet.absoluteFill} contentFit="cover" />
+                  <Ionicons name="close-circle" size={22} color="#fff" style={styles.removeCover} />
+                </Pressable>
+              ))}
+              {coverUrls.length < 4 && (
+                <Pressable
+                  onPress={addCover}
+                  disabled={uploading}
+                  style={[styles.cover, styles.addCover, { borderColor: t.border }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a cover photo">
+                  <Ionicons name="add" size={26} color={t.textSecondary} />
+                </Pressable>
+              )}
+            </View>
+            <AppText variant="caption">One photo fills the cover. With more, they show two at a time and change every 10 seconds.</AppText>
+          </View>
 
           <Field label="Nickname" value={nickname} onChangeText={setNickname} maxLength={40} hint="Shown on your SnapWall instead of your full name." />
           <Field
@@ -105,5 +152,9 @@ export default function EditProfileScreen() {
 }
 
 const styles = StyleSheet.create({
+  covers: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  cover: { width: 96, height: 72, borderRadius: 10, overflow: 'hidden' },
+  addCover: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
+  removeCover: { position: 'absolute', top: 4, right: 4 },
   statuses: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
 });

@@ -17,6 +17,7 @@ before(async () => {
     uploadDir: mkdtempSync(join(tmpdir(), 'ys-')),
     exposeDevOtp: true,
     sendOtp: () => {},
+    previewLink: async (url) => (url.includes('none') ? null : { title: `Title of ${url}`, description: 'About it' }), // no network in tests
   });
   const server = app.listen(0);
   await new Promise((r) => server.once('listening', r));

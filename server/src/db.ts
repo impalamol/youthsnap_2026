@@ -333,6 +333,13 @@ function migrate(db: DB) {
   if (!hasColumn('comments', 'hidden')) db.exec('ALTER TABLE comments ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
   // everyone | following (people they follow) | nobody
   if (!hasColumn('users', 'tag_permission')) db.exec("ALTER TABLE users ADD COLUMN tag_permission TEXT NOT NULL DEFAULT 'everyone'");
+  if (!hasColumn('users', 'cover_urls')) db.exec("ALTER TABLE users ADD COLUMN cover_urls TEXT NOT NULL DEFAULT '[]'"); // up to 4 photos
+  if (!hasColumn('users', 'nickname_asked')) db.exec('ALTER TABLE users ADD COLUMN nickname_asked INTEGER NOT NULL DEFAULT 0');
+  if (!hasColumn('posts', 'link_title')) {
+    db.exec('ALTER TABLE posts ADD COLUMN link_title TEXT');
+    db.exec('ALTER TABLE posts ADD COLUMN link_description TEXT');
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS messages_post ON messages(post_id) WHERE post_id IS NOT NULL');
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_private')) {
     db.exec('ALTER TABLE users ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0');

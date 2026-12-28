@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
 import { PostGrid } from '@/components/post-grid';
 import { PostList } from '@/components/post-list';
@@ -55,6 +56,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
 
   const header = (
     <View>
+      <CoverPhoto urls={profile.coverUrls} />
       <View style={styles.header}>
         <View style={styles.topRow}>
           <Avatar user={profile} size={84} />
