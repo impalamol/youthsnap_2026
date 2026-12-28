@@ -110,9 +110,9 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
   r.post('/withdraw/code', (req, res) => {
     if (opts.beta) throw new HttpError(403, LATER);
     const input = z
-      .object({ amount: z.number().int().positive(), to: destination, password: z.string().min(1, 'Enter your password.'), via: z.enum(['mobile', 'email']) })
+      .object({ amount: z.number().int().positive(), to: destination, password: z.string().min(1, 'Enter your password.') })
       .parse(req.body);
-    const user = db.prepare('SELECT dob, password_hash, email, mobile FROM users WHERE id = ?').get(me(req)) as { dob: string; password_hash: string; email: string; mobile: string };
+    const user = db.prepare('SELECT dob, password_hash, email FROM users WHERE id = ?').get(me(req)) as { dob: string; password_hash: string; email: string };
     if (ageOn(user.dob) < 18) throw new HttpError(403, 'You can withdraw money from the age of 18.');
     const key = String(me(req));
     passwordTries.check(key);
@@ -132,8 +132,8 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
       sha256(code),
       Date.now() + OTP_TTL_MS,
     );
-    opts.sendOtp({ [input.via]: user[input.via] }, code, 'withdraw');
-    const sentTo = input.via === 'mobile' ? `•••${user.mobile.slice(-4)}` : user.email.replace(/^(.{2}).*(@.*)$/, '$1•••$2');
+    opts.sendOtp({ email: user.email }, code, 'withdraw');
+    const sentTo = user.email.replace(/^(.{2}).*(@.*)$/, '$1•••$2');
     res.json({ sentTo, to: masked(input.to), ...split(input.amount), ...(opts.exposeDevOtp ? { devCode: code } : {}) });
   });
 

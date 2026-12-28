@@ -32,7 +32,6 @@ export default function WithdrawScreen() {
   const [account, setAccount] = useState('');
   const [accountAgain, setAccountAgain] = useState('');
   const [ifsc, setIfsc] = useState('');
-  const [via, setVia] = useState<'mobile' | 'email'>('mobile');
   const [sent, setSent] = useState<Sent | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
@@ -71,7 +70,7 @@ export default function WithdrawScreen() {
   const askCode = () =>
     run(async () => {
       const to = method === 'upi' ? { method, upi } : { method, name, account, ifsc };
-      setSent(await post<Sent>('/wallet/withdraw/code', { amount: paise, to, password, via }));
+      setSent(await post<Sent>('/wallet/withdraw/code', { amount: paise, to, password }));
       setCode('');
     });
   const confirm = () =>
@@ -98,7 +97,7 @@ export default function WithdrawScreen() {
               textContentType="oneTimeCode"
               placeholder="••••••"
               autoFocus
-              hint={`We sent a 6-digit code to ${sent.sentTo}. It is valid for 3 minutes. Never tell it to anyone.`}
+              hint={`We emailed a 6-digit code to ${sent.sentTo}. It is valid for 10 minutes. Never tell it to anyone.`}
             />
             {__DEV__ && sent.devCode ? <AppText variant="caption">Dev build: your code is {sent.devCode}</AppText> : null}
             <ErrorBanner message={error} />
@@ -144,13 +143,6 @@ export default function WithdrawScreen() {
             </>
           )}
           <Field label="Your YouthSnap password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoComplete="current-password" hint="So nobody else with your phone can take out your money." />
-          <View style={{ gap: Spacing.two }}>
-            <AppText variant="label">Send me a code by</AppText>
-            <View style={styles.choices}>
-              <Chip label="SMS" selected={via === 'mobile'} onPress={() => setVia('mobile')} />
-              <Chip label="Email" selected={via === 'email'} onPress={() => setVia('email')} />
-            </View>
-          </View>
         </Column>
       </ScrollView>
       <StickyFooter>

@@ -14,8 +14,8 @@ type User = Awaited<ReturnType<typeof register>>;
 const block = (by: User, whom: User) => call('POST', `/users/${whom.snapname}/block`, {}, by.token);
 
 test('a server for real people does not start without a way to send codes', () => {
-  assert.equal(otpSender(true), consoleOtpSender);
-  assert.throws(() => otpSender(false), /provider/);
+  assert.equal(otpSender(true, null), consoleOtpSender);
+  assert.throws(() => otpSender(false, null), /Email is not set up/);
 });
 
 test('the number of comments is the number you can read, whoever blocked whom', async () => {

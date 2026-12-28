@@ -30,8 +30,8 @@ npm run android   # Android emulator or the Expo Go app on your phone
 On a real phone, connect it to the same Wi-Fi as the PC and scan the QR code with Expo Go; the app finds the API by
 itself. To use another address, create `app/.env` with `EXPO_PUBLIC_API_URL=http://192.168.x.x:4000`.
 
-In development the API returns OTP codes in its responses (and the app shows them), because no SMS/email
-provider is connected yet. That switches off when `NODE_ENV=production`.
+In development the API returns OTP codes in its responses (and the app shows them), so you can try
+everything without email. Any other start (`npm start`) needs the email settings from `server/.env.example`.
 
 ## Checks
 
@@ -44,7 +44,7 @@ cd ..\app; npx tsc --noEmit; npx expo lint
 
 - **Accounts:** sign-up (13+ only, date of birth checked on server), auto-suggested Snapnames, password
   strength meter, OTP verification, login by email / mobile / Snapname, Remember Me, forgot / reset password
-  (3-minute codes, signs out other devices).
+  (10-minute codes by email, signs out other devices).
 - **SnapTimer:** optional usage limit chosen at login; final-minute banner with Extend / Stop; auto-logout.
 - **Profile:** photo, nickname, *name in my language* (any Indian script), bio, 13 activity statuses.
 - **Posts:** text, photo, link and Dare (300 chars), titles up to 200 chars, hashtags in any script (max 30),

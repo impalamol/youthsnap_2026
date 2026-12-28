@@ -7,7 +7,7 @@ import { ApiError, post } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
 
-/** An SMS can take a moment. Asking again at once only makes the first code useless. */
+/** An email can take a moment. Asking again at once only makes the first code useless. */
 const RESEND_AFTER_S = 30;
 
 export default function VerifyScreen() {
@@ -50,7 +50,7 @@ export default function VerifyScreen() {
       const res = await post<{ devCode?: string }>('/auth/resend', { userId: Number(params.userId) });
       setDevCode(res.devCode ?? '');
       setWait(RESEND_AFTER_S);
-      setInfo('A new code is on its way. It is valid for 3 minutes.');
+      setInfo('A new code is on its way. It is valid for 10 minutes.');
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) setReady(true);
       setError(e instanceof Error ? e.message : 'Could not resend.');
@@ -58,7 +58,7 @@ export default function VerifyScreen() {
   };
 
   return (
-    <AuthShell title="Verify your account" subtitle={`Enter the 6-digit code we sent by SMS${params.to ? ` to ${params.to}` : ''} and email.`}>
+    <AuthShell title="Verify your account" subtitle={`Enter the 6-digit code we emailed${params.to ? ` to ${params.to}` : ' you'}. Not there? Look in Spam too.`}>
       <Field
         label="Verification code"
         value={code}
@@ -76,7 +76,7 @@ export default function VerifyScreen() {
       {ready && <Button title="Log in" onPress={() => router.replace('/')} />}
       <Button title="Verify & continue" onPress={verify} loading={loading} disabled={code.length !== 6} />
       <Button title={wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'} variant="ghost" onPress={resend} disabled={wait > 0} />
-      {router.canGoBack() && !ready && <Button title="Wrong number? Change it" variant="ghost" onPress={() => router.back()} />}
+      {router.canGoBack() && !ready && <Button title="Wrong email? Change it" variant="ghost" onPress={() => router.back()} />}
     </AuthShell>
   );
 }

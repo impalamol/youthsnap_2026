@@ -57,7 +57,7 @@ export const authLimits = () => ({
   loginAnywhere: new Limiter(100, 60 * MINUTE),
   /** Wrong passwords from one network, across accounts. */
   loginNetwork: new Limiter(300, 15 * MINUTE),
-  /** Codes sent to one account: each may cost an SMS. */
+  /** Codes sent to one account: nobody's inbox may be flooded. */
   sendCode: new Limiter(5, 15 * MINUTE),
   /** Wrong codes for one account, counted across resends (each code also dies after 5 wrong tries). */
   wrongCode: new Limiter(15, 60 * MINUTE),

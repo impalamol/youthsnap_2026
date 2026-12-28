@@ -109,9 +109,9 @@ export default function SignupScreen() {
         gender: gender ?? undefined,
         acceptTerms: accept,
       });
-      // The form stays behind the code page, for "Change number".
+      // The form stays behind the code page, for "Change it".
       setStep(1);
-      router.push({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.mobile } });
+      router.push({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.email.trim() } });
     } catch (e) {
       const message = e instanceof Error ? e.message : 'Sign up failed.';
       if (/email|mobile|password|invitation/i.test(message)) setStep(1); // where it can be corrected
@@ -149,7 +149,7 @@ export default function SignupScreen() {
           <Field label="Last name" value={form.lastName} onChangeText={set('lastName')} autoComplete="family-name" />
         </View>
       </View>
-      <Field label="Email address" value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <Field label="Email address" value={form.email} onChangeText={set('email')} keyboardType="email-address" autoCapitalize="none" autoComplete="email" hint="We email you a code to finish." />
       <Field label="Mobile number" value={form.mobile} onChangeText={set('mobile')} keyboardType="phone-pad" autoComplete="tel" placeholder="+91 98765 43210" />
       <Field
         label="Date of birth"

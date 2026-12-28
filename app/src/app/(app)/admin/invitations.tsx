@@ -11,12 +11,15 @@ import { copy } from '@/lib/touch';
 interface Invitation {
   id: number;
   name: string;
+  email: string | null;
   code: string;
   state: 'open' | 'joined' | 'expired';
   expiresAt: string;
   snapname: string | null;
 }
 interface Data {
+  /** The server can send email. */
+  canEmail: boolean;
   places: number;
   joined: number;
   activeToday: number;
@@ -34,6 +37,7 @@ export default function InvitationsScreen() {
   const t = useTheme();
   const [data, setData] = useState<Data | null>(null);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,6 +55,7 @@ export default function InvitationsScreen() {
       await action();
       await load();
     } catch (e) {
+      await load(); // made, but not emailed
       setError(e instanceof Error ? e.message : 'Something went wrong. Please try again.');
     } finally {
       setBusy(false);
@@ -79,15 +84,17 @@ export default function InvitationsScreen() {
 
           <View style={[styles.card, { backgroundColor: t.surface }]}>
             <Field label="Who do you want to invite?" value={name} onChangeText={setName} placeholder="Name" maxLength={60} hint="Only people of 18 and older. Each code is for one person and works for 7 days." />
+            {data.canEmail && <Field label="Their email address" value={email} onChangeText={setEmail} placeholder="name@gmail.com" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} hint="The code is emailed to them. Leave it empty to send it yourself." />}
             <Button
-              title="Make an invitation"
+              title={email.trim() ? 'Send the invitation' : 'Make an invitation'}
               icon="plus"
               loading={busy}
               disabled={!name.trim()}
               onPress={() =>
                 run(async () => {
-                  await post('/admin/invitations', { name });
+                  await post('/admin/invitations', { name, email: email.trim() });
                   setName('');
+                  setEmail('');
                 })
               }
             />
@@ -100,6 +107,7 @@ export default function InvitationsScreen() {
                 <AppText variant="label" style={{ flex: 1 }} numberOfLines={1}>{i.name}</AppText>
                 <AppText variant="caption">{i.state === 'joined' ? (i.snapname ? `Joined as @${i.snapname}` : 'Left YouthSnap') : i.state === 'expired' ? 'Expired' : `Until ${day(i.expiresAt)}`}</AppText>
               </View>
+              {!!i.email && <AppText variant="caption" numberOfLines={1}>{i.email}</AppText>}
               {i.state === 'open' && (
                 <>
                   <AppText selectable style={styles.code}>{i.code}</AppText>

@@ -14,9 +14,15 @@ import { yearsAgo } from './helpers.ts';
 let base = '';
 let db: DB;
 let stop = () => {};
+const mails: string[][] = [];
+let mailBroken = false;
+const sendMail = async (...mail: string[]) => {
+  if (mailBroken) throw new Error('busy');
+  mails.push(mail);
+};
 before(async () => {
   db = openDb(':memory:');
-  const server = createApp(db, { uploadDir: mkdtempSync(join(tmpdir(), 'ys-')), exposeDevOtp: true, sendOtp: () => {}, beta: true }).listen(0);
+  const server = createApp(db, { uploadDir: mkdtempSync(join(tmpdir(), 'ys-')), exposeDevOtp: true, sendOtp: () => {}, sendMail, beta: true }).listen(0);
   await new Promise((r) => server.once('listening', r));
   base = `http://localhost:${(server.address() as AddressInfo).port}`;
   stop = () => server.close();
@@ -121,4 +127,25 @@ test('no withdrawals and no prizes; nobody under 18 earns', async () => {
 
   db.prepare('UPDATE users SET dob = ? WHERE id = ?').run(yearsAgo(16), guest.id);
   assert.throws(() => addEntry(db, { userId: guest.id, kind: 'gift', amount: 100_00, ref: 'beta-2' }), /under 18/);
+});
+
+test('an invitation is emailed, and the address is forgotten once the person has joined', async () => {
+  const admin = await boss();
+  const make = (email: string) => call('POST', '/admin/invitations', { name: 'Ravi', email }, admin.token);
+  assert.equal((await make('not an address')).status, 400);
+  assert.equal((await make('')).body.emailed, false);
+  const { id, emailed } = (await make('ravi@mail.in')).body;
+  assert.equal(emailed, true);
+  const [to, , text] = mails.at(-1)!;
+  assert.equal(to, 'ravi@mail.in');
+  const row = () => db.prepare('SELECT * FROM invitations WHERE id = ?').get(id) as { code: string; email: string | null };
+  assert.ok(text.includes(shown(row().code)));
+  await join_(row().code);
+  assert.equal(row().email, null);
+
+  // The invitation is there all the same, to be copied.
+  mailBroken = true;
+  const failed = await make('mira@mail.in');
+  assert.equal(failed.status, 502);
+  assert.ok(db.prepare("SELECT 1 FROM invitations WHERE email = 'mira@mail.in'").get());
 });

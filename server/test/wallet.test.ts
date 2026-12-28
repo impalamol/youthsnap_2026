@@ -8,7 +8,7 @@ const idOf = (u: User) => (db.prepare('SELECT id FROM users WHERE snapname = ?')
 const wallet = async (u: User) => (await call('GET', '/wallet', undefined, u.token)).body;
 const UPI = { method: 'upi', upi: 'asha.p@okbank' };
 const BANK = { method: 'bank', name: 'Asha Patil', account: '123456789012', ifsc: 'sbin0001234' };
-const askCode = (u: User, amount: number, more = {}) => call('POST', '/wallet/withdraw/code', { amount, to: UPI, password: 'secret123', via: 'mobile', ...more }, u.token);
+const askCode = (u: User, amount: number, more = {}) => call('POST', '/wallet/withdraw/code', { amount, to: UPI, password: 'secret123', ...more }, u.token);
 const confirm = (u: User, code: string) => call('POST', '/wallet/withdraw', { code }, u.token);
 const withdraw = async (u: User, amount: number, more = {}) => {
   const asked = await askCode(u, amount, more);
@@ -80,7 +80,7 @@ test('a withdrawal leaves the balance at once and is paid or returned one time',
   w = await wallet(asha);
   assert.deepEqual([w.balance, w.waiting, w.last.kind], [1000_00, null, 'returned']);
 
-  assert.equal((await withdraw(asha, 1000_00, { to: BANK, via: 'email' })).status, 201);
+  assert.equal((await withdraw(asha, 1000_00, { to: BANK })).status, 201);
   assert.equal((await wallet(asha)).waiting.to, 'account •••9012');
   const [{ id: next }] = (await call('GET', '/admin/wallet/withdrawals', undefined, boss.token)).body.withdrawals;
   await call('POST', `/admin/wallet/withdrawals/${next}/claim`, {}, boss.token);
@@ -115,7 +115,7 @@ test('the code counts for one amount and account, for a few tries and a few minu
   assert.equal((await confirm(asha, '000000')).status, 400);
   for (const to of [{ ...BANK, account: '12345' }, { ...BANK, ifsc: 'SBIN1001234' }, { method: 'cash' }]) assert.equal((await askCode(asha, 200_00, { to })).status, 400);
 
-  const first = (await askCode(asha, 200_00, { via: 'email' })).body;
+  const first = (await askCode(asha, 200_00, {})).body;
   assert.match(first.sentTo, /^as•••@example\.com$/);
   const second = (await askCode(asha, 300_00, { to: BANK })).body;
   if (first.devCode !== second.devCode) assert.equal((await confirm(asha, first.devCode)).status, 400);

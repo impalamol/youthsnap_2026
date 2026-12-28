@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from 'express';
 import type { DB } from './db.ts';
 
 export const MIN_AGE = 13;
-export const OTP_TTL_MS = 3 * 60 * 1000; // spec: recovery code valid for 3 minutes
+export const OTP_TTL_MS = 10 * 60 * 1000; // the spec says 3, but an email can take a few minutes to arrive
 export const OTP_MAX_ATTEMPTS = 5;
 export const MAX_HASHTAGS = 30;
 export const REEL_MAX_MS = 60_000;
@@ -58,20 +58,18 @@ export function createSession(db: DB, userId: number): string {
 
 export type OtpPurpose = 'verify' | 'reset';
 
-/**
- * Delivers an OTP. Real SMS / email providers (MSG91, AWS SES, etc.) plug in here;
- * in development the code is only logged.
- */
-export type OtpSender = (to: { email?: string; mobile?: string }, code: string, purpose: OtpPurpose | 'withdraw') => void;
+/** Delivers a code, by email: see mail.ts. In development without email it is only logged. */
+export type OtpSender = (to: { email: string }, code: string, purpose: OtpPurpose | 'withdraw') => void;
 
 export const consoleOtpSender: OtpSender = (to, code, purpose) => {
-  console.log(`[otp] ${purpose} code for ${[to.email, to.mobile].filter(Boolean).join(' / ')}: ${code}`);
+  console.log(`[otp] ${purpose} code for ${to.email}: ${code}`);
 };
 
-/** Real people need a real SMS / email provider, so a server that isn't for development doesn't start without one. */
-export function otpSender(isDev: boolean): OtpSender {
+/** Real people need real emails, so a server that isn't for development doesn't start without them. */
+export function otpSender(isDev: boolean, byMail: OtpSender | null): OtpSender {
+  if (byMail) return byMail;
   if (isDev) return consoleOtpSender;
-  throw new Error('No SMS or email provider is set up yet, so nobody would get their login code. Use `npm run dev` for development.');
+  throw new Error('Email is not set up yet, so nobody would get their code. See .env.example, or use `npm run dev` for development.');
 }
 
 export function issueOtp(db: DB, userId: number, purpose: OtpPurpose): string {

@@ -10,6 +10,7 @@ import { writeLimits } from './limits.ts';
 import { evidenceDir } from './evidence.ts';
 import { ownFilesOnly } from './old-files.ts';
 import { invitationAdminRoutes } from './invitations.ts';
+import type { SendMail } from './mail.ts';
 import { mediaLinks } from './media-links.ts';
 import { smallPhotos } from './small-photos.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -34,6 +35,8 @@ export interface AppOptions {
   uploadDir: string;
   exposeDevOtp?: boolean;
   sendOtp?: OtpSender;
+  /** For invitations. Without it they are only copied or shared. */
+  sendMail?: SendMail | null;
   previewLink?: LinkPreviewer;
   /** Photos and videos only open with a signed link, see media-links.ts. Always on for a real server. */
   signMedia?: boolean;
@@ -95,7 +98,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/snapstars', snapstarRoutes(db));
   app.use('/wallet', walletRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp, beta: !!opts.beta }));
   app.use('/admin/wallet', walletAdminRoutes(db, !!opts.beta));
-  app.use('/admin/invitations', invitationAdminRoutes(db));
+  app.use('/admin/invitations', invitationAdminRoutes(db, opts.sendMail ?? null));
   app.use('/admin', adminRoutes(db, opts.uploadDir, !!opts.beta));
   app.use('/reports', reportRoutes(db, opts.uploadDir));
   app.use('/feedback', feedbackRoutes(db));

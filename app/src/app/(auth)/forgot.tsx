@@ -39,8 +39,8 @@ export default function ForgotScreen() {
       title={step === 'request' ? 'Forgot password?' : 'Set a new password'}
       subtitle={
         step === 'request'
-          ? "Enter your email, mobile or Snapname and we'll send you a code."
-          : 'If this account exists, a code is on its way. It expires in 3 minutes. No code? Check the spelling, or wait 15 minutes if you asked several times.'
+          ? "Enter your email, mobile or Snapname and we'll email you a code."
+          : 'If this account exists, a code is on its way to its email address. It expires in 10 minutes. No code? Look in Spam, check the spelling, or wait 15 minutes if you asked several times.'
       }>
       {step === 'request' ? (
         <>

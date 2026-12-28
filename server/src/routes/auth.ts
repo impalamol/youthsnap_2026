@@ -96,7 +96,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
   const sendCode = (user: UserRow, purpose: 'verify' | 'reset') => {
     limits.sendCode.use(String(user.id));
     const code = issueOtp(db, user.id, purpose);
-    opts.sendOtp({ email: user.email, mobile: user.mobile }, code, purpose);
+    opts.sendOtp({ email: user.email }, code, purpose);
     return opts.exposeDevOtp ? { devCode: code } : {};
   };
 
@@ -155,7 +155,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       db.prepare('UPDATE users SET first_name = ?, last_name = ?, dob = ?, is_private = ?, gender = ?, email = ?, mobile = ?, snapname = ?, invitation_id = ? WHERE id = ?').run(
         input.firstName, input.lastName, input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null, input.email, input.mobile, input.snapname, invitation?.id ?? null, mine.id,
       );
-      return void res.status(201).json({ userId: mine.id, ...sendCode({ ...mine, email: input.email, mobile: input.mobile }, 'verify') });
+      return void res.status(201).json({ userId: mine.id, ...sendCode({ ...mine, email: input.email }, 'verify') });
     }
     const clash = db
       .prepare('SELECT email, mobile, snapname FROM users WHERE (email = ? OR mobile = ? OR snapname = ?) AND id != ?')
