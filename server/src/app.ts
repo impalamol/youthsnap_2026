@@ -6,6 +6,7 @@ import { ZodError } from 'zod';
 import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
+import { writeLimits } from './limits.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
@@ -31,10 +32,21 @@ export function createApp(db: DB, opts: AppOptions) {
   const app = express();
   app.disable('x-powered-by');
   if (opts.trustProxy) app.set('trust proxy', opts.trustProxy);
+  app.use((_req, res, next) => {
+    // The API serves data and media, never pages: nothing it sends may run as a page or be guessed to be one.
+    res.set({
+      'x-content-type-options': 'nosniff',
+      'content-security-policy': "default-src 'none'; frame-ancestors 'none'; sandbox",
+      'referrer-policy': 'no-referrer',
+      'strict-transport-security': 'max-age=31536000', // browsers ignore it over http
+    });
+    next();
+  });
   app.use(cors());
   app.use(express.json({ limit: '100kb' }));
   app.use('/uploads', express.static(opts.uploadDir, { maxAge: '7d' }));
   app.use(authenticate(db));
+  app.use(writeLimits());
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));

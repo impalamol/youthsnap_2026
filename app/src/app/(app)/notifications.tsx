@@ -41,6 +41,7 @@ export default function NotificationsScreen() {
 
   const open = (n: Notification) => {
     if (n.type === 'follow_request') router.push('/follow-requests');
+    else if (n.type === 'login') router.push('/safety');
     else if (n.type === 'buddy_request') router.push('/buddies');
     else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
     else if (n.type === 'meeting' || n.type === 'reminder') router.push('/reminders');
@@ -63,7 +64,9 @@ export default function NotificationsScreen() {
             <Avatar user={n.actor} size={44} />
             <View style={{ flex: 1 }}>
               <AppText>
-                {n.type === 'reminder' ? (
+                {n.type === 'login' ? (
+                  '🔐 New login to your account. Not you? Tap to log out other devices, then change your password.'
+                ) : n.type === 'reminder' ? (
                   <>⏰ Reminder: <AppText style={{ fontWeight: '700' }}>{n.detail}</AppText></>
                 ) : (
                   <>

@@ -152,6 +152,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       res.status(403).json({ error: 'Please verify your account first.', userId: user.id, ...sendCode(user, 'verify') });
       return;
     }
+    // Tells the person's other devices about the new login. Only the latest is worth keeping.
+    const elsewhere = db.prepare('SELECT 1 FROM sessions WHERE user_id = ? LIMIT 1').get(user.id);
+    db.prepare("DELETE FROM notifications WHERE user_id = ? AND type = 'login'").run(user.id);
+    if (elsewhere) db.prepare("INSERT INTO notifications (user_id, actor_id, type) VALUES (?1, ?1, 'login')").run(user.id);
     res.json({ token: createSession(db, user.id), user: selfView(user) });
   });
 

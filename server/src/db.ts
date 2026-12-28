@@ -386,6 +386,10 @@ function migrate(db: DB) {
   }
   // everyone | following (people they follow) | nobody
   if (!hasColumn('users', 'tag_permission')) db.exec("ALTER TABLE users ADD COLUMN tag_permission TEXT NOT NULL DEFAULT 'everyone'");
+  if (!hasColumn('sessions', 'last_used_at')) {
+    db.exec('ALTER TABLE sessions ADD COLUMN last_used_at INTEGER NOT NULL DEFAULT 0'); // epoch ms
+    db.prepare('UPDATE sessions SET last_used_at = ?').run(Date.now());
+  }
   if (!hasColumn('users', 'cover_urls')) db.exec("ALTER TABLE users ADD COLUMN cover_urls TEXT NOT NULL DEFAULT '[]'"); // up to 4 photos
   if (!hasColumn('users', 'nickname_asked')) db.exec('ALTER TABLE users ADD COLUMN nickname_asked INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('posts', 'link_title')) {

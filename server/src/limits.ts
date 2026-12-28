@@ -1,3 +1,4 @@
+import type { NextFunction, Request, Response } from 'express';
 import { HttpError } from './lib.ts';
 
 const MINUTE = 60_000;
@@ -65,3 +66,27 @@ export const authLimits = () => ({
   /** "Already registered" answers for one network, so nobody can test long lists of numbers. */
   signupTaken: new Limiter(300, 60 * MINUTE),
 });
+
+/**
+ * How much one account can do, to stop spam and full disks. Far above what a person does by hand.
+ * The first matching line counts.
+ */
+export function writeLimits() {
+  const HOUR = 60 * MINUTE;
+  const rules: [method: string, path: RegExp, limit: Limiter][] = [
+    ['POST', /^\/uploads$/, new Limiter(200, HOUR)],
+    ['POST', /^\/(posts|stories)$/, new Limiter(100, HOUR)],
+    ['POST', /^\/(discussions|challenges|reminders|tags\/groups)$/, new Limiter(60, HOUR)],
+    ['POST', /^\/messages\/\d+$/, new Limiter(300, 10 * MINUTE)],
+    ['POST', /^\/(posts|stories)\/\d+\/comments$|^\/discussions\/\d+\/replies$/, new Limiter(200, HOUR)],
+    ['POST', /^\/users\/[^/]+\/follow$|^\/buddies\/[^/]+$|^\/discussions\/\d+\/invites$|^\/messages\/with\/[^/]+$/, new Limiter(300, HOUR)],
+    ['POST', /^\/reports$/, new Limiter(60, HOUR)],
+  ];
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (req.userId) {
+      const path = req.path.length > 1 ? req.path.replace(/\/+$/, '').toLowerCase() : req.path;
+      rules.find(([method, pattern]) => method === req.method && pattern.test(path))?.[2].use(String(req.userId));
+    }
+    next();
+  };
+}

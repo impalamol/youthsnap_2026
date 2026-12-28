@@ -159,7 +159,7 @@ export function loadPosts(db: DB, viewerId: number, where: string, params: (stri
   const rows = db
     .prepare(`${POST_SELECT} WHERE ${where} ORDER BY p.id DESC LIMIT ${Math.min(limit, 50)}`)
     .all(viewerId, ...params) as unknown as (PostRow & UserRow)[];
-  return rows.map((row) => hydratePost(db, viewerId, row));
+  return hydratePosts(db, viewerId, rows);
 }
 
 export function loadPost(db: DB, viewerId: number, postId: number) {
@@ -182,81 +182,131 @@ export function viewerAgeGroup(db: DB, viewerId: number) {
   return ageGroupOf((db.prepare('SELECT dob FROM users WHERE id = ?').get(viewerId) as { dob: string }).dob);
 }
 
-function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
-  const isAuthor = p.author_id === viewerId;
-  const reactions = db
-    .prepare('SELECT SUM(value = 1) likes, SUM(value = -1) dislikes FROM post_reactions WHERE post_id = ?')
-    .get(p.id) as { likes: number | null; dislikes: number | null };
-  const mine = db.prepare('SELECT value FROM post_reactions WHERE post_id = ? AND user_id = ?').get(p.id, viewerId) as
-    | { value: number }
-    | undefined;
-  const likedByFollowing = db
-    .prepare(
-      `SELECT u.snapname FROM post_reactions r
-       JOIN follows f ON f.followee_id = r.user_id AND f.follower_id = ?
-       JOIN users u ON u.id = r.user_id
-       WHERE r.post_id = ? AND r.value = 1 ORDER BY r.created_at DESC LIMIT 3`,
-    )
-    .all(viewerId, p.id) as { snapname: string }[];
-  const comments = db
-    .prepare(`SELECT COUNT(*) n FROM comments c WHERE c.post_id = ? AND ${PRIVATE_COMMENT_FILTER}`)
-    .get(p.id, viewerId) as { n: number };
-  const shares = db.prepare('SELECT COUNT(*) n FROM messages WHERE post_id = ?').get(p.id) as { n: number };
-  const saved = db.prepare('SELECT category FROM saved_posts WHERE user_id = ? AND post_id = ?').get(viewerId, p.id) as
-    | { category: string }
-    | undefined;
+/** Adds counts, photos, tags and so on. Every query covers the whole page, so their number doesn't grow with it. */
+function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[]) {
+  if (posts.length === 0) return [];
+  const ids = JSON.stringify(posts.map((p) => p.id));
+  const IDS = '(SELECT value FROM json_each(?1))';
+  const count = (sql: string, ...params: number[]) =>
+    new Map((db.prepare(sql).all(ids, ...params) as { post_id: number; n: number }[]).map((r) => [r.post_id, r.n]));
+  /** Rows by post, in the order they came. */
+  const group = <T extends { post_id: number }>(rows: unknown[]) => {
+    const map = new Map<number, T[]>();
+    for (const row of rows as T[]) map.set(row.post_id, [...(map.get(row.post_id) ?? []), row]);
+    return map;
+  };
 
-  const photos =
-    p.kind === 'photo'
-      ? (db.prepare('SELECT url, aspect FROM post_photos WHERE post_id = ? ORDER BY position').all(p.id) as { url: string; aspect: number }[])
-      : [];
-  // Posts from before multi-photo support only have media_url.
-  if (p.kind === 'photo' && p.media_url && photos.length === 0) photos.push({ url: p.media_url, aspect: 1 });
-
+  const likes = count(`SELECT post_id, COUNT(*) n FROM post_reactions WHERE post_id IN ${IDS} AND value = 1 GROUP BY post_id`);
+  const dislikes = count(`SELECT post_id, COUNT(*) n FROM post_reactions WHERE post_id IN ${IDS} AND value = -1 GROUP BY post_id`);
+  const mine = count(`SELECT post_id, value n FROM post_reactions WHERE post_id IN ${IDS} AND user_id = ?2`, viewerId);
+  const comments = count(
+    `SELECT c.post_id, COUNT(*) n FROM comments c WHERE c.post_id IN ${IDS} AND ${PRIVATE_COMMENT_FILTER} GROUP BY c.post_id`,
+    viewerId,
+  );
+  const shares = count(`SELECT post_id, COUNT(*) n FROM messages WHERE post_id IN ${IDS} GROUP BY post_id`);
+  const saved = group<{ post_id: number; category: string }>(
+    db.prepare(`SELECT post_id, category FROM saved_posts WHERE post_id IN ${IDS} AND user_id = ?2`).all(ids, viewerId),
+  );
+  const likedByFollowing = group<{ post_id: number; snapname: string }>(
+    db
+      .prepare(
+        `SELECT post_id, snapname FROM (
+           SELECT r.post_id, u.snapname, ROW_NUMBER() OVER (PARTITION BY r.post_id ORDER BY r.created_at DESC, r.user_id) place
+           FROM post_reactions r
+           JOIN follows f ON f.followee_id = r.user_id AND f.follower_id = ?2
+           JOIN users u ON u.id = r.user_id
+           WHERE r.post_id IN ${IDS} AND r.value = 1)
+         WHERE place <= 3 ORDER BY post_id, place`,
+      )
+      .all(ids, viewerId),
+  );
+  const photos = group<{ post_id: number; url: string; aspect: number }>(
+    db.prepare(`SELECT post_id, url, aspect FROM post_photos WHERE post_id IN ${IDS} ORDER BY post_id, position`).all(ids),
+  );
   // Private tags only for the author and the person tagged; nobody across a block with the viewer.
-  const tags = db
-    .prepare(
-      `SELECT u.*, t.is_private tag_private FROM post_tags t JOIN users u ON u.id = t.user_id
-       WHERE t.post_id = ?2 AND (t.is_private = 0 OR ?1 IN (t.user_id, ?3))
-         AND t.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
-       ORDER BY t.rowid`,
-    )
-    .all(viewerId, p.id, p.author_id) as unknown as (UserRow & { tag_private: number })[];
-
+  const tags = group<UserRow & { post_id: number; tag_private: number }>(
+    db
+      .prepare(
+        `SELECT u.*, t.post_id, t.is_private tag_private FROM post_tags t
+         JOIN users u ON u.id = t.user_id
+         JOIN posts p ON p.id = t.post_id
+         WHERE t.post_id IN ${IDS} AND (t.is_private = 0 OR ?2 IN (t.user_id, p.author_id))
+           AND t.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+         ORDER BY t.rowid`,
+      )
+      .all(ids, viewerId),
+  );
   // Entries are public posts, but a private challenge's title is only shown to people who can open it.
-  const challenge = p.challenge_id
-    ? (db
-        .prepare(`SELECT ch.id, ch.title FROM challenges ch WHERE ch.id = ?3 AND ${CAN_SEE_CHALLENGE}`)
-        .get(viewerId, viewerAgeGroup(db, viewerId), p.challenge_id) as { id: number; title: string } | undefined)
-    : undefined;
+  const challengeIds = [...new Set(posts.flatMap((p) => p.challenge_id ?? []))];
+  const challenges = new Map(
+    challengeIds.length
+      ? (
+          db
+            .prepare(`SELECT ch.id, ch.title FROM challenges ch WHERE ch.id IN (SELECT value FROM json_each(?3)) AND ${CAN_SEE_CHALLENGE}`)
+            .all(viewerId, viewerAgeGroup(db, viewerId), JSON.stringify(challengeIds)) as { id: number; title: string }[]
+        ).map((c) => [c.id, c])
+      : [],
+  );
 
+  return posts.map((p) =>
+    postView(p, viewerId, {
+      likes: likes.get(p.id) ?? 0,
+      dislikes: dislikes.get(p.id) ?? 0,
+      mine: mine.get(p.id) ?? 0,
+      comments: comments.get(p.id) ?? 0,
+      shares: shares.get(p.id) ?? 0,
+      savedIn: saved.get(p.id)?.[0].category ?? null,
+      likedByFollowing: (likedByFollowing.get(p.id) ?? []).map((r) => r.snapname),
+      // Posts from before multi-photo support only have media_url.
+      photos: p.kind !== 'photo' ? [] : (photos.get(p.id) ?? (p.media_url ? [{ url: p.media_url, aspect: 1 }] : [])),
+      tags: tags.get(p.id) ?? [],
+      challenge: (p.challenge_id && challenges.get(p.challenge_id)) || null,
+    }),
+  );
+}
+
+interface PostExtras {
+  likes: number;
+  dislikes: number;
+  mine: number;
+  comments: number;
+  shares: number;
+  savedIn: string | null;
+  likedByFollowing: string[];
+  photos: { url: string; aspect: number }[];
+  tags: (UserRow & { tag_private: number })[];
+  challenge: { id: number; title: string } | null;
+}
+
+function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
+  const isAuthor = p.author_id === viewerId;
   return {
     id: p.id,
     kind: p.kind,
     body: p.body,
     title: p.title,
     mediaUrl: p.media_url,
-    photos: photos.map((x) => ({ url: x.url, aspect: x.aspect })),
+    photos: x.photos.map(({ url, aspect }) => ({ url, aspect })),
     linkUrl: p.link_url,
     linkPreview: p.link_title ? { title: p.link_title, description: p.link_description ?? '' } : null,
-    tags: tags.map((u) => ({ user: authorView(u), isPrivate: !!u.tag_private, isMe: u.id === viewerId })),
+    tags: x.tags.map((u) => ({ user: authorView(u), isPrivate: !!u.tag_private, isMe: u.id === viewerId })),
     durationMs: p.duration_ms,
     format: p.format,
-    challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
+    challenge: x.challenge && { id: x.challenge.id, title: x.challenge.title },
     createdAt: p.created_at,
     edited: !!p.edited_at,
     pinned: !!p.pinned_at,
     archived: !!p.archived_at,
     author: authorView(p),
     isAuthor,
-    likes: reactions.likes ?? 0,
-    dislikes: p.allow_dislike ? (reactions.dislikes ?? 0) : null,
-    myReaction: mine?.value ?? 0,
+    likes: x.likes,
+    dislikes: p.allow_dislike ? x.dislikes : null,
+    myReaction: x.mine,
     views: p.allow_views || isAuthor ? p.view_count : null,
-    commentCount: comments.n,
-    shareCount: shares.n,
-    likedByFollowing: likedByFollowing.map((r) => r.snapname),
-    savedIn: saved?.category ?? null,
+    commentCount: x.comments,
+    shareCount: x.shares,
+    likedByFollowing: x.likedByFollowing,
+    savedIn: x.savedIn,
     controls: {
       views: !!p.allow_views,
       dislike: !!p.allow_dislike,

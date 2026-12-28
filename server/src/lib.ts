@@ -39,9 +39,14 @@ export function verifyPassword(password: string, stored: string): boolean {
 
 export const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
 
+const DAY_MS = 24 * 60 * 60_000;
+/** A session ends after this long without use, or after a year in any case. */
+const SESSION_IDLE_MS = 90 * DAY_MS;
+const SESSION_MAX_MS = 365 * DAY_MS;
+
 export function createSession(db: DB, userId: number): string {
   const token = randomBytes(32).toString('base64url');
-  db.prepare('INSERT INTO sessions (token_hash, user_id) VALUES (?, ?)').run(sha256(token), userId);
+  db.prepare('INSERT INTO sessions (token_hash, user_id, last_used_at) VALUES (?, ?, ?)').run(sha256(token), userId, Date.now());
   return token;
 }
 
@@ -104,10 +109,18 @@ export function authenticate(db: DB) {
   return (req: Request, _res: Response, next: NextFunction) => {
     const header = req.header('authorization');
     if (header?.startsWith('Bearer ')) {
+      const token = sha256(header.slice(7));
       const row = db
-        .prepare('SELECT user_id FROM sessions WHERE token_hash = ?')
-        .get(sha256(header.slice(7))) as { user_id: number } | undefined;
-      req.userId = row?.user_id;
+        .prepare("SELECT user_id, last_used_at, unixepoch(created_at) * 1000 created FROM sessions WHERE token_hash = ?")
+        .get(token) as { user_id: number; last_used_at: number; created: number } | undefined;
+      const now = Date.now();
+      if (row && (now - row.last_used_at > SESSION_IDLE_MS || now - row.created > SESSION_MAX_MS)) {
+        db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(token);
+      } else if (row) {
+        req.userId = row.user_id;
+        // Once a day is exact enough, and saves a write on every request.
+        if (now - row.last_used_at > DAY_MS) db.prepare('UPDATE sessions SET last_used_at = ? WHERE token_hash = ?').run(now, token);
+      }
     }
     next();
   };
