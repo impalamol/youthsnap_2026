@@ -61,6 +61,8 @@ export const authLimits = () => ({
   sendCode: new Limiter(5, 15 * MINUTE),
   /** Wrong codes for one account, counted across resends (each code also dies after 5 wrong tries). */
   wrongCode: new Limiter(15, 60 * MINUTE),
+  /** Wrong current passwords while changing it. */
+  changePassword: new Limiter(10, 15 * MINUTE),
   /** New accounts from one network. Mistakes in the form don't count. */
   signupNetwork: new Limiter(500, 60 * MINUTE),
   /** "Already registered" answers for one network, so nobody can test long lists of numbers. */
@@ -83,8 +85,12 @@ export function writeLimits() {
     ['POST', /^\/reports$/, new Limiter(60, HOUR)],
     ['POST', /^\/feedback$/, new Limiter(5, HOUR)],
   ];
+  // Everything one account does, so a script can't copy the whole app or hammer it. The app itself asks a few times a minute.
+  const changes = new Limiter(1000, 10 * MINUTE);
+  const reads = new Limiter(3000, 10 * MINUTE);
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.userId) {
+      (['GET', 'HEAD', 'OPTIONS'].includes(req.method) ? reads : changes).use(String(req.userId));
       const path = req.path.length > 1 ? req.path.replace(/\/+$/, '').toLowerCase() : req.path;
       rules.find(([method, pattern]) => method === req.method && pattern.test(path))?.[2].use(String(req.userId));
     }

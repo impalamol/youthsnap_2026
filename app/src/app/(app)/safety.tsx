@@ -57,6 +57,7 @@ export default function SafetyScreen() {
           <Row icon="users" title="Tag groups" detail="Tag the same friends together" onPress={() => router.push('/tag-groups')} />
         </View>
         <View style={[styles.group, { backgroundColor: t.surface }]}>
+          <Row icon="lock" title="Change password" detail="Also logs out your other devices" onPress={() => router.push('/change-password')} />
           <Row icon="device-mobile" title="Log out other devices" detail={message ?? 'Stay logged in only on this phone'} onPress={signOutOthers} />
           <Row icon="trash" title="Delete account" detail="Remove your account and everything in it" onPress={() => router.push('/delete-account')} danger />
         </View>

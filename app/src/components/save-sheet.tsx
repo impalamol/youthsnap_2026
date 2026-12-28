@@ -49,7 +49,7 @@ export function SaveSheet({ post, onClose, onChange }: { post: Post; onClose: ()
         <Field label="New collection" value={name} onChangeText={setName} maxLength={40} placeholder="e.g. Recipes, Trek plans" />
         <ErrorBanner message={error} />
         <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-          <Button title="Remove from saved" variant="secondary" onPress={() => run(() => api('DELETE', `/posts/${post.id}/save`))} disabled={busy} style={{ flex: 1 }} />
+          <Button title="Remove" variant="secondary" onPress={() => run(() => api('DELETE', `/posts/${post.id}/save`))} disabled={busy} style={{ flex: 1 }} />
           <Button title="Create and save" onPress={() => move(name.trim())} loading={busy} disabled={!name.trim()} style={{ flex: 1 }} />
         </View>
       </View>

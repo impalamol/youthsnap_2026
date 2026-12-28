@@ -1,3 +1,4 @@
+import { randomBytes } from 'node:crypto';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { DB } from '../db.ts';
@@ -21,11 +22,19 @@ import { authLimits } from '../limits.ts';
 import { selfView, type UserRow } from '../views.ts';
 
 const mobile = z.string().trim().regex(/^\+?[0-9]{10,15}$/, 'Enter a valid mobile number');
+/** The first ones anybody tries: one well-known word or keyboard row with some digits or signs around it. */
+const COMMON_PASSWORDS = /^[\d\W_]*(password|passw0rd|qwerty|qwertyuiop|asdfgh|asdfghjkl|zxcvbnm|abc|abcd|abcdef|admin|welcome|iloveyou|india|indian|bharat|krishna|ganesh|sairam|youthsnap|letmein|test|user|login)[\d\W_]*$/i;
+const WRONG_CODE = 'That code is wrong or has expired.';
+/** Checked when the account doesn't exist, so the answer takes as long as for a real one. */
+const NOBODY = hashPassword(randomBytes(16).toString('hex'));
+
 const password = z
   .string()
   .min(8, 'Password must be at least 8 characters')
   .regex(/[A-Za-z]/, 'Password needs a letter')
-  .regex(/[0-9]/, 'Password needs a number');
+  .max(200, 'That password is too long.')
+  .regex(/[0-9]/, 'Password needs a number')
+  .refine((p) => !COMMON_PASSWORDS.test(p), 'That password is too easy to guess. Choose another one.');
 
 const signupSchema = z.object({
   firstName: z.string().trim().min(1).max(40),
@@ -142,7 +151,8 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     limits.loginNetwork.check(network(req));
     limits.loginAnywhere.check(account);
     limits.loginHere.check(here);
-    if (!user || !verifyPassword(pw, user.password_hash)) {
+    const right = verifyPassword(pw, user?.password_hash ?? NOBODY);
+    if (!user || !right) {
       limits.loginNetwork.add(network(req));
       limits.loginAnywhere.add(account);
       limits.loginHere.add(here);
@@ -173,6 +183,24 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     res.json({ signedOut: Number(changes) });
   });
 
+  /** Needs the current password, so a phone left unlocked isn't enough. Signs out every other phone. */
+  r.post('/change-password', requireAuth, (req, res) => {
+    const { current, newPassword } = z.object({ current: z.string().min(1, 'Enter your current password.').max(200), newPassword: password }).parse(req.body);
+    limits.changePassword.check(String(me(req)));
+    const user = db.prepare('SELECT * FROM users WHERE id = ?').get(me(req)) as unknown as UserRow;
+    if (!verifyPassword(current, user.password_hash)) {
+      limits.changePassword.add(String(user.id));
+      throw new HttpError(400, 'Your current password is wrong.');
+    }
+    if (current === newPassword) throw new HttpError(400, 'Choose a password you don’t use now.');
+    const token = sha256((req.header('authorization') ?? '').slice(7));
+    db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(user.id, token);
+    // Codes sent for the old password must not work any more.
+    db.prepare("UPDATE otps SET used = 1 WHERE user_id = ? AND purpose = 'reset'").run(user.id);
+    res.json({ ok: true });
+  });
+
   r.post('/forgot', (req, res) => {
     const { identifier } = z.object({ identifier: z.string().min(1) }).parse(req.body);
     const user = findByIdentifier(identifier);
@@ -192,8 +220,17 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       .object({ identifier: z.string().min(1), code: z.string().length(6), newPassword: password })
       .parse(req.body);
     const user = findByIdentifier(identifier);
-    if (!user) throw new HttpError(400, 'Incorrect code.');
-    checkCode(user.id, 'reset', code);
+    if (!user) {
+      // The same answers and the same limit as for a real account.
+      const key = `?${identifier.trim().toLowerCase().slice(0, 100)}`;
+      limits.wrongCode.use(key);
+      throw new HttpError(400, WRONG_CODE);
+    }
+    try {
+      checkCode(user.id, 'reset', code);
+    } catch (err) {
+      throw err instanceof HttpError && err.status === 400 ? new HttpError(400, WRONG_CODE) : err;
+    }
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id); // sign out other devices
     res.json({ ok: true });
