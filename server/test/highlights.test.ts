@@ -51,8 +51,12 @@ test('only the author can make, change or delete highlights, from their own stor
   assert.equal((await call('PUT', url, { title: 'Hacked', storyIds: [theirs] }, b.token)).status, 404);
   assert.equal((await call('DELETE', url, undefined, b.token)).status, 404);
   assert.equal((await call('PUT', url, { title: 'New', storyIds: [mine, second] }, a.token)).body.highlight.count, 2);
-  // Deleting the stories hides the empty highlight.
+  // The author can delete a highlight and keep its stories.
+  const other = (await make([second], 'Other')).body.highlight.id;
+  assert.equal((await call('DELETE', `/stories/highlights/${other}`, undefined, a.token)).status, 204);
+  assert.deepEqual((await of(a, b)).map((h: { id: number }) => h.id), [id]);
+  // A highlight goes away with the last of its stories.
   for (const s of [mine, second]) await call('DELETE', `/stories/${s}`, undefined, a.token);
   assert.deepEqual(await of(a, b), []);
-  assert.equal((await call('DELETE', url, undefined, a.token)).status, 204);
+  assert.equal((await call('GET', url, undefined, a.token)).status, 404);
 });

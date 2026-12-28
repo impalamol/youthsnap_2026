@@ -88,7 +88,8 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   r.post('/signup', (req, res) => {
     const input = signupSchema.parse(req.body);
-    limits.signupNetwork.use(network(req));
+    limits.signupNetwork.check(network(req));
+    limits.signupTaken.check(network(req));
     if (ageOn(input.dob) < MIN_AGE) {
       throw new HttpError(400, `You must be at least ${MIN_AGE} years old to join YouthSnap.`);
     }
@@ -96,6 +97,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       .prepare('SELECT email, mobile, snapname FROM users WHERE email = ? OR mobile = ? OR snapname = ?')
       .get(input.email, input.mobile, input.snapname) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;
     if (clash) {
+      limits.signupTaken.add(network(req));
       const field =
         clash.snapname.toLowerCase() === input.snapname ? 'Snapname' : clash.mobile === input.mobile ? 'Mobile number' : 'Email';
       throw new HttpError(409, `${field} is already registered.`);
@@ -107,6 +109,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0); // teens start private
+    limits.signupNetwork.add(network(req));
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid) as unknown as UserRow;
     res.status(201).json({ userId: user.id, ...sendCode(user, 'verify') });
   });

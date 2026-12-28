@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
-import { AppText, Avatar, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
+import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { VoiceBubble, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, mediaUri, post, uploadMedia } from '@/lib/api';
@@ -43,7 +43,9 @@ export default function ChatScreen() {
   const [progress, setProgress] = useState<number | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [unsent, setUnsent] = useState<VoiceClip | null>(null);
   const [playingId, setPlayingId] = useState<number | null>(null);
+  /** Last message the server gave us. Your own sends don't move it, or it could skip one that arrived just before. */
   const lastId = useRef(0);
 
   // Initial load, then poll for newer messages.
@@ -51,10 +53,11 @@ export default function ChatScreen() {
     let cancelled = false;
     const merge = (res: ChatResponse) => {
       if (cancelled) return;
+      lastId.current = Math.max(lastId.current, ...res.messages.map((m) => m.id));
       setChat((cur) => {
         const known = new Set(cur?.messages.map((m) => m.id));
-        const messages = [...(cur?.messages ?? []), ...res.messages.filter((m) => !known.has(m.id))];
-        lastId.current = messages[messages.length - 1]?.id ?? 0;
+        // Sorted, because a message that came in just before one of yours can load after it.
+        const messages = [...(cur?.messages ?? []), ...res.messages.filter((m) => !known.has(m.id))].sort((a, b) => a.id - b.id);
         return { ...res.conversation, messages };
       });
     };
@@ -77,7 +80,6 @@ export default function ChatScreen() {
     const res = await post<{ message: ChatMessage }>(`/messages/${id}`, message);
     setChat((cur) => {
       if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
-      lastId.current = Math.max(lastId.current, res.message.id);
       return { ...cur, messages: [...cur.messages, res.message] };
     });
   };
@@ -124,10 +126,13 @@ export default function ChatScreen() {
 
   const sendVoice = (clip: VoiceClip) => {
     setRecording(false);
+    // Kept until it has gone out, so a dropped connection doesn't cost the recording.
+    setUnsent(clip);
     attempt(async () => {
       setProgress(0);
       const { url } = await uploadMedia(clip, setProgress);
       await deliver({ mediaUrl: url, voiceMs: clip.durationMs });
+      setUnsent(null);
     });
   };
 
@@ -211,6 +216,15 @@ export default function ChatScreen() {
         <Column style={[styles.composer, { borderTopColor: t.border }]}>
           <ErrorBanner message={error} />
           <UploadProgress value={progress} />
+          {unsent && !sending && !recording && (
+            <View style={styles.unsent}>
+              <AppText variant="small" style={{ flex: 1 }}>
+                Voice message not sent
+              </AppText>
+              <Button small title="Delete" variant="ghost" onPress={() => setUnsent(null)} />
+              <Button small title="Try again" onPress={() => sendVoice(unsent)} />
+            </View>
+          )}
           {chat.canSend && recording ? (
             <VoiceRecorder
               onSend={sendVoice}
@@ -309,6 +323,7 @@ function SharedPost({ post: shared }: { post: ChatMessage['post'] }) {
 }
 
 const styles = StyleSheet.create({
+  unsent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 260 },
   list: { padding: Spacing.three, gap: Spacing.two, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', flexGrow: 1 },
   empty: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.six },

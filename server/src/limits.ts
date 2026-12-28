@@ -60,5 +60,8 @@ export const authLimits = () => ({
   sendCode: new Limiter(5, 15 * MINUTE),
   /** Wrong codes for one account, counted across resends (each code also dies after 5 wrong tries). */
   wrongCode: new Limiter(15, 60 * MINUTE),
-  signupNetwork: new Limiter(200, 60 * MINUTE),
+  /** New accounts from one network. Mistakes in the form don't count. */
+  signupNetwork: new Limiter(500, 60 * MINUTE),
+  /** "Already registered" answers for one network, so nobody can test long lists of numbers. */
+  signupTaken: new Limiter(300, 60 * MINUTE),
 });

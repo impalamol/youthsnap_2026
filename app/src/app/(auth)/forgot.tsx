@@ -40,7 +40,7 @@ export default function ForgotScreen() {
       subtitle={
         step === 'request'
           ? "Enter your email, mobile or Snapname and we'll send you a code."
-          : 'Enter the code we sent you. It expires in 3 minutes.'
+          : 'If this account exists, a code is on its way. It expires in 3 minutes. No code? Check the spelling, or wait 15 minutes if you asked several times.'
       }>
       {step === 'request' ? (
         <>

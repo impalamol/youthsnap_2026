@@ -139,11 +139,20 @@ export function storyRoutes(db: DB) {
     res.json({ user: authorView(user), stories: stories.map((s) => storyView(s, me(req))) });
   });
 
-  /** The signed-in user's stories, including expired ones, to choose highlights from. */
+  /** The signed-in user's stories, including expired ones, to choose highlights from. Paginate with ?before=<story id>. */
   r.get('/archive', (req, res) => {
-    const stories = db.prepare('SELECT * FROM stories WHERE author_id = ? ORDER BY id DESC LIMIT 200').all(me(req)) as unknown as StoryRow[];
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    const stories = db
+      .prepare('SELECT * FROM stories WHERE author_id = ? AND id < ? ORDER BY id DESC LIMIT 60')
+      .all(me(req), before) as unknown as StoryRow[];
     res.json({ stories: stories.map((s) => storyView(s, me(req))) });
   });
+
+  /** A highlight whose last story was deleted is gone too; nobody can see it to remove it by hand. */
+  const dropEmptyHighlights = (authorId: number) =>
+    db
+      .prepare('DELETE FROM highlights WHERE author_id = ? AND NOT EXISTS (SELECT 1 FROM highlight_stories x WHERE x.highlight_id = highlights.id)')
+      .run(authorId);
 
   const highlightStories = (highlightId: number) =>
     db
@@ -197,6 +206,7 @@ export function storyRoutes(db: DB) {
 
   r.post('/highlights', (req, res) => {
     const input = highlightSchema.parse(req.body);
+    dropEmptyHighlights(me(req));
     const { n } = db.prepare('SELECT COUNT(*) n FROM highlights WHERE author_id = ?').get(me(req)) as { n: number };
     if (n >= MAX_HIGHLIGHTS) throw new HttpError(400, `You can have up to ${MAX_HIGHLIGHTS} highlights.`);
     const id = tx(db, () => {
@@ -238,7 +248,10 @@ export function storyRoutes(db: DB) {
   r.delete('/:id', (req, res) => {
     const s = getStory(req);
     if (s.author_id !== me(req)) throw new HttpError(403, 'You can only delete your own stories.');
-    db.prepare('DELETE FROM stories WHERE id = ?').run(s.id);
+    tx(db, () => {
+      db.prepare('DELETE FROM stories WHERE id = ?').run(s.id);
+      dropEmptyHighlights(s.author_id);
+    });
     res.status(204).end();
   });
 

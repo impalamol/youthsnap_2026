@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
@@ -10,6 +10,8 @@ import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { api, get, mediaUri } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import type { Story } from '@/lib/types';
+
+const newestFirst = (stories: Story[]) => [...new Map(stories.map((s) => [s.id, s])).values()].sort((a, b) => b.id - a.id);
 
 /** Makes a story highlight, or changes one (?id=). */
 export default function HighlightEditScreen() {
@@ -20,6 +22,8 @@ export default function HighlightEditScreen() {
   const [title, setTitle] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  /** Oldest story loaded from the archive; null when there are no more, or while a page loads. */
+  const cursor = useRef<number | null>(null);
 
   useEffect(() => {
     Promise.all([
@@ -31,7 +35,9 @@ export default function HighlightEditScreen() {
           setTitle(current.title);
           setChosen(current.stories.map((s) => s.id));
         }
-        setStories(archive.stories);
+        // Stories already in the highlight can be older than the first page.
+        setStories(newestFirst([...archive.stories, ...(current?.stories ?? [])]));
+        cursor.current = archive.stories.at(-1)?.id ?? null;
       })
       .catch((e: Error) => {
         setError(e.message);
@@ -40,6 +46,19 @@ export default function HighlightEditScreen() {
   }, [id]);
 
   if (!stories) return <Loading />;
+
+  const loadMore = async () => {
+    const before = cursor.current;
+    if (before === null) return;
+    cursor.current = null;
+    try {
+      const page = (await get<{ stories: Story[] }>(`/stories/archive?before=${before}`)).stories;
+      cursor.current = page.at(-1)?.id ?? null;
+      setStories((list) => newestFirst([...(list ?? []), ...page]));
+    } catch {
+      cursor.current = before; // scrolling again retries
+    }
+  };
 
   const run = async (work: () => Promise<unknown>) => {
     setBusy(true);
@@ -64,6 +83,8 @@ export default function HighlightEditScreen() {
         numColumns={3}
         keyExtractor={(s) => String(s.id)}
         keyboardShouldPersistTaps="handled"
+        onEndReached={loadMore}
+        onEndReachedThreshold={0.6}
         columnWrapperStyle={styles.gridRow}
         ListHeaderComponent={
           <Column style={{ padding: Spacing.three, gap: Spacing.two }}>

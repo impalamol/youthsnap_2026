@@ -218,8 +218,7 @@ export function messageRoutes(db: DB) {
         .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null);
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(lastInsertRowid) as unknown as MessageRow;
       db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(row.created_at, c.id);
-      // Your own message counts as read by you.
-      db.prepare('UPDATE conversation_members SET last_read_id = ? WHERE conversation_id = ? AND user_id = ?').run(row.id, c.id, me(req));
+      // Sending doesn't mark the chat read: a message may have come in that the sender hasn't loaded yet.
       return row;
     });
     res.status(201).json({ message: messageView(db, message, me(req)) });
