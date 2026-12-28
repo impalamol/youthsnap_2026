@@ -60,6 +60,8 @@ export interface Profile extends Author {
   isPrivate: boolean;
   /** False for a private account the viewer doesn't follow. */
   canSeePosts: boolean;
+  /** Their posts stay out of your feeds. */
+  isMuted: boolean;
   followRequested: boolean;
   professional: Professional | null;
   /** B-Buddy state: `received` means they asked and are waiting for your answer. */

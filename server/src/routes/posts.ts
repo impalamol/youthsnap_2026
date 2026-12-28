@@ -11,6 +11,7 @@ import {
   CAN_OPEN_POST,
   CAN_SEE_POST,
   PRIVATE_COMMENT_FILTER,
+  WANTS_POST,
   authorView,
   loadPost,
   loadPosts,
@@ -160,14 +161,14 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       req.query.scope === 'discover'
         ? '1'
         : '(p.author_id = ?1 OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))';
-    const posts = loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before]);
+    const posts = loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${CAN_SEE_POST} AND ${WANTS_POST}`, [before]);
     if (req.query.scope !== 'discover' && !req.query.before) {
       // Posts of other people that someone you follow reshared lately, placed by the time of the reshare. Not at the
       // very end: the app asks for the next page with the id of the last post.
       const reshared = loadPosts(
         db,
         me(req),
-        `p.author_id != ?1 AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST}
+        `p.author_id != ?1 AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST} AND ${WANTS_POST}
          AND p.id IN (SELECT x.post_id FROM reshares x JOIN follows f ON f.followee_id = x.user_id AND f.follower_id = ?1
            WHERE x.created_at > datetime('now', '-3 days') ORDER BY x.created_at DESC LIMIT 30)`,
         [],
@@ -185,14 +186,14 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
   r.get('/reels', (req, res) => {
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
     const format = req.query.format === 'two_minute' ? "p.format = 'two_minute'" : 'p.format IS NULL';
-    res.json({ posts: loadPosts(db, me(req), `p.kind = 'video' AND ${format} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before], 10) });
+    res.json({ posts: loadPosts(db, me(req), `p.kind = 'video' AND ${format} AND p.id < ?2 AND ${CAN_SEE_POST} AND ${WANTS_POST}`, [before], 10) });
   });
 
   /** Explore grid: photos and videos from people the viewer doesn't follow yet, newest first. */
   r.get('/explore', (req, res) => {
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
     const where = `p.kind IN ('photo', 'video') AND p.author_id != ?1 AND p.id < ?2
-      AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST}`;
+      AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST} AND ${WANTS_POST}`;
     res.json({ posts: loadPosts(db, me(req), where, [before], 30) });
   });
 
@@ -244,7 +245,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
         )
         .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), viewerId, topics ? JSON.stringify(topics) : null) as { id: number }[]
     ).map((x) => x.id);
-    const posts = loadPosts(db, viewerId, `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(order)], 30);
+    const posts = loadPosts(db, viewerId, `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST} AND ${WANTS_POST}`, [JSON.stringify(order)], 30);
     return posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   };
 
@@ -266,7 +267,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     if (!topics) throw new HttpError(400, 'Choose a SnapForU topic.');
     if (req.query.sort !== 'new') return void res.json({ posts: req.query.before ? [] : trendingPosts(me(req), topics) });
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
-    res.json({ posts: loadPosts(db, me(req), `p.topic IN (SELECT value FROM json_each(?3)) AND p.id < ?2 AND ${CAN_SEE_POST}`, [before, JSON.stringify(topics)]) });
+    res.json({ posts: loadPosts(db, me(req), `p.topic IN (SELECT value FROM json_each(?3)) AND p.id < ?2 AND ${CAN_SEE_POST} AND ${WANTS_POST}`, [before, JSON.stringify(topics)]) });
   });
 
   r.get('/trending-hashtags', (req, res) => {
@@ -520,6 +521,12 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
       db.prepare('INSERT OR IGNORE INTO post_viewers (post_id, viewer_id) VALUES (?, ?)').run(row.id, me(req));
     }
+    res.status(204).end();
+  });
+
+  /** "Not interested": keeps the post out of the viewer's feeds. */
+  r.put('/:id/hide', (req, res) => {
+    db.prepare('INSERT OR IGNORE INTO hidden_posts (user_id, post_id) VALUES (?, ?)').run(me(req), getRow(req).id);
     res.status(204).end();
   });
 

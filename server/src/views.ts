@@ -148,6 +148,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
     isPrivate: !!u.is_private,
     professional: professionalView(u),
     canSeePosts: canSeeAccount(db, viewerId, u),
+    isMuted: !!(viewerId && db.prepare('SELECT 1 FROM mutes WHERE user_id = ? AND muted_id = ?').get(viewerId, u.id)),
     /** The viewer asked to follow this private account and is waiting for an answer. */
     followRequested: !!(
       viewerId && db.prepare('SELECT 1 FROM follow_requests WHERE requester_id = ? AND target_id = ?').get(viewerId, u.id)
@@ -167,6 +168,10 @@ export const CAN_SEE_POST = `(p.archived_at IS NULL AND (p.author_id = ?1 OR (
   p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
   AND (p.author_id NOT IN (SELECT id FROM users WHERE is_private = 1)
     OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)))))`;
+
+/** For feeds, on top of CAN_SEE_POST: leaves out muted people and posts marked "Not interested". Profiles and search still show them. */
+export const WANTS_POST = `(p.author_id NOT IN (SELECT muted_id FROM mutes WHERE user_id = ?1)
+  AND p.id NOT IN (SELECT post_id FROM hidden_posts WHERE user_id = ?1))`;
 
 /** Opening one post by its id: as above, but authors can still open their archived posts. */
 export const CAN_OPEN_POST = `(p.author_id = ?1 OR ${CAN_SEE_POST})`;

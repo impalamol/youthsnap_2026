@@ -262,6 +262,19 @@ export function userRoutes(db: DB, uploadDir: string) {
   r.get('/:snapname/followers', (req, res) => res.json({ users: people(req, 'follower_id', 'followee_id') }));
   r.get('/:snapname/following', (req, res) => res.json({ users: people(req, 'followee_id', 'follower_id') }));
 
+  r.put('/:snapname/mute', (req, res) => {
+    const user = findUser(req);
+    if (user.id === me(req)) throw new HttpError(400, "You can't mute yourself.");
+    db.prepare('INSERT OR IGNORE INTO mutes (user_id, muted_id) VALUES (?, ?)').run(me(req), user.id);
+    res.json({ user: fullProfile(req, user) });
+  });
+
+  r.delete('/:snapname/mute', (req, res) => {
+    const user = findUser(req);
+    db.prepare('DELETE FROM mutes WHERE user_id = ? AND muted_id = ?').run(me(req), user.id);
+    res.json({ user: fullProfile(req, user) });
+  });
+
   r.post('/:snapname/follow', (req, res) => {
     const user = findUser(req);
     if (user.id === me(req)) throw new HttpError(400, "You can't follow yourself.");

@@ -175,6 +175,18 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             : []),
           ...(profile.buddy === 'received' ? [{ label: 'Delete B-Buddy request', icon: 'x-circle' as const, onPress: () => changeBuddy(false) }] : []),
           {
+            label: profile.isMuted ? `Unmute @${snapname}` : `Mute @${snapname}`,
+            icon: profile.isMuted ? 'speaker-high' : 'speaker-slash',
+            onPress: async () => {
+              try {
+                setProfile((await api<{ user: Profile }>(profile.isMuted ? 'DELETE' : 'PUT', `/users/${snapname}/mute`)).user);
+                if (!profile.isMuted) Alert.alert(`@${snapname} is muted`, 'Their posts stay out of your SnapLine. They aren’t told.');
+              } catch (e) {
+                Alert.alert('Something went wrong', e instanceof Error ? e.message : 'Please try again.');
+              }
+            },
+          },
+          {
             label: `Report @${snapname}`,
             icon: 'flag',
             destructive: true,

@@ -97,3 +97,21 @@ test('chat: reply to a message, react to it and unsend it', async () => {
   assert.equal((await poll()).recent[1].unsent, true);
   assert.equal((await send({ body: 'Hi' })).body.message.id > answer.id, true);
 });
+
+test('muted people and posts marked not interested stay out of the feeds, but not off the profile', async () => {
+  const [a, b] = [await register('Asha'), await register('Bala')];
+  await call('POST', `/users/${b.snapname}/follow`, undefined, a.token);
+  const add = async (body: string) => (await call('POST', '/posts', { kind: 'text', body }, b.token)).body.post.id as number;
+  const [first, second] = [await add('one'), await add('two')];
+  const feed = async (scope: string) => (await call('GET', `/posts/feed?scope=${scope}`, undefined, a.token)).body.posts.map((p: { id: number }) => p.id).filter((id: number) => [first, second].includes(id));
+  assert.deepEqual(await feed('discover'), [second, first]);
+  assert.equal((await call('PUT', `/posts/${first}/hide`, undefined, a.token)).status, 204);
+  assert.deepEqual([await feed('following'), await feed('discover')], [[second], [second]]);
+  assert.equal((await call('PUT', `/users/${a.snapname}/mute`, undefined, a.token)).status, 400);
+  assert.equal((await call('PUT', `/users/${b.snapname}/mute`, undefined, a.token)).body.user.isMuted, true);
+  assert.deepEqual([await feed('following'), await feed('discover')], [[], []]);
+  assert.equal((await call('GET', `/posts/${second}`, undefined, a.token)).status, 200);
+  const { user } = (await call('DELETE', `/users/${b.snapname}/mute`, undefined, a.token)).body;
+  assert.deepEqual([user.isMuted, user.isFollowing], [false, true]);
+  assert.deepEqual(await feed('following'), [second]);
+});

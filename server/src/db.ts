@@ -129,6 +129,20 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS comments_post ON comments(post_id, id);
 
+-- People whose posts someone doesn't want in their feeds. They still follow them, and nobody is told.
+CREATE TABLE IF NOT EXISTS mutes (
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  muted_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, muted_id)
+);
+
+-- "Not interested"
+CREATE TABLE IF NOT EXISTS hidden_posts (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, post_id)
+);
+
 CREATE TABLE IF NOT EXISTS reshares (
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,

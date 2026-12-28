@@ -122,6 +122,15 @@ export function PostCard({
     }
   };
 
+  const hide = async (method: 'PUT', path: string) => {
+    try {
+      await api(method, path);
+      onDelete?.(post.id);
+    } catch (e) {
+      Alert.alert('Something went wrong', e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
+
   const openLikes = () => router.push({ pathname: '/likes/[id]', params: { id: post.id } });
 
   const toggleSave = async () => {
@@ -371,7 +380,11 @@ export function PostCard({
                 await api('DELETE', `/posts/${post.id}`);
                 onDelete?.(post.id);
               } }]
-            : [{ label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag' as const, destructive: true, onPress: async () => {
+            : [
+                ...(!detail
+                  ? [{ label: 'Not interested', icon: 'eye-slash' as const, onPress: () => hide('PUT', `/posts/${post.id}/hide`) }]
+                  : []),
+                { label: reported ? 'Reported — thanks' : 'Report post', icon: 'flag' as const, destructive: true, onPress: async () => {
                 await api('POST', '/reports', { targetType: 'post', targetId: post.id, reason: 'Reported from post menu' });
                 setReported(true);
               } }]),
