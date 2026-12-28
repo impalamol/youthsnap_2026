@@ -162,6 +162,9 @@ export function walletRoutes(db: DB, opts: { sendOtp: OtpSender; exposeDevOtp: b
 export function walletAdminRoutes(db: DB): Router {
   const r = Router();
   r.use(requireAdmin(db));
+  /** Who did what with a payout, kept for good. */
+  const record = (adminId: number, action: string, id: number, userId?: number) =>
+    db.prepare("INSERT INTO moderation_log (admin_id, action, target_type, target_id, author_id) VALUES (?, ?, 'withdrawal', ?, ?)").run(adminId, action, id, userId ?? null);
 
   r.post('/rewards', (req, res) => {
     const input = z
@@ -173,7 +176,7 @@ export function walletAdminRoutes(db: DB): Router {
         key: z.string().min(8).max(64),
       })
       .parse(req.body);
-    const user = db.prepare('SELECT id FROM users WHERE snapname = ?').get(input.snapname) as { id: number } | undefined;
+    const user = db.prepare('SELECT id FROM users WHERE snapname = ? AND verified = 1').get(input.snapname) as { id: number } | undefined;
     if (!user) throw new HttpError(404, 'Nobody has that SnapName.');
     if (user.id === me(req)) throw new HttpError(403, 'You can’t reward yourself.');
     const ref = `reward:${me(req)}:${input.key}`;
@@ -219,16 +222,24 @@ export function walletAdminRoutes(db: DB): Router {
     const w = db.prepare("SELECT user_id FROM withdrawals WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
     if (!w) throw new HttpError(404, 'This withdrawal is settled already.');
     if (w.user_id === me(req)) throw new HttpError(403, 'Someone else has to settle your own withdrawal.');
+    const before = db.prepare('SELECT claimed_by FROM withdrawals WHERE id = ?').get(id) as { claimed_by: number | null };
+    const takeOver = before.claimed_by !== null && before.claimed_by !== me(req);
+    // The first admin may have sent the money and lost the connection. Only the bank knows.
+    if (takeOver && !z.object({ checkedBank: z.boolean().default(false) }).parse(req.body ?? {}).checkedBank) {
+      throw new HttpError(409, 'Another admin is paying this one. Check with them and with the bank first.');
+    }
     const { changes } = db
       .prepare("UPDATE withdrawals SET claimed_by = ?1, claimed_at = ?2 WHERE id = ?3 AND status = 'pending' AND (claimed_by IS NULL OR claimed_by = ?1 OR claimed_at < ?4)")
       .run(me(req), Date.now(), id, Date.now() - CLAIM_MS);
     if (!changes) throw new HttpError(409, 'Another admin is paying this one.');
+    record(me(req), takeOver ? 'payout:take_over' : 'payout:claim', id, w.user_id);
     res.json({ ok: true });
   });
 
   /** Not paid after all: others can take it. */
   r.delete('/withdrawals/:id/claim', (req, res) => {
-    db.prepare("UPDATE withdrawals SET claimed_by = NULL, claimed_at = NULL WHERE id = ? AND status = 'pending' AND claimed_by = ?").run(Number(req.params.id), me(req));
+    const { changes } = db.prepare("UPDATE withdrawals SET claimed_by = NULL, claimed_at = NULL WHERE id = ? AND status = 'pending' AND claimed_by = ?").run(Number(req.params.id), me(req));
+    if (changes) record(me(req), 'payout:let_go', Number(req.params.id));
     res.json({ ok: true });
   });
 
@@ -251,6 +262,7 @@ export function walletAdminRoutes(db: DB): Router {
         me(req),
         w.id,
       );
+      record(me(req), `payout:${status}`, w.id, w.user_id);
       if (status === 'returned') addEntry(db, { userId: w.user_id, kind: 'returned', amount: w.amount, note, ref: `returned:${w.id}` });
       tellWallet(db, w.user_id, status === 'paid' ? 'withdrawal_paid' : 'withdrawal_returned');
     });

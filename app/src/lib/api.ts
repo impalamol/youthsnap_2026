@@ -45,6 +45,7 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   let res: Response;
+  const token = authToken;
   // On a dead connection a request can hang for minutes. Uploads may take long, so they get no limit.
   const abort = new AbortController();
   const timer = isForm ? undefined : setTimeout(() => abort.abort(), REQUEST_LIMIT_MS);
@@ -55,7 +56,7 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
       method,
       headers: {
         ...(isForm || body === undefined ? {} : { 'content-type': 'application/json' }),
-        ...(authToken ? { authorization: `Bearer ${authToken}` } : {}),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
@@ -65,10 +66,11 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   } finally {
     clearTimeout(timer);
   }
-  return parseResponse<T>(res.status, text);
+  return parseResponse<T>(res.status, text, token);
 }
 
-function parseResponse<T>(status: number, text: string): T {
+/** `token`: the login the request was sent with. A late answer to an old one must not end a new one. */
+function parseResponse<T>(status: number, text: string, token: string | null): T {
   let data: Record<string, unknown> = {};
   try {
     data = text ? JSON.parse(text) : {};
@@ -77,7 +79,7 @@ function parseResponse<T>(status: number, text: string): T {
     throw new ApiError(status, 'YouthSnap is having trouble right now. Please try again.', {});
   }
   if (status < 200 || status >= 300) {
-    if (status === 401 && authToken) onUnauthorized?.();
+    if (status === 401 && token && token === authToken) onUnauthorized?.();
     throw new ApiError(status, typeof data.error === 'string' ? data.error : 'Something went wrong.', data);
   }
   return data as T;
@@ -111,17 +113,18 @@ export async function uploadMedia(asset: PickedMedia, onProgress?: (fraction: nu
   }
   // fetch() can't send a file by uri, and would hold a whole video in memory. This streams it from disk.
   let res;
+  const token = authToken;
   try {
     res = await new LocalFile(asset.uri).upload(`${API_URL}/uploads`, {
       uploadType: UploadType.MULTIPART,
       fieldName: 'file',
       mimeType: asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'),
-      headers: authToken ? { authorization: `Bearer ${authToken}` } : {},
+      headers: token ? { authorization: `Bearer ${token}` } : {},
       sessionType: 'foreground',
       onProgress: ({ bytesSent, totalBytes }) => totalBytes > 0 && onProgress?.(Math.min(1, bytesSent / totalBytes)),
     });
   } catch {
     throw new ApiError(0, "The upload didn't finish. Check your connection and try again.", {});
   }
-  return parseResponse<Uploaded>(res.status, res.body);
+  return parseResponse<Uploaded>(res.status, res.body, token);
 }

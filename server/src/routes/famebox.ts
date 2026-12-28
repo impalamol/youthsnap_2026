@@ -73,10 +73,16 @@ export function pickFrame(db: DB, now = Date.now()) {
 export function fameboxRoutes(db: DB): Router {
   const r = Router();
   r.use(requireAuth);
+  /** When nobody can be chosen, looking again for every visitor would slow everyone down. */
+  let lookAgainAt = 0;
 
   /** Who is in the frame today, and the people of the days before. Leaves out what this viewer may not see. */
   r.get('/', (req, res) => {
-    pickFrame(db);
+    const started = Date.now();
+    if (started >= lookAgainAt) {
+      pickFrame(db);
+      if (Date.now() - started > 50) lookAgainAt = Date.now() + 60_000;
+    }
     const today = dayOf(Date.now());
     const rows = db
       .prepare(

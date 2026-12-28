@@ -185,6 +185,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       throw new HttpError(400, 'Wrong password.');
     }
     if (db.prepare("SELECT 1 FROM withdrawals WHERE user_id = ? AND status = 'pending'").get(me(req))) throw new HttpError(409, 'Your withdrawal is still on its way. You can delete your account once it has arrived.');
+    if (db.prepare("SELECT 1 FROM withdrawals WHERE claimed_by = ? AND status = 'pending'").get(me(req))) throw new HttpError(409, 'You are paying a withdrawal. Settle it or let it go first.');
     const balance = balanceOf(db, me(req));
     if (balance > 0 && giveUpBalance !== balance) {
       throw new HttpError(409, `You still have ₹${(balance / 100).toLocaleString('en-IN')} in your earnings. Withdraw it first, or confirm that you give it up.`);

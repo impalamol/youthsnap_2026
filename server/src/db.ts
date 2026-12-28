@@ -537,6 +537,7 @@ export type DB = DatabaseSync;
 export function openDb(file: string): DB {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
+  db.exec('PRAGMA busy_timeout = 10000'); // the background jobs write too
   db.exec(SCHEMA);
   migrate(db);
   return db;
@@ -652,6 +653,23 @@ function migrate(db: DB) {
   // Followers of a person: profiles, the dashboard and private accounts look this up all the time.
   db.exec('CREATE INDEX IF NOT EXISTS follows_followee ON follows(followee_id, created_at)');
   db.exec('CREATE INDEX IF NOT EXISTS follow_requests_target ON follow_requests(target_id)');
+  // What one person did: FameBox and SnapStars count it, and deleting an account looks all of it up.
+  db.exec('CREATE INDEX IF NOT EXISTS comments_author ON comments(author_id, created_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS reactions_user ON post_reactions(user_id, created_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS viewers_person ON post_viewers(viewer_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS messages_sender ON messages(sender_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS notifications_actor ON notifications(actor_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS comments_parent ON comments(parent_id) WHERE parent_id IS NOT NULL');
+  db.exec('CREATE INDEX IF NOT EXISTS survey_votes_option ON survey_votes(option_id)');
+  db.exec('CREATE INDEX IF NOT EXISTS blocks_blocked ON blocks(blocked_id, blocker_id)');
+  db.exec('CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  // Made by the app once per post, so sending again after a lost answer doesn't post twice.
+  if (!hasColumn('posts', 'client_key')) db.exec('ALTER TABLE posts ADD COLUMN client_key TEXT');
+  db.exec('CREATE UNIQUE INDEX IF NOT EXISTS posts_client_key ON posts(author_id, client_key) WHERE client_key IS NOT NULL');
+  // An answer to a private comment is as private as the comment.
+  db.exec('UPDATE comments SET is_private = 1 WHERE is_private = 0 AND parent_id IN (SELECT id FROM comments WHERE is_private = 1)');
+  // Posts of a day, week or month, for the awards and for who was active lately.
+  db.exec('CREATE INDEX IF NOT EXISTS posts_time ON posts(created_at, author_id)');
   db.exec('CREATE INDEX IF NOT EXISTS messages_post ON messages(post_id) WHERE post_id IS NOT NULL');
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_private')) {
@@ -671,11 +689,13 @@ function migrate(db: DB) {
       db.exec('DROP TABLE reports_old');
     });
   }
+  // After the table is rebuilt, or the index would be lost with the old one.
+  db.exec('CREATE INDEX IF NOT EXISTS reports_target ON reports(target_type, target_id, status)');
 }
 
 /** Runs fn inside a transaction, rolling back if it throws. */
 export function tx<T>(db: DB, fn: () => T): T {
-  db.exec('BEGIN');
+  db.exec('BEGIN IMMEDIATE'); // or a write by the background jobs in between would make this one fail
   try {
     const result = fn();
     db.exec('COMMIT');

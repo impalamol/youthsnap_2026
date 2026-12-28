@@ -109,18 +109,24 @@ export function PostCard({
   const clipped = !detail && !expanded && linesOf(post.body) > maxLines;
   const [reported, setReported] = useState(false);
 
+  // Quick taps are sent one after the other, and only the answer to the last one counts.
+  const taps = useRef(0);
+  const sending = useRef<Promise<unknown>>(Promise.resolve());
   const react = async (value: -1 | 0 | 1) => {
     tick();
+    const tap = ++taps.current;
     const next = post.myReaction === value ? 0 : value;
     // Optimistic update so the heart responds instantly on slow networks.
     const likes = post.likes + (next === 1 ? 1 : 0) - (post.myReaction === 1 ? 1 : 0);
     const dislikes = post.dislikes === null ? null : post.dislikes + (next === -1 ? 1 : 0) - (post.myReaction === -1 ? 1 : 0);
     onChange({ ...post, myReaction: next, likes, dislikes });
     try {
-      const res = await api<{ post: Post }>('POST', `/posts/${post.id}/react`, { value: next });
-      onChange(res.post);
+      const request = sending.current.then(() => api<{ post: Post }>('POST', `/posts/${post.id}/react`, { value: next }));
+      sending.current = request.catch(() => {});
+      const res = await request;
+      if (tap === taps.current) onChange(res.post);
     } catch {
-      onChange(post);
+      if (tap === taps.current) onChange(post);
     }
   };
 

@@ -7,6 +7,7 @@ import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
+import { mediaLinks } from './media-links.ts';
 import { adminRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
@@ -30,6 +31,8 @@ export interface AppOptions {
   exposeDevOtp?: boolean;
   sendOtp?: OtpSender;
   previewLink?: LinkPreviewer;
+  /** Photos and videos only open with a signed link, see media-links.ts. Always on for a real server. */
+  signMedia?: boolean;
   /** Number of reverse proxies in front of the API, so limits see the caller's real address. */
   trustProxy?: number;
 }
@@ -51,6 +54,12 @@ export function createApp(db: DB, opts: AppOptions) {
   });
   app.use(cors());
   app.use(express.json({ limit: '100kb' }));
+  if (opts.signMedia) {
+    const links = mediaLinks(db);
+    app.set('json replacer', links.replacer);
+    app.use(links.incoming);
+    app.use('/uploads', links.guard);
+  }
   app.use('/uploads', express.static(opts.uploadDir, { maxAge: '7d' }));
   app.use(authenticate(db));
   app.use(writeLimits());

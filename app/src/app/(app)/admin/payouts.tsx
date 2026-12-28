@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
-import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
+import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading, ToggleRow } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { ApiError, api, get, post } from '@/lib/api';
 import { rupees } from '@/lib/format';
@@ -57,6 +57,7 @@ export default function PayoutsScreen() {
 function Payout({ withdrawal: w, onDone }: { withdrawal: Withdrawal; onDone: () => void }) {
   const t = useTheme();
   const [note, setNote] = useState('');
+  const [checkedBank, setCheckedBank] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const run = async (request: () => Promise<unknown>) => {
@@ -72,7 +73,7 @@ function Payout({ withdrawal: w, onDone }: { withdrawal: Withdrawal; onDone: () 
     }
   };
   const settle = (status: 'paid' | 'returned') => run(() => post(`/admin/wallet/withdrawals/${w.id}`, { status, note }));
-  const claim = (on: boolean) => run(() => api(on ? 'POST' : 'DELETE', `/admin/wallet/withdrawals/${w.id}/claim`));
+  const claim = (on: boolean) => run(() => api(on ? 'POST' : 'DELETE', `/admin/wallet/withdrawals/${w.id}/claim`, on ? { checkedBank } : undefined));
   const ready = note.trim().length >= 3 && !busy;
   return (
     <View style={[styles.card, { backgroundColor: t.surface }]}>
@@ -98,8 +99,13 @@ function Payout({ withdrawal: w, onDone }: { withdrawal: Withdrawal; onDone: () 
         <AppText color="textSecondary">{`@${w.paying.snapname} is paying this one.`}</AppText>
       ) : (
         <>
-          {w.paying && <AppText color="textSecondary">{`@${w.paying.snapname} started paying this more than a day ago. Ask them first whether the money was sent.`}</AppText>}
-          <Button title={w.paying ? 'Take over' : 'I will pay this'} small disabled={busy} onPress={() => claim(true)} />
+          {w.paying && (
+            <>
+              <AppText color="textSecondary">{`@${w.paying.snapname} started paying this more than a day ago. The money may have been sent already.`}</AppText>
+              <ToggleRow label="I asked them and checked the bank: it was not paid" value={checkedBank} onChange={setCheckedBank} />
+            </>
+          )}
+          <Button title={w.paying ? 'Take over' : 'I will pay this'} small disabled={busy || (!!w.paying && !checkedBank)} onPress={() => claim(true)} />
         </>
       )}
     </View>

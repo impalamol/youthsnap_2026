@@ -2,7 +2,7 @@ import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
 import { useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -131,21 +131,31 @@ export default function ComposeScreen() {
     setVideo({ asset, durationMs });
   };
 
+  // The same for every try of this post, so a lost answer doesn't make it appear twice. What was uploaded isn't sent again.
+  const [clientKey] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`);
+  const uploaded = useRef(new Map<string, string>());
+  const upload = async (asset: Parameters<typeof uploadMedia>[0], onProgress: (f: number) => void) => {
+    const url = uploaded.current.get(asset.uri) ?? (await uploadMedia(asset, onProgress)).url;
+    uploaded.current.set(asset.uri, url);
+    return url;
+  };
+
   const submit = async () => {
     setError(null);
     setLoading(true);
     try {
       const mediaUrl =
-        kind === 'video' && video ? (await uploadMedia(video.asset, setProgress)).url : kind === 'audio' && clip ? (await uploadMedia(clip, setProgress)).url : undefined;
+        kind === 'video' && video ? await upload(video.asset, setProgress) : kind === 'audio' && clip ? await upload(clip, setProgress) : undefined;
       const photos: PostPhoto[] = [];
       if (kind === 'photo' || kind === 'blog') {
         // One at a time, so a slow connection isn't split ten ways.
         for (const [i, image] of chosen.entries()) {
-          const { url } = await uploadMedia(image, (f) => setProgress((i + f) / chosen.length));
+          const url = await upload(image, (f) => setProgress((i + f) / chosen.length));
           photos.push({ url, aspect: image.width && image.height ? image.width / image.height : 1 });
         }
       }
       await post('/posts', {
+        clientKey,
         // A poem and a blog are text; a cover photo makes the blog a photo post.
         kind: kind === 'poem' || kind === 'survey' || kind === 'audio' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
         body,

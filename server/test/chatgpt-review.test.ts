@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
+import { createApp } from '../src/app.ts';
 import { adultBornBy, ageOn, consoleOtpSender, otpSender } from '../src/lib.ts';
+import { mediaLinks } from '../src/media-links.ts';
 import { pickFrame } from '../src/routes/famebox.ts';
 import { call, db, register } from './helpers.ts';
 
@@ -68,4 +74,78 @@ test('FameBox takes somebody else when the person of today is suspended or goes 
   assert.ok(second && second !== first && second !== people[0].snapname);
   pickFrame(db);
   assert.equal(await frame(), second); // and then stays
+});
+
+test('an answer to a private or hidden comment is not shown or counted without it', async () => {
+  const [author, a, b] = [await register('Asha'), await register('Bina'), await register('Chitra')];
+  const id = (await call('POST', '/posts', { kind: 'text', body: 'Hello' }, author.token)).body.post.id;
+  const say = async (u: User, body: string, more = {}) => (await call('POST', `/posts/${id}/comments`, { body, ...more }, u.token)).body.id;
+  const seen = async (u: User) => {
+    const { comments } = (await call('GET', `/posts/${id}/comments`, undefined, u.token)).body;
+    assert.equal((await call('GET', `/posts/${id}`, undefined, u.token)).body.post.commentCount, comments.length);
+    return comments.length;
+  };
+  const secret = await say(a, 'only for you', { isPrivate: true });
+  await say(author, 'thanks', { parentId: secret });
+  assert.deepEqual([await seen(author), await seen(a), await seen(b)], [2, 2, 0]);
+  await call('PATCH', '/users/me', { hiddenWords: ['rude'] }, author.token);
+  const hidden = await say(a, 'rude word');
+  await say(author, 'please don’t', { parentId: hidden });
+  assert.deepEqual([await seen(author), await seen(a), await seen(b)], [4, 4, 0]);
+});
+
+test('saved posts and hashtags go on after the first page', async () => {
+  const a = await register('Asha');
+  for (let i = 0; i < 55; i++) {
+    const { id } = (await call('POST', '/posts', { kind: 'text', body: `post ${i} #longlist` }, a.token)).body.post;
+    await call('PUT', `/posts/${id}/save`, {}, a.token);
+  }
+  for (const path of ['/posts/saved', '/posts/hashtag/longlist']) {
+    const all: number[] = [];
+    for (;;) {
+      const page = (await call('GET', `${path}?before=${all.at(-1) ?? ''}`, undefined, a.token)).body.posts as { id: number }[];
+      if (!page.length) break;
+      all.push(...page.map((p) => p.id));
+    }
+    assert.deepEqual([all.length, new Set(all).size], [55, 55], path);
+  }
+});
+
+test('a post that is sent twice is there once', async () => {
+  const [a, b] = [await register('Asha'), await register('Bina')];
+  const send = (u: User, body = 'Hello') => call('POST', '/posts', { kind: 'text', body, clientKey: 'phone-key-1' }, u.token);
+  const [one, two] = [await send(a), await send(a)];
+  assert.deepEqual([one.status, two.status, one.body.post.id], [201, 201, two.body.post.id]);
+  assert.equal((await send(a, 'Other words')).status, 409);
+  assert.notEqual((await send(b)).body.post.id, one.body.post.id);
+});
+
+test('files open only with a signed link, for a day or two', async () => {
+  const uploadDir = mkdtempSync(join(tmpdir(), 'ys-'));
+  writeFileSync(join(uploadDir, 'secret.jpg'), 'picture');
+  const server = createApp(db, { uploadDir, signMedia: true, sendOtp: () => {} }).listen(0);
+  await new Promise((r) => server.once('listening', r));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
+  const a = await register('Asha');
+  const ask = async (method: string, path: string, body?: unknown) => {
+    const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', authorization: `Bearer ${a.token}` }, body: body ? JSON.stringify(body) : undefined });
+    return { status: res.status, body: await res.json() };
+  };
+  const open = async (path: string) => (await fetch(base + path)).status;
+  const link = mediaLinks(db).sign('/uploads/secret.jpg');
+  assert.deepEqual([await open(link), await open('/uploads/secret.jpg'), await open(link.slice(0, -1) + (link.endsWith('A') ? 'B' : 'A'))], [200, 403, 403]);
+  assert.equal(await open(link.replace(/d=\d+/, (d) => `d=${Number(d.slice(2)) + 1}`)), 403);
+  for (const [hours, status] of [[23, 200], [49, 403]]) {
+    const old = mediaLinks(db, () => Date.now() - hours * 60 * 60_000).sign('/uploads/secret.jpg');
+    assert.equal(await open(old), status, `${hours} hours`);
+  }
+  // Stored clean, given out signed; a bare file name or a text can't be turned into a link.
+  assert.equal((await ask('POST', '/posts', { kind: 'photo', mediaUrl: '/uploads/secret.jpg' })).status, 400);
+  const { post } = (await ask('POST', '/posts', { kind: 'photo', photos: [{ url: link, aspect: 1 }], body: '/uploads/secret.jpg' })).body;
+  assert.equal(await open(post.photos[0].url), 200);
+  assert.equal(post.body, '/uploads/secret.jpg');
+  assert.equal((db.prepare('SELECT media_url u FROM posts WHERE id = ?').get(post.id) as { u: string }).u, '/uploads/secret.jpg');
+  const covers = (await ask('PATCH', '/users/me', { coverUrls: [link], avatarUrl: link })).body.user;
+  assert.deepEqual([await open(covers.coverUrls[0]), await open(covers.avatarUrl)], [200, 200]);
+  server.close();
 });

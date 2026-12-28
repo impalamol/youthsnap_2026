@@ -54,7 +54,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     api('POST', '/auth/logout').catch(() => {});
     setAuthToken(null);
-    await tokenStore.set(null);
+    await tokenStore.set(null).catch(() => {});
     clearReminders();
     setUser(null);
     setOffline(false);
@@ -64,7 +64,8 @@ export function SessionProvider({ children }: PropsWithChildren) {
 
   // Restore a saved session on launch.
   const restore = useCallback(async () => {
-    const token = await tokenStore.get();
+    // Some phones lose the key of their safe storage, after a restore for example. Then the person logs in again.
+    const token = await tokenStore.get().catch(() => null);
     if (token) {
       setAuthToken(token);
       try {
@@ -96,7 +97,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
       signIn: async (token, user, opts) => {
         setAuthToken(token);
         // "Remember me" off: keep the token in memory only, so closing the app signs out.
-        await tokenStore.set(opts?.remember === false ? null : token);
+        await tokenStore.set(opts?.remember === false ? null : token).catch(() => {});
         setUser(user);
         setAskSnapTimer(!!opts?.askSnapTimer);
       },

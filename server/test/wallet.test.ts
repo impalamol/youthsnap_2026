@@ -150,7 +150,8 @@ test('only one admin at a time pays a withdrawal, and each bank reference counts
   await claim(mine, a, 'DELETE');
   assert.equal(await claim(other, a), 200);
   db.prepare('UPDATE withdrawals SET claimed_at = claimed_at - 90000000 WHERE id = ?').run(a); // 25 hours ago
-  assert.equal(await claim(mine, a), 200);
+  assert.equal(await claim(mine, a), 409); // not before looking at the bank
+  assert.equal((await call('POST', `/admin/wallet/withdrawals/${a}/claim`, { checkedBank: true }, mine.token)).status, 200);
   assert.equal(await paid(mine, a, 'UTR 900'), 200);
   assert.equal(await claim(other, a), 404);
 
@@ -173,4 +174,24 @@ test('an account with money in it is only deleted when the person gives up that 
   addEntry(db, { userId: idOf(asha), kind: 'reward', amount: 50_00, ref: 'leaving' });
   const remove = async (more = {}) => (await call('POST', '/users/me/delete', { password: 'secret123', ...more }, asha.token)).status;
   assert.deepEqual([await remove(), await remove({ giveUpBalance: 40_00 }), await remove({ giveUpBalance: 50_00 })], [409, 409, 204]);
+});
+
+test('rewards need a verified account, and an admin can’t leave in the middle of a payout', async () => {
+  const [boss, second, asha] = [await admin(), await admin(), await register('Asha')];
+  db.prepare('UPDATE users SET verified = 0 WHERE id = ?').run(idOf(asha));
+  const reward = { snapname: asha.snapname, amount: 500_00, note: 'Prize', key: 'verified-only' };
+  assert.equal((await call('POST', '/admin/wallet/rewards', reward, boss.token)).status, 404);
+  db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(idOf(asha));
+  assert.equal((await call('POST', '/admin/wallet/rewards', reward, boss.token)).status, 201);
+  await withdraw(asha, 500_00);
+  const { id } = db.prepare("SELECT id FROM withdrawals WHERE user_id = ? AND status = 'pending'").get(idOf(asha)) as { id: number };
+  await call('POST', `/admin/wallet/withdrawals/${id}/claim`, {}, boss.token);
+  const leave = async () => (await call('POST', '/users/me/delete', { password: 'secret123' }, boss.token)).status;
+  assert.equal(await leave(), 409);
+  await call('DELETE', `/admin/wallet/withdrawals/${id}/claim`, undefined, boss.token);
+  assert.equal(await leave(), 204);
+  await call('POST', `/admin/wallet/withdrawals/${id}/claim`, {}, second.token);
+  await call('POST', `/admin/wallet/withdrawals/${id}`, { status: 'paid', note: 'UTR 777' }, second.token);
+  const log = db.prepare("SELECT action FROM moderation_log WHERE target_type = 'withdrawal' AND target_id = ? ORDER BY id").all(id) as { action: string }[];
+  assert.deepEqual(log.map((x) => x.action), ['payout:claim', 'payout:let_go', 'payout:claim', 'payout:paid']);
 });

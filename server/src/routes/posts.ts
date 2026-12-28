@@ -79,6 +79,7 @@ const createSchema = z
     challengeId: z.number().int().optional(), // enter this post in a challenge
     controls: controlsSchema.default({}),
     tags: tagsSchema.default([]),
+    clientKey: z.string().min(8).max(64).optional(),
   })
   .superRefine((p, ctx) => {
     const need = (ok: boolean, message: string) => ok || ctx.addIssue({ code: 'custom', message });
@@ -217,8 +218,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const posts = loadPosts(
       db,
       me(req),
-      `p.id IN (SELECT post_id FROM saved_posts WHERE user_id = ?1 AND (?2 IS NULL OR category = ?2)) AND ${CAN_SEE_POST}`,
-      [category],
+      `p.id IN (SELECT post_id FROM saved_posts WHERE user_id = ?1 AND (?2 IS NULL OR category = ?2)) AND p.id < ?3 AND ${CAN_SEE_POST}`,
+      [category, Number(req.query.before) || Number.MAX_SAFE_INTEGER],
       50,
     );
     const categories = db
@@ -229,7 +230,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
 
   r.get('/hashtag/:tag', (req, res) => {
     const tag = String(req.params.tag).toLowerCase();
-    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_hashtags WHERE tag = ?2) AND ${CAN_SEE_POST}`, [tag]);
+    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_hashtags WHERE tag = ?2) AND p.id < ?3 AND ${CAN_SEE_POST}`, [tag, Number(req.query.before) || Number.MAX_SAFE_INTEGER]);
     const { n } = db
       .prepare(`SELECT COUNT(*) n FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ?2 AND ${CAN_SEE_POST}`)
       .get(me(req), tag) as { n: number };
@@ -302,6 +303,11 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
 
   r.post('/', (req, res) => {
     const input = createSchema.parse(req.body);
+    const sent = input.clientKey && (db.prepare('SELECT id, kind, body, title FROM posts WHERE author_id = ? AND client_key = ?').get(me(req), input.clientKey) as unknown as PostRow | undefined);
+    if (sent) {
+      if (sent.body !== input.body || (sent.title ?? '') !== (input.title ?? '')) throw new HttpError(409, 'This was posted already. Open the post on your profile to change it.');
+      return void res.status(201).json({ post: loadPost(db, me(req), sent.id) });
+    }
     const text = `${input.title ?? ''} ${input.body}`;
     const challenge = input.challengeId ? openChallengeFor(db, me(req), input.challengeId, input.kind) : null;
     // Entries carry the challenge's hashtags even if the author doesn't type them.
@@ -315,8 +321,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       const { lastInsertRowid } = db
         .prepare(
           `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, media_aspect, format, topic, challenge_id, allow_views, allow_dislike,
-             allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+             allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download, client_key)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           me(req),
@@ -337,6 +343,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
           flag(c.privateComments, true),
           flag(c.share, true),
           flag(c.download, true),
+          input.clientKey ?? null,
         );
       const insertTag = db.prepare('INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)');
       for (const tag of tags) insertTag.run(lastInsertRowid, tag);
@@ -627,23 +634,25 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     }
 
     let parentAuthor: number | undefined;
+    let isPrivate = input.isPrivate;
     if (input.parentId) {
       const parent = db
-        .prepare(`SELECT c.author_id FROM comments c WHERE c.post_id = ?1 AND c.id = ?3 AND ${PRIVATE_COMMENT_FILTER}`)
+        .prepare(`SELECT c.author_id, c.is_private FROM comments c WHERE c.post_id = ?1 AND c.id = ?3 AND ${PRIVATE_COMMENT_FILTER}`)
         .get(row.id, me(req), input.parentId) as
-        | { author_id: number }
+        | { author_id: number; is_private: number }
         | undefined;
       if (!parent) throw new HttpError(400, 'The comment you replied to no longer exists.');
       parentAuthor = parent.author_id;
+      if (parent.is_private) isPrivate = true;
     }
     const { hidden_words } = db.prepare('SELECT hidden_words FROM users WHERE id = ?').get(row.author_id) as { hidden_words: string };
     const hidden = row.author_id !== me(req) && containsWord(input.body, JSON.parse(hidden_words));
     const { lastInsertRowid } = db
       .prepare('INSERT INTO comments (post_id, author_id, parent_id, body, is_private, hidden) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(row.id, me(req), input.parentId ?? null, input.body, input.isPrivate ? 1 : 0, hidden ? 1 : 0);
+      .run(row.id, me(req), input.parentId ?? null, input.body, isPrivate ? 1 : 0, hidden ? 1 : 0);
     if (!hidden) notify(db, row.author_id, me(req), 'comment', row.id);
     if (!hidden && parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
-    if (!hidden && !input.isPrivate) notifyMentions(row.id, me(req), input.body, [row.author_id, parentAuthor ?? 0]);
+    if (!hidden && !isPrivate) notifyMentions(row.id, me(req), input.body, [row.author_id, parentAuthor ?? 0]);
     res.status(201).json({ id: Number(lastInsertRowid) });
   });
 

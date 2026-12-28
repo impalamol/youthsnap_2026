@@ -145,7 +145,9 @@ export function messageRoutes(db: DB) {
            JOIN conversation_members a ON a.conversation_id = c.id AND a.user_id = ?1
            JOIN conversation_members b ON b.conversation_id = c.id AND b.user_id = u.id) last_at
          FROM users u
-         WHERE u.id != ?1 AND u.verified = 1
+         WHERE u.id != ?1 AND u.verified = 1 AND u.id IN (
+             SELECT followee_id FROM follows WHERE follower_id = ?1
+             UNION SELECT b.user_id FROM conversation_members a JOIN conversation_members b ON b.conversation_id = a.conversation_id WHERE a.user_id = ?1)
            AND (last_at IS NOT NULL OR u.id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))
          ORDER BY last_at DESC NULLS LAST, u.first_name LIMIT 200`,
       )
