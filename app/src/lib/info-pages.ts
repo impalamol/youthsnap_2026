@@ -68,7 +68,7 @@ export const INFO_PAGES = {
     title: 'Open-source licences',
     intro: 'YouthSnap is built with free software. Thank you to everyone who makes it.',
     sections: [
-      { heading: 'SIL Open Font License 1.1', text: 'Poppins, © 2020 The Poppins Project Authors (github.com/itfoundry/Poppins). Full text: openfontlicense.org' },
+      { heading: 'SIL Open Font License 1.1', text: 'Roboto, © 2011 The Roboto Project Authors (github.com/googlefonts/roboto-classic). Full text: openfontlicense.org' },
       { heading: 'MIT licence', text: 'React and React Native (Meta Platforms, Inc.), Expo (650 Industries, Inc.), Phosphor Icons (Phosphor Icons), React Native Reanimated, Worklets, Screens and SVG (Software Mansion), React Native Safe Area Context, Date Time Picker.' },
       {
         heading: 'The MIT licence',

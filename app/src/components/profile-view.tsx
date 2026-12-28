@@ -128,7 +128,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: tab === key }}>
-              <Icon name={tab === key && icon !== 'list-bullets' ? `${icon}-fill` : icon} size={22} color={tab === key ? t.text : t.textSecondary} />
+              <Icon name={tab === key && icon !== 'list-bullets' ? `${icon}-fill` : icon} size={20} color={tab === key ? t.text : t.textSecondary} />
             </Pressable>
           ))}
         </View>

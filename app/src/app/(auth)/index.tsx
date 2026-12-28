@@ -59,7 +59,7 @@ export default function LoginScreen() {
         onSubmitEditing={submit}
         right={
           <Pressable onPress={() => setShowPassword((s) => !s)} style={{ padding: Spacing.three }} accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}>
-            <Icon name={showPassword ? 'eye-slash' : 'eye'} size={22} color={t.textSecondary} />
+            <Icon name={showPassword ? 'eye-slash' : 'eye'} size={20} color={t.textSecondary} />
           </Pressable>
         }
       />

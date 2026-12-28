@@ -106,14 +106,14 @@ export default function HighlightEditScreen() {
                 <Image source={{ uri: mediaUri(item.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" />
               ) : (
                 <View style={styles.video}>
-                  <Icon name="video-camera-fill" size={26} color={t.textSecondary} />
+                  <Icon name="video-camera-fill" size={22} color={t.textSecondary} />
                   <AppText variant="caption" numberOfLines={2} style={{ textAlign: 'center' }}>
                     {item.caption || timeAgo(item.createdAt)}
                   </AppText>
                 </View>
               )}
               <View style={[styles.check, { backgroundColor: selected ? t.primary : 'rgba(0,0,0,0.35)' }]}>
-                {selected && <Icon name="check" size={18} color="#fff" />}
+                {selected && <Icon name="check" size={16} color="#fff" />}
               </View>
             </Pressable>
           );

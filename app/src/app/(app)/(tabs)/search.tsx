@@ -52,10 +52,10 @@ export default function ExploreScreen() {
   const updatePost = (p: Post) => setResults((r) => r && { ...r, posts: r.posts.map((x) => (x.id === p.id ? p : x)) });
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top', 'left', 'right']}>
-      <Column style={{ padding: Spacing.three }}>
-        <View style={[styles.search, { backgroundColor: t.surface }]}>
-          <Icon name="magnifying-glass" size={18} color={t.textSecondary} />
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.surface }} edges={['top', 'left', 'right']}>
+      <Column style={{ paddingHorizontal: Spacing.three, paddingVertical: 10 }}>
+        <View style={[styles.search, { backgroundColor: t.background }]}>
+          <Icon name="magnifying-glass" size={16} color={t.textSecondary} />
           <TextInput
             value={q}
             onChangeText={onChangeQuery}
@@ -67,7 +67,7 @@ export default function ExploreScreen() {
           />
           {q ? (
             <Pressable onPress={() => onChangeQuery('')} accessibilityLabel="Clear search">
-              <Icon name="x-circle-fill" size={18} color={t.textSecondary} />
+              <Icon name="x-circle-fill" size={16} color={t.textSecondary} />
             </Pressable>
           ) : null}
         </View>
@@ -77,7 +77,7 @@ export default function ExploreScreen() {
         <PostGrid
           feed={feed}
           header={
-            <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
+            <View style={{ gap: Spacing.three, paddingTop: 12, paddingBottom: Spacing.three }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.trending}>
                   <Chip label="✨ SnapForU" onPress={() => router.push('/foryou')} />
                   <Chip label="🔥 Trending" onPress={() => router.push('/trending')} />
@@ -91,7 +91,7 @@ export default function ExploreScreen() {
           empty={<EmptyState icon="images" title="You’re all caught up" message="New photos and reels from people you don’t follow yet show up here." />}
         />
       ) : (
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: Spacing.six }}>
+        <ScrollView style={{ backgroundColor: t.background }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: Spacing.six }}>
           <Column>
             {loading && !results.posts.length ? (
               <Loading />
@@ -150,7 +150,7 @@ function TagRow({ tag, count }: { tag: string; count: number }) {
             {count} {count === 1 ? 'post' : 'posts'}
           </AppText>
         </View>
-        <Icon name="caret-right" size={18} color={t.textSecondary} />
+        <Icon name="caret-right" size={16} color={t.textSecondary} />
       </Pressable>
     </Link>
   );

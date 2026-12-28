@@ -14,7 +14,7 @@ export default function AppLayout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 } }}>
+      <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'Create post' }} />
         <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
@@ -34,6 +34,7 @@ export default function AppLayout() {
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
         <Stack.Screen name="help" options={{ title: 'Help and about' }} />
+        <Stack.Screen name="admin/reports" options={{ title: 'Admin' }} />
         <Stack.Screen name="admin/days" options={{ title: 'Special days' }} />
         <Stack.Screen name="admin/day-edit" options={{ title: 'Wish of the day' }} />
         <Stack.Screen name="tag-groups" options={{ title: 'Tag groups' }} />

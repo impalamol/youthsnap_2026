@@ -238,12 +238,12 @@ export default function ChatScreen() {
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
               {chat.canSendMedia && (
                 <Pressable onPress={shootPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Take a photo">
-                  <Icon name="camera" size={26} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="camera" size={22} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
               {chat.canSendMedia && (
                 <Pressable onPress={sendPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Send a photo">
-                  <Icon name="image" size={22} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="image" size={20} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
               <TextInput
@@ -268,11 +268,11 @@ export default function ChatScreen() {
                   disabled={sending}
                   hitSlop={8}
                   accessibilityLabel="Record a voice message">
-                  <Icon name="microphone" size={26} color={sending ? t.textSecondary : t.primary} />
+                  <Icon name="microphone" size={22} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               ) : (
                 <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
-                  <Icon name="paper-plane-right-fill" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+                  <Icon name="paper-plane-right-fill" size={20} color={text.trim() ? t.primary : t.textSecondary} />
                 </Pressable>
               )}
             </View>

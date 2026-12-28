@@ -30,14 +30,14 @@ export function AppText({
   );
 }
 
-/** Phone sizes. Poppins is a wide font, so these are a little smaller than you would pick for the system font. */
+/** Phone sizes, close to other social apps. */
 const textStyles = StyleSheet.create({
-  body: { fontSize: 14, lineHeight: 21 },
-  small: { fontSize: 12.5, lineHeight: 18 },
-  caption: { fontSize: 11.5, lineHeight: 16 },
-  label: { fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
-  heading: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
-  title: { fontSize: 22, lineHeight: 30, fontWeight: '700' },
+  body: { fontSize: 14, lineHeight: 20 },
+  small: { fontSize: 13, lineHeight: 18 },
+  caption: { fontSize: 12, lineHeight: 16 },
+  label: { fontSize: 14, lineHeight: 19, fontWeight: '600' },
+  heading: { fontSize: 16, lineHeight: 22, fontWeight: '700' },
+  title: { fontSize: 22, lineHeight: 29, fontWeight: '700' },
 });
 
 /** Centers content in a readable column on tablets / desktop web. */
@@ -87,8 +87,8 @@ export function Button({
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          {icon && <Icon name={icon} size={iconOnly ? 22 : 18} color={fg} />}
-          {!iconOnly && <Text style={[styles.buttonText, small && { fontSize: 12.5 }, { color: fg }]}>{title}</Text>}
+          {icon && <Icon name={icon} size={iconOnly ? 20 : 16} color={fg} />}
+          {!iconOnly && <Text numberOfLines={1} style={[styles.buttonText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>}
         </>
       )}
     </Pressable>
@@ -160,7 +160,7 @@ export function Checkbox({ label, value, onChange }: { label: ReactNode; value: 
       accessibilityRole="checkbox"
       accessibilityState={{ checked: value }}
       style={{ flexDirection: 'row', alignItems: 'center', gap: Spacing.two }}>
-      <Icon name={value ? 'check-square-fill' : 'square'} size={22} color={value ? t.primary : t.textSecondary} />
+      <Icon name={value ? 'check-square-fill' : 'square'} size={20} color={value ? t.primary : t.textSecondary} />
       <View style={{ flex: 1 }}>{typeof label === 'string' ? <AppText variant="small">{label}</AppText> : label}</View>
     </Pressable>
   );
@@ -174,7 +174,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={[styles.chip, { backgroundColor: selected ? t.primary : t.surface, borderColor: selected ? t.primary : t.border }]}>
-      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 12.5, fontWeight: '500' }}>{label}</Text>
+      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 13, fontWeight: '500' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -235,7 +235,7 @@ export function ErrorBanner({ message }: { message: string | null }) {
   if (!message) return null;
   return (
     <View style={[styles.errorBanner, { backgroundColor: t.debateAgainst }]} accessibilityRole="alert">
-      <Icon name="warning-circle-fill" size={18} color={t.danger} />
+      <Icon name="warning-circle-fill" size={16} color={t.danger} />
       <AppText variant="small" style={{ flex: 1 }}>
         {message}
       </AppText>

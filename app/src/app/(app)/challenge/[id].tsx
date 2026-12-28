@@ -76,7 +76,7 @@ export default function ChallengeScreen() {
         options={{
           headerRight: () => (
             <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Challenge options">
-              <Icon name="dots-three" weight="bold" size={22} color={t.text} />
+              <Icon name="dots-three" weight="bold" size={20} color={t.text} />
             </Pressable>
           ),
         }}

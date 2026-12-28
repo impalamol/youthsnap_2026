@@ -64,7 +64,7 @@ export function SnapTimerBanner() {
 
   return (
     <View style={[styles.banner, { top: insets.top + Spacing.two, backgroundColor: t.text }]} accessibilityRole="alert">
-      <Icon name="timer" size={22} color={t.background} />
+      <Icon name="timer" size={20} color={t.background} />
       <AppText style={{ color: t.background, flex: 1, fontWeight: '600' }}>
         {expired ? "Time's up! Take a break 🌿" : `SnapTimer: ${remaining}s left`}
       </AppText>

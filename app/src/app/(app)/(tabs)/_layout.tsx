@@ -5,7 +5,7 @@ import { TabBar } from '@/components/tab-bar';
 
 export default function TabsLayout() {
   return (
-    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerShadowVisible: false, headerTitleStyle: { fontSize: 17 } }}>
+    <Tabs tabBar={(props) => <TabBar {...props} />} screenOptions={{ headerTitleStyle: { fontSize: 17 } }}>
       <Tabs.Screen name="index" options={{ title: 'SnapLine', headerShown: false }} />
       <Tabs.Screen name="reels" options={{ title: 'Reels', headerShown: false }} />
       <Tabs.Screen name="search" options={{ title: 'Explore', headerShown: false, href: null }} />

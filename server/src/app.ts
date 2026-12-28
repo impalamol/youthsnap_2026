@@ -7,6 +7,7 @@ import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
+import { adminRoutes } from './routes/admin.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
@@ -65,6 +66,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/tags', tagRoutes(db));
   app.use('/insights', insightRoutes(db));
   app.use('/days', dayRoutes(db));
+  app.use('/admin', adminRoutes(db, opts.uploadDir));
   app.use('/reports', reportRoutes(db));
   app.use('/feedback', feedbackRoutes(db));
   app.use('/uploads', uploadRoutes(opts.uploadDir));

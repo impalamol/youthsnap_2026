@@ -1,17 +1,17 @@
-import { Poppins_400Regular } from '@expo-google-fonts/poppins/400Regular';
-import { Poppins_400Regular_Italic } from '@expo-google-fonts/poppins/400Regular_Italic';
-import { Poppins_500Medium } from '@expo-google-fonts/poppins/500Medium';
-import { Poppins_600SemiBold } from '@expo-google-fonts/poppins/600SemiBold';
-import { Poppins_700Bold } from '@expo-google-fonts/poppins/700Bold';
+import { Roboto_400Regular } from '@expo-google-fonts/roboto/400Regular';
+import { Roboto_400Regular_Italic } from '@expo-google-fonts/roboto/400Regular_Italic';
+import { Roboto_500Medium } from '@expo-google-fonts/roboto/500Medium';
+import { Roboto_600SemiBold } from '@expo-google-fonts/roboto/600SemiBold';
+import { Roboto_700Bold } from '@expo-google-fonts/roboto/700Bold';
 import { Platform, type TextStyle } from 'react-native';
 
-/** Poppins has matching Latin and Devanagari letters. For other scripts the phone's own font steps in. */
-export const FONTS = { Poppins_400Regular, Poppins_400Regular_Italic, Poppins_500Medium, Poppins_600SemiBold, Poppins_700Bold };
+/** Roboto for Latin, Greek and Cyrillic. The phone's own Noto fonts step in for Marathi, Hindi, Tamil and every other script. */
+export const FONTS = { Roboto_400Regular, Roboto_400Regular_Italic, Roboto_500Medium, Roboto_600SemiBold, Roboto_700Bold };
 
 /** Phones can't pick a weight of a loaded font by number: every weight is a family of its own. */
 export function fontFamily(weight: TextStyle['fontWeight'], italic = false) {
   const n = weight === 'bold' ? 700 : Number(weight) || 400;
   const name: keyof typeof FONTS =
-    n >= 700 ? 'Poppins_700Bold' : n >= 600 ? 'Poppins_600SemiBold' : n >= 500 ? 'Poppins_500Medium' : italic ? 'Poppins_400Regular_Italic' : 'Poppins_400Regular';
-  return Platform.OS === 'web' ? `${name}, system-ui, sans-serif` : name;
+    n >= 700 ? 'Roboto_700Bold' : n >= 600 ? 'Roboto_600SemiBold' : n >= 500 ? 'Roboto_500Medium' : italic ? 'Roboto_400Regular_Italic' : 'Roboto_400Regular';
+  return Platform.OS === 'web' ? `${name}, "Noto Sans", "Noto Sans Devanagari", "Nirmala UI", system-ui, sans-serif` : name;
 }

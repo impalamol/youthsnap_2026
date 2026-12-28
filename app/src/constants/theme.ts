@@ -10,11 +10,11 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 export const Colors = {
   light: {
     text: '#101214',
-    textSecondary: '#666D74',
-    background: '#F3F5F7',
+    textSecondary: '#5C636A',
+    background: '#ECEFF3', // the page; headers, cards and bars are `surface`
     surface: '#FFFFFF',
-    surfaceStrong: '#ECEFF2',
-    border: '#E0E4E8',
+    surfaceStrong: '#DFE4EA',
+    border: '#D9DEE4',
     primary: '#0B76E0',
     primaryText: '#FFFFFF',
     accent: '#101214',

@@ -32,14 +32,16 @@ export default function SnapLineScreen() {
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.surface }} edges={['top', 'left', 'right']}>
-      <Column style={styles.top}>
-        <Logo height={42} />
+      <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
+        <Column style={styles.top}>
+        <Logo height={30} />
         <View style={{ flexDirection: 'row', marginRight: -Spacing.two }}>
           <HeaderButton icon="magnifying-glass" onPress={() => router.push('/search')} label="Search and explore" />
           <HeaderButton icon="bell" count={unread} onPress={() => router.push('/notifications')} label={`Notifications, ${unread} unread`} />
           <HeaderButton icon="paper-plane-tilt" count={unreadMessages} onPress={() => router.push('/messages')} label={`Messages, ${unreadMessages} unread`} />
         </View>
       </Column>
+      </View>
       <PostList
         feed={feed}
         autoScroll={autoScroll}
@@ -80,7 +82,7 @@ function HeaderButton({ icon, count = 0, onPress, label }: { icon: IconName; cou
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.icon, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={26} color={t.text} />
+      <Icon name={icon} size={22} color={t.text} />
       {count > 0 && (
         <View style={[styles.count, { backgroundColor: t.primary, borderColor: t.surface }]}>
           <AppText style={styles.countText}>{count > 99 ? '99+' : count}</AppText>
@@ -96,10 +98,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
+    paddingVertical: Spacing.one,
   },
   tabs: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three, paddingBottom: Spacing.two },
-  icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  count: { position: 'absolute', top: 3, right: 1, minWidth: 20, height: 20, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 42, height: 44, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: 4, right: 2, minWidth: 19, height: 19, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#fff', fontSize: 10, lineHeight: 13, fontWeight: '800' },
 });

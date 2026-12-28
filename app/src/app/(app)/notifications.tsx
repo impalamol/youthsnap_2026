@@ -29,6 +29,7 @@ const MESSAGES: Record<string, string> = {
 /** Messages from YouthSnap itself, not from another person. */
 const OWN: Record<string, string> = {
   login: '🔐 New login to your account. Not you? Tap to log out other devices, then change your password.',
+  content_removed: '🛡️ We removed something you shared, because it breaks our community rules. Tap to read them.',
   award_day: '🏅 Your post is Post of the Day!',
   award_week: '🏅 Your post is Post of the Week!',
   award_month: '🏅 Your post is Post of the Month!',
@@ -52,6 +53,7 @@ export default function NotificationsScreen() {
   const open = (n: Notification) => {
     if (n.type === 'follow_request') router.push('/follow-requests');
     else if (n.type === 'login') router.push('/safety');
+    else if (n.type === 'content_removed') router.push({ pathname: '/info/[page]', params: { page: 'rules' } });
     else if (n.type === 'buddy_request') router.push('/buddies');
     else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
     else if (n.type === 'meeting' || n.type === 'reminder') router.push('/reminders');

@@ -220,7 +220,7 @@ function Action({
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Icon name={icon} size={26} color={color} />
+      <Icon name={icon} size={22} color={color} />
       {label !== undefined && (
         <AppText variant="caption" style={styles.white}>
           {label}

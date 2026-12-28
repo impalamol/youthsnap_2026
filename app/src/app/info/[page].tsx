@@ -20,7 +20,7 @@ export default function InfoScreen() {
         <EmptyState icon="warning-circle" title="Page not found" message="Go back and try again." />
       ) : (
         <Column style={{ padding: Spacing.three, gap: Spacing.four }}>
-          {name === 'about' && <Logo height={56} />}
+          {name === 'about' && <Logo height={40} />}
           {page.draft && (
             <View style={[styles.draft, { backgroundColor: LogoColors[1] }]}>
               <AppText variant="small" style={{ color: '#101214', fontWeight: '700' }}>

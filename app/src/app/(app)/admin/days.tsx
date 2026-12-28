@@ -45,7 +45,7 @@ export default function DaysScreen() {
                 {d.active ? '' : ' · Off'}
               </AppText>
             </View>
-            <Icon name="caret-right" size={18} color={t.textSecondary} />
+            <Icon name="caret-right" size={16} color={t.textSecondary} />
           </Pressable>
         ))}
         <Button title="Add a day" icon="plus" onPress={() => router.push('/admin/day-edit')} />

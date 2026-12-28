@@ -49,7 +49,7 @@ export function Sheet({
                   a.onPress();
                 }}
                 style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }]}>
-                <Icon name={a.icon} size={22} color={a.destructive ? t.danger : t.text} />
+                <Icon name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
                 <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
               </Pressable>
             ))}

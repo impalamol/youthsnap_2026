@@ -267,7 +267,7 @@ export default function ComposeScreen() {
                       hitSlop={8}
                       style={styles.remove}
                       accessibilityLabel={`Remove photo ${i + 1}`}>
-                      <Icon name="x" size={18} color="#fff" />
+                      <Icon name="x" size={16} color="#fff" />
                     </Pressable>
                   </View>
                 ))}
@@ -334,12 +334,12 @@ export default function ComposeScreen() {
           <TagPeople tags={tags} onChange={setTags} />
 
           <Pressable onPress={() => setShowTopics((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
-            <Icon name="sparkle" size={22} color={t.text} />
+            <Icon name="sparkle" size={20} color={t.text} />
             <AppText variant="label" style={{ flex: 1 }}>
               SnapForU topic
             </AppText>
             <AppText variant="small" color="textSecondary">{topic ? topicLabel(topic) : 'None'}</AppText>
-            <Icon name={showTopics ? 'caret-up' : 'caret-down'} size={18} color={t.textSecondary} />
+            <Icon name={showTopics ? 'caret-up' : 'caret-down'} size={16} color={t.textSecondary} />
           </Pressable>
           {showTopics && (
             <View style={styles.kinds}>
@@ -350,11 +350,11 @@ export default function ComposeScreen() {
           )}
 
           <Pressable onPress={() => setShowControls((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
-            <Icon name="sliders-horizontal" size={22} color={t.text} />
+            <Icon name="sliders-horizontal" size={20} color={t.text} />
             <AppText variant="label" style={{ flex: 1 }}>
               Post controls
             </AppText>
-            <Icon name={showControls ? 'caret-up' : 'caret-down'} size={18} color={t.textSecondary} />
+            <Icon name={showControls ? 'caret-up' : 'caret-down'} size={16} color={t.textSecondary} />
           </Pressable>
           {showControls && (
             <View style={[styles.controls, { backgroundColor: t.surface }]}>

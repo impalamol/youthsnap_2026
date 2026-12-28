@@ -189,24 +189,24 @@ export default function StoryViewer() {
             </Pressable>
             {story.mediaType === 'video' && (
               <Pressable onPress={() => setMuted((m) => !m)} hitSlop={10} accessibilityLabel={muted ? 'Unmute' : 'Mute'}>
-                <Icon name={muted ? 'speaker-slash-fill' : 'speaker-high-fill'} size={22} color="#fff" />
+                <Icon name={muted ? 'speaker-slash-fill' : 'speaker-high-fill'} size={20} color="#fff" />
               </Pressable>
             )}
             {story.isAuthor && highlight && (
               <Pressable onPress={() => router.replace({ pathname: '/highlight-edit', params: { id: highlight } })} hitSlop={10} accessibilityLabel="Edit highlight">
-                <Icon name="pencil-simple" size={22} color="#fff" />
+                <Icon name="pencil-simple" size={20} color="#fff" />
               </Pressable>
             )}
             {story.isAuthor && !highlight && (
               <Pressable onPress={remove} hitSlop={10} accessibilityLabel="Delete story">
-                <Icon name="trash" size={22} color="#fff" />
+                <Icon name="trash" size={20} color="#fff" />
               </Pressable>
             )}
             <Pressable
               onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
               hitSlop={10}
               accessibilityLabel="Close stories">
-              <Icon name="x" size={26} color="#fff" />
+              <Icon name="x" size={22} color="#fff" />
             </Pressable>
           </View>
         </View>
@@ -216,7 +216,7 @@ export default function StoryViewer() {
           {toast && <AppText style={[styles.white, { textAlign: 'center' }]}>{toast}</AppText>}
           {story.isAuthor ? (
             <Pressable style={styles.activityButton} onPress={openActivity} accessibilityRole="button">
-              <Icon name="eye" size={22} color="#fff" />
+              <Icon name="eye" size={20} color="#fff" />
               <AppText style={styles.white}>
                 {story.viewCount ?? 0} {story.viewCount === 1 ? 'view' : 'views'} · ❤️ {story.likeCount ?? 0} · 💬 {story.replyCount ?? 0}
               </AppText>
@@ -241,11 +241,11 @@ export default function StoryViewer() {
               )}
               {story.allowComments && reply.trim() ? (
                 <Pressable onPress={sendReply} hitSlop={8} accessibilityLabel="Send reply">
-                  <Icon name="paper-plane-right-fill" size={22} color="#fff" />
+                  <Icon name="paper-plane-right-fill" size={20} color="#fff" />
                 </Pressable>
               ) : story.allowLikes ? (
                 <Pressable onPress={toggleLike} hitSlop={8} accessibilityLabel={story.liked ? 'Unlike story' : 'Like story'}>
-                  <Icon name={story.liked ? 'heart-fill' : 'heart'} size={26} color={story.liked ? LikedOnMedia : '#fff'} />
+                  <Icon name={story.liked ? 'heart-fill' : 'heart'} size={22} color={story.liked ? LikedOnMedia : '#fff'} />
                 </Pressable>
               ) : null}
             </View>
@@ -283,7 +283,7 @@ export default function StoryViewer() {
                     <AppText variant="label">{displayName(v.user)}</AppText>
                     <AppText variant="caption">{timeAgo(v.viewedAt)}</AppText>
                   </View>
-                  {v.liked && <Icon name="heart-fill" size={18} color={LikedOnMedia} />}
+                  {v.liked && <Icon name="heart-fill" size={16} color={LikedOnMedia} />}
                 </View>
               ))}
             </View>

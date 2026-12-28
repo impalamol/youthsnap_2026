@@ -19,12 +19,12 @@ export function TagPeople({ tags, onChange }: { tags: PostTag[]; onChange: (tags
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={styles.trigger} accessibilityRole="button">
-        <Icon name="tag" size={22} color={t.text} />
+        <Icon name="tag" size={20} color={t.text} />
         <AppText variant="label">Tag people</AppText>
         <AppText variant="small" color="textSecondary" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
           {tags.map((x) => `@${x.user.snapname}${x.isPrivate ? ' 🔒' : ''}`).join(', ')}
         </AppText>
-        <Icon name="caret-right" size={18} color={t.textSecondary} />
+        <Icon name="caret-right" size={16} color={t.textSecondary} />
       </Pressable>
       {open && (
         <TagPicker
@@ -102,7 +102,7 @@ export function TagPicker({
       <View style={{ flex: 1, backgroundColor: t.background, paddingTop: insets.top, paddingBottom: insets.bottom }}>
         <Column style={styles.top}>
           <Pressable onPress={onCancel} hitSlop={10} accessibilityLabel="Cancel">
-            <Icon name="x" size={26} color={t.text} />
+            <Icon name="x" size={22} color={t.text} />
           </Pressable>
           <AppText variant="heading" style={{ flex: 1 }}>
             {title}
@@ -166,7 +166,7 @@ export function TagPicker({
                   <AppText variant="label">{displayName(u)}</AppText>
                   <AppText variant="caption">@{u.snapname}</AppText>
                 </View>
-                <Icon name={has(u.snapname) ? 'check-circle-fill' : 'circle'} size={22} color={has(u.snapname) ? t.primary : t.textSecondary} />
+                <Icon name={has(u.snapname) ? 'check-circle-fill' : 'circle'} size={20} color={has(u.snapname) ? t.primary : t.textSecondary} />
               </Pressable>
             </Column>
           )}

@@ -69,14 +69,14 @@ function Row({ icon, title, detail, onPress, danger }: { icon: IconName; title: 
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={styles.row} accessibilityRole="button">
-      <Icon name={icon} size={22} color={danger ? t.danger : t.text} />
+      <Icon name={icon} size={20} color={danger ? t.danger : t.text} />
       <View style={{ flex: 1 }}>
         <AppText variant="label" color={danger ? 'danger' : 'text'}>
           {title}
         </AppText>
         <AppText variant="caption">{detail}</AppText>
       </View>
-      <Icon name="caret-right" size={18} color={t.textSecondary} />
+      <Icon name="caret-right" size={16} color={t.textSecondary} />
     </Pressable>
   );
 }

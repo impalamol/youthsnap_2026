@@ -81,7 +81,7 @@ export default function ShareScreen() {
               maxLength={2000}
             />
             <Pressable onPress={shareOutside} style={styles.outside} accessibilityRole="button">
-              <Icon name="share-network" size={22} color={t.primary} />
+              <Icon name="share-network" size={20} color={t.primary} />
               <AppText color="primary" variant="label">
                 Share outside YouthSnap
               </AppText>

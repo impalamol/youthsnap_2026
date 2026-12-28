@@ -20,10 +20,12 @@ export default function MyProfileScreen() {
   const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}|${me.isPrivate}|${me.coverUrls}`;
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top', 'left', 'right']}>
-      <Column style={[styles.top, { borderBottomColor: t.border }]}>
-        <AppText variant="heading">@{me.snapname}</AppText>
-      </Column>
+    <SafeAreaView style={{ flex: 1, backgroundColor: t.surface }} edges={['top', 'left', 'right']}>
+      <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
+        <Column style={styles.top}>
+          <AppText variant="heading">@{me.snapname}</AppText>
+        </Column>
+      </View>
       <ProfileView
         key={key}
         snapname={me.snapname}
@@ -55,7 +57,7 @@ export default function MyProfileScreen() {
           { label: 'Notification settings', icon: 'bell', onPress: () => router.push('/notification-settings') },
           { label: 'Safety and account', icon: 'shield-check', onPress: () => router.push('/safety') },
           { label: 'Help and about', icon: 'question', onPress: () => router.push('/help') },
-          ...(me.isAdmin ? [{ label: 'Admin: special days', icon: 'calendar-heart' as const, onPress: () => router.push('/admin/days') }] : []),
+          ...(me.isAdmin ? [{ label: 'Admin', icon: 'shield-check' as const, onPress: () => router.push('/admin/reports') }] : []),
           { label: 'Log out', icon: 'sign-out', destructive: true, onPress: signOut },
         ]}>
         {me.isMinor && (

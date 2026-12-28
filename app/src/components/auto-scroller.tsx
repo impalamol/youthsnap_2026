@@ -41,7 +41,7 @@ export function AutoScrollBar({ seconds, onStop }: { seconds: number; onStop: ()
   useKeepAwake();
   return (
     <Pressable onPress={onStop} style={[styles.bar, { backgroundColor: t.surfaceStrong, borderColor: t.border }]} accessibilityRole="button" accessibilityLabel="Stop Auto Scroller">
-      <Icon name="pause-fill" size={18} color={t.text} />
+      <Icon name="pause-fill" size={16} color={t.text} />
       <AppText variant="label">Auto: {seconds} s</AppText>
     </Pressable>
   );

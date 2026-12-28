@@ -262,6 +262,18 @@ CREATE TABLE IF NOT EXISTS feedback (
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- What admins did, with a copy of what was removed. No foreign keys: it must outlive the content and the accounts.
+CREATE TABLE IF NOT EXISTS moderation_log (
+  id          INTEGER PRIMARY KEY,
+  admin_id    INTEGER NOT NULL,
+  action      TEXT NOT NULL,
+  target_type TEXT NOT NULL,
+  target_id   INTEGER NOT NULL,
+  author_id   INTEGER,
+  snapshot    TEXT NOT NULL DEFAULT '{}',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
 CREATE TABLE IF NOT EXISTS stories (
   id             INTEGER PRIMARY KEY,
   author_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -469,6 +481,8 @@ function migrate(db: DB) {
     for (const d of VALENTINE_WEEK) add.run(...d);
   }
   if (!hasColumn('users', 'greeted_on')) db.exec('ALTER TABLE users ADD COLUMN greeted_on TEXT'); // last day whose wish was closed
+  // Set by moderation. No login until then; 9999-12-31 means for good.
+  if (!hasColumn('users', 'suspended_until')) db.exec('ALTER TABLE users ADD COLUMN suspended_until TEXT');
   // SnapForU topic, see topics.ts.
   if (!hasColumn('posts', 'topic')) db.exec('ALTER TABLE posts ADD COLUMN topic TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS posts_topic ON posts(topic, id) WHERE topic IS NOT NULL');

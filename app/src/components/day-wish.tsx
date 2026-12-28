@@ -35,7 +35,7 @@ export function DayWishCard({ day, onClose }: { day: Pick<SpecialDay, 'emoji' | 
       </View>
       {onClose && (
         <Pressable onPress={onClose} hitSlop={8} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
-          <Icon name="x" size={18} color="#fff" />
+          <Icon name="x" size={16} color="#fff" />
         </Pressable>
       )}
     </View>

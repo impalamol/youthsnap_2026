@@ -45,6 +45,10 @@ const SESSION_IDLE_MS = 90 * DAY_MS;
 const SESSION_MAX_MS = 365 * DAY_MS;
 
 export function createSession(db: DB, userId: number): string {
+  const { until } = db.prepare("SELECT CASE WHEN suspended_until > datetime('now') THEN suspended_until END until FROM users WHERE id = ?").get(userId) as { until: string | null };
+  if (until) {
+    throw new HttpError(403, `This account is suspended${until.startsWith('9999') ? '' : ` until ${until.slice(8, 10)}-${until.slice(5, 7)}-${until.slice(0, 4)}`} for breaking the community rules.`);
+  }
   const token = randomBytes(32).toString('base64url');
   db.prepare('INSERT INTO sessions (token_hash, user_id, last_used_at) VALUES (?, ?, ?)').run(sha256(token), userId, Date.now());
   return token;

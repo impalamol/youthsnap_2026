@@ -110,7 +110,7 @@ export default function PostScreen() {
                   Replying to {displayName(replyTo.author)}
                 </AppText>
                 <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="Cancel reply">
-                  <Icon name="x" size={18} color={t.textSecondary} />
+                  <Icon name="x" size={16} color={t.textSecondary} />
                 </Pressable>
               </View>
             )}
@@ -130,7 +130,7 @@ export default function PostScreen() {
                 accessibilityLabel="Comment"
               />
               <Pressable onPress={send} disabled={sending || !ready} hitSlop={8} accessibilityLabel="Send comment">
-                <Icon name="paper-plane-right-fill" size={22} color={ready ? t.primary : t.textSecondary} />
+                <Icon name="paper-plane-right-fill" size={20} color={ready ? t.primary : t.textSecondary} />
               </Pressable>
             </View>
           </Column>

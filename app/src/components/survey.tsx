@@ -43,7 +43,7 @@ export function SurveyBox({ postId, survey, onChange }: { postId: number; survey
             style={({ pressed }) => [styles.option, { borderColor: mine ? t.primary : t.border, opacity: pressed || busy ? 0.6 : 1 }]}>
             {o.votes !== null && <View style={[styles.fill, { width: `${share}%`, backgroundColor: LogoColors[[0, 3, 2, 4][i]], opacity: dark ? 0.3 : 1 }]} />}
             <AppText style={{ flex: 1, fontWeight: mine ? '600' : '400' }}>{o.label}</AppText>
-            {mine && <Icon name="check-circle-fill" size={18} color={t.primary} />}
+            {mine && <Icon name="check-circle-fill" size={16} color={t.primary} />}
             {o.votes !== null && <AppText variant="label">{share}%</AppText>}
           </Pressable>
         );

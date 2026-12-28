@@ -87,7 +87,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend: (clip: Vo
   return (
     <View style={[styles.recorder, { backgroundColor: t.surface }]}>
       <Pressable onPress={() => finish(false)} hitSlop={10} accessibilityRole="button" accessibilityLabel="Delete recording">
-        <Icon name="trash" size={22} color={t.textSecondary} />
+        <Icon name="trash" size={20} color={t.textSecondary} />
       </Pressable>
       <View style={[styles.dot, { backgroundColor: startedAt !== null && !full ? '#FF3B30' : t.textSecondary }]} />
       <AppText style={{ flex: 1 }} accessibilityLiveRegion="polite">
@@ -99,7 +99,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend: (clip: Vo
         hitSlop={10}
         accessibilityRole="button"
         accessibilityLabel="Send voice message">
-        <Icon name="paper-plane-right-fill" size={22} color={elapsed < MIN_MS ? t.textSecondary : t.primary} />
+        <Icon name="paper-plane-right-fill" size={20} color={elapsed < MIN_MS ? t.textSecondary : t.primary} />
       </Pressable>
     </View>
   );
@@ -153,7 +153,7 @@ function VoiceRow({ isMine, playing, progress, shownMs, onPress }: BubbleProps &
       style={[styles.bubble, { backgroundColor: isMine ? t.primary : t.surfaceStrong }]}
       accessibilityRole="button"
       accessibilityLabel={`${playing ? 'Pause' : 'Play'} voice message, ${clock(shownMs)}`}>
-      <Icon name={playing ? 'pause-fill' : 'play-fill'} size={22} color={color} />
+      <Icon name={playing ? 'pause-fill' : 'play-fill'} size={20} color={color} />
       <View style={[styles.track, { backgroundColor: isMine ? 'rgba(255,255,255,0.4)' : t.border }]}>
         <View style={[styles.fill, { backgroundColor: color, width: `${progress * 100}%` }]} />
       </View>

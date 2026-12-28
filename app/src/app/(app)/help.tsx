@@ -49,7 +49,7 @@ export default function HelpScreen() {
                   <AppText variant="label" style={{ flex: 1 }}>
                     {q}
                   </AppText>
-                  <Icon name={open === q ? 'caret-up' : 'caret-down'} size={18} color={t.textSecondary} />
+                  <Icon name={open === q ? 'caret-up' : 'caret-down'} size={16} color={t.textSecondary} />
                 </View>
                 {open === q && <AppText color="textSecondary">{a}</AppText>}
               </Pressable>
@@ -87,7 +87,7 @@ export default function HelpScreen() {
                 <AppText variant="label" style={{ flex: 1 }}>
                   {INFO_PAGES[page].title}
                 </AppText>
-                <Icon name="caret-right" size={18} color={t.textSecondary} />
+                <Icon name="caret-right" size={16} color={t.textSecondary} />
               </Pressable>
             ))}
           </View>

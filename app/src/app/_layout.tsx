@@ -27,7 +27,7 @@ export default function RootLayout() {
     <ThemeProvider
       value={{
         ...base,
-        colors: { ...base.colors, primary: c.primary, background: c.background, card: c.background, text: c.text, border: c.border },
+        colors: { ...base.colors, primary: c.primary, background: c.background, card: c.surface, text: c.text, border: c.border },
         fonts: NAVIGATION_FONTS,
       }}>
       <SessionProvider>
@@ -70,7 +70,7 @@ function RootNavigator() {
         <Stack.Screen name="(auth)" />
       </Stack.Protected>
       {/* Last, so it is never the screen the app starts on. */}
-      <Stack.Screen name="info/[page]" options={{ headerShown: true, headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 }, title: '' }} />
+      <Stack.Screen name="info/[page]" options={{ headerShown: true, headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 }, title: '' }} />
     </Stack>
   );
 }

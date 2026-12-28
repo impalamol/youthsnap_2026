@@ -95,7 +95,7 @@ export default function EditProfileScreen() {
                   accessibilityRole="button"
                   accessibilityLabel={`Remove cover photo ${i + 1}`}>
                   <Image source={{ uri: mediaUri(url) }} style={StyleSheet.absoluteFill} contentFit="cover" />
-                  <Icon name="x-circle-fill" size={22} color="#fff" style={styles.removeCover} />
+                  <Icon name="x-circle-fill" size={20} color="#fff" style={styles.removeCover} />
                 </Pressable>
               ))}
               {coverUrls.length < 4 && (
@@ -105,7 +105,7 @@ export default function EditProfileScreen() {
                   style={[styles.cover, styles.addCover, { borderColor: t.border }]}
                   accessibilityRole="button"
                   accessibilityLabel="Add a cover photo">
-                  <Icon name="plus" size={26} color={t.textSecondary} />
+                  <Icon name="plus" size={22} color={t.textSecondary} />
                 </Pressable>
               )}
             </View>

@@ -87,7 +87,7 @@ export function StoriesTray() {
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: 12 },
   item: { alignItems: 'center', gap: 4, width: SIZE + 12 },
   ring: { borderWidth: 2, borderRadius: avatarRadius(SIZE) + 4, padding: 3 },
   add: { position: 'absolute', right: 0, top: SIZE - 12, width: 24, height: 24, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },

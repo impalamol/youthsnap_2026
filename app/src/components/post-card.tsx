@@ -151,7 +151,7 @@ export function PostCard({
             {!post.isAuthor && <FollowButton snapname={post.author.snapname} />}
             {post.photos.length === 0 && post.kind !== 'video' && <InlineAwards awards={post.awards} />}
             <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
-              <Icon name="dots-three" weight="bold" size={22} color={t.textSecondary} />
+              <Icon name="dots-three" weight="bold" size={20} color={t.textSecondary} />
             </Pressable>
           </View>
         }
@@ -223,7 +223,7 @@ export function PostCard({
           <Pressable
             onPress={() => Linking.openURL(post.linkUrl!)}
             style={[styles.link, { backgroundColor: t.background, borderColor: t.border }]}>
-            <Icon name="link" size={18} color={t.primary} />
+            <Icon name="link" size={16} color={t.primary} />
             {post.linkPreview ? (
               <View style={{ flex: 1, gap: 2 }}>
                 {/* The real website is always shown, because a page can put anything in its title. */}

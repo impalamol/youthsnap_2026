@@ -164,14 +164,14 @@ export type IconName = keyof typeof ICONS | `${keyof typeof ICONS}-fill`;
 
 export function Icon({
   name,
-  size = 22,
+  size = 20,
   color,
   weight,
   style,
   accessibilityLabel,
 }: {
   name: IconName;
-  /** Keep to 14 (badge), 18 (inside text rows), 22 (buttons), 26 (main bars) and 40 or more (empty screens). */
+  /** Keep to 14 (badge), 16 (inside text rows), 20 (buttons), 22 (main bars) and 40 or more (empty screens). */
   size?: number;
   color: ColorValue;
   weight?: 'bold' | 'duotone';

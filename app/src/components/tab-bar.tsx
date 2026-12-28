@@ -57,7 +57,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             <View style={[styles.shape, focused && { backgroundColor: color }, create && { backgroundColor: ink }]}>
               <Icon
                 name={focused ? selected : icon}
-                size={create ? 22 : 26}
+                size={create ? 18 : 22}
                 weight={create ? 'bold' : undefined}
                 color={focused ? '#101214' : create ? (overVideo ? '#000' : t.surface) : ink}
               />
@@ -71,6 +71,6 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
-  tab: { flex: 1, height: 60, alignItems: 'center', justifyContent: 'center' },
-  shape: { width: 50, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
+  shape: { width: 44, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
 });

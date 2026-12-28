@@ -139,7 +139,7 @@ export default function DiscussionScreen() {
                 <AppText>{r.body}</AppText>
                 <View style={styles.replyMeta}>
                 <Pressable onPress={() => vote(r)} style={styles.vote} hitSlop={8} accessibilityRole="button" accessibilityLabel={r.voted ? 'Remove vote' : 'Vote'}>
-                  <Icon name={r.voted ? 'arrow-circle-up-fill' : 'arrow-circle-up'} size={22} color={r.voted ? t.primary : t.textSecondary} />
+                  <Icon name={r.voted ? 'arrow-circle-up-fill' : 'arrow-circle-up'} size={20} color={r.voted ? t.primary : t.textSecondary} />
                   <AppText variant="small" color={r.voted ? 'primary' : 'textSecondary'}>
                     {r.votes}
                   </AppText>
@@ -182,7 +182,7 @@ export default function DiscussionScreen() {
                 disabled={sending || !text.trim() || (isDebate && !stance)}
                 hitSlop={8}
                 accessibilityLabel="Send reply">
-                <Icon name="paper-plane-right-fill" size={22} color={text.trim() && (!isDebate || stance) ? t.primary : t.textSecondary} />
+                <Icon name="paper-plane-right-fill" size={20} color={text.trim() && (!isDebate || stance) ? t.primary : t.textSecondary} />
               </Pressable>
             </View>
           </Column>
