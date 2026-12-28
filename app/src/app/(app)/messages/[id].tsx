@@ -9,6 +9,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, mediaUri, post, uploadMedia } from '@/lib/api';
+import { takePhoto } from '@/lib/camera';
 import { activity, displayName, parseServerDate } from '@/lib/format';
 import type { Author, ChatMessage } from '@/lib/types';
 
@@ -102,11 +103,20 @@ export default function ChatScreen() {
 
   const sendPhoto = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
-    if (res.canceled) return;
+    if (!res.canceled) deliverPhoto(res.assets[0]);
+  };
+
+  const shootPhoto = () =>
     attempt(async () => {
-      setProgress(0);
-      await deliver({ mediaUrl: (await uploadMedia(res.assets[0], setProgress)).url });
+      const asset = await takePhoto();
+      if (asset) await uploadPhoto(asset);
     });
+
+  const deliverPhoto = (asset: ImagePicker.ImagePickerAsset) => attempt(() => uploadPhoto(asset));
+
+  const uploadPhoto = async (asset: ImagePicker.ImagePickerAsset) => {
+    setProgress(0);
+    await deliver({ mediaUrl: (await uploadMedia(asset, setProgress)).url });
   };
 
   const lastMine = [...chat.messages].reverse().find((m) => m.isMine);
@@ -181,6 +191,11 @@ export default function ChatScreen() {
           <UploadProgress value={progress} />
           {chat.canSend ? (
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
+              {chat.canSendPhotos && (
+                <Pressable onPress={shootPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Take a photo">
+                  <Ionicons name="camera-outline" size={25} color={sending ? t.textSecondary : t.primary} />
+                </Pressable>
+              )}
               {chat.canSendPhotos && (
                 <Pressable onPress={sendPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Send a photo">
                   <Ionicons name="image-outline" size={24} color={sending ? t.textSecondary : t.primary} />

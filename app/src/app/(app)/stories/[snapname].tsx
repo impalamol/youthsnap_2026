@@ -8,6 +8,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, TextInput, View }
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Sheet } from '@/components/sheet';
+import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Avatar } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { api, get, mediaUri, post } from '@/lib/api';
@@ -128,11 +129,13 @@ export default function StoryViewer() {
       <StatusBar style="light" />
         {/* Media */}
         <View style={styles.media}>
-          {story.mediaType === 'video' ? (
-            <StoryVideo key={story.id} uri={mediaUri(story.mediaUrl)!} paused={paused} muted={muted} />
-          ) : (
-            <Image source={{ uri: mediaUri(story.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="contain" />
-          )}
+          <StoryCanvas overlays={story.overlays}>
+            {story.mediaType === 'video' ? (
+              <StoryVideo key={story.id} uri={mediaUri(story.mediaUrl)!} paused={paused} muted={muted} />
+            ) : (
+              <Image source={{ uri: mediaUri(story.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="contain" />
+            )}
+          </StoryCanvas>
           {/* Tap zones: left third = back, rest = forward; hold anywhere to pause. */}
           <View style={styles.tapZones}>
             <Pressable

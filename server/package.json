@@ -12,7 +12,7 @@
     "seed:media": "node --import tsx src/seed-media.ts"
   },
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22.23"
   },
   "dependencies": {
     "cors": "^2.8.6",

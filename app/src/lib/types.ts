@@ -166,11 +166,22 @@ export interface ConversationSummary {
   unread: number;
 }
 
+/** Text or a sticker on a story. x and y (its centre) are fractions of a 9:16 frame. */
+export interface StoryOverlay {
+  kind: 'text' | 'sticker';
+  text: string;
+  x: number;
+  y: number;
+  size: number;
+  color: string;
+}
+
 export interface Story {
   id: number;
   mediaUrl: string;
   mediaType: 'image' | 'video';
   caption: string;
+  overlays: StoryOverlay[];
   durationMs: number;
   createdAt: string;
   expiresAt: string;

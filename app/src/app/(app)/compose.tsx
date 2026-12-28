@@ -10,6 +10,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
+import { recordVideo, takePhoto } from '@/lib/camera';
 import { useMe } from '@/lib/session';
 import type { PostControls, PostPhoto } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
@@ -77,8 +78,22 @@ export default function ComposeScreen() {
   const pickVideo = async () => {
     setError(null);
     const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: videoLimit / 1000 });
-    if (res.canceled) return;
-    const asset = res.assets[0];
+    if (!res.canceled) await acceptVideo(res.assets[0]);
+  };
+
+  const shoot = async () => {
+    setError(null);
+    try {
+      const asset = await (kind === 'video' ? recordVideo(videoLimit) : takePhoto());
+      if (!asset) return;
+      if (kind === 'video') await acceptVideo(asset);
+      else setImages((list) => [...list, asset].slice(0, MAX_PHOTOS));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not open the camera.');
+    }
+  };
+
+  const acceptVideo = async (asset: ImagePicker.ImagePickerAsset) => {
     const durationMs = await videoDurationMs(asset);
     if (!durationMs) return setError("Couldn't read that video's length. Try another file.");
     if (durationMs > videoLimit + 500) {
@@ -231,6 +246,17 @@ export default function ComposeScreen() {
                 )}
               </ScrollView>
             ))}
+
+          {(kind === 'photo' || kind === 'video') && (
+            <Button
+              title={kind === 'video' ? 'Record a video' : 'Take a photo'}
+              icon={kind === 'video' ? 'videocam-outline' : 'camera-outline'}
+              variant="secondary"
+              small
+              onPress={shoot}
+              disabled={loading || (kind === 'photo' && images.length >= MAX_PHOTOS)}
+            />
+          )}
 
           {kind === 'link' && (
             <Field label="Link" value={linkUrl} onChangeText={setLinkUrl} autoCapitalize="none" keyboardType="url" placeholder="https://" />

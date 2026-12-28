@@ -9,7 +9,7 @@
 
 ## Run it locally
 
-Needs Node 22.13 or newer.
+Needs Node 22.23 or newer (older 22.x releases bundle an SQLite that fails our tests).
 
 ```bash
 cd server

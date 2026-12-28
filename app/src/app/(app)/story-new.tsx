@@ -7,9 +7,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { OverlayTools } from '@/components/overlay-tools';
+import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Button, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
+import { recordVideo, takePhoto } from '@/lib/camera';
+import type { StoryOverlay } from '@/lib/types';
 import { VIDEO_FILL, STORY_VIDEO_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
 interface Picked {
@@ -22,6 +26,8 @@ export default function NewStoryScreen() {
   const t = useTheme();
   const [picked, setPicked] = useState<Picked | null>(null);
   const [caption, setCaption] = useState('');
+  const [overlays, setOverlays] = useState<StoryOverlay[]>([]);
+  const [selected, setSelected] = useState<number | null>(null);
   const [allowLikes, setAllowLikes] = useState(true);
   const [allowComments, setAllowComments] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,8 +41,20 @@ export default function NewStoryScreen() {
       quality: 0.85,
       videoMaxDuration: STORY_VIDEO_MAX_MS / 1000,
     });
-    if (res.canceled) return;
-    const asset = res.assets[0];
+    if (!res.canceled) await accept(res.assets[0]);
+  };
+
+  const shoot = async (mode: 'photo' | 'video') => {
+    setError(null);
+    try {
+      const asset = await (mode === 'photo' ? takePhoto() : recordVideo(STORY_VIDEO_MAX_MS));
+      if (asset) await accept(asset);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not open the camera.');
+    }
+  };
+
+  const accept = async (asset: ImagePicker.ImagePickerAsset) => {
     const type = asset.type === 'video' || asset.mimeType?.startsWith('video/') ? 'video' : 'image';
     const durationMs = type === 'video' ? await videoDurationMs(asset) : null;
     if (type === 'video' && durationMs && durationMs > STORY_VIDEO_MAX_MS + 500) {
@@ -57,6 +75,7 @@ export default function NewStoryScreen() {
         mediaType: picked.type,
         durationMs: picked.durationMs ?? undefined,
         caption,
+        overlays: overlays.filter((o) => o.text.trim()),
         allowLikes,
         allowComments,
       });
@@ -73,14 +92,37 @@ export default function NewStoryScreen() {
     <KeyboardScreen>
       <ScrollView keyboardShouldPersistTaps="handled">
         <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
-          <Pressable
-            onPress={pick}
-            style={[styles.picker, { borderColor: t.border, backgroundColor: t.surface }]}
-            accessibilityRole="button"
-            accessibilityLabel={picked ? 'Choose a different photo or video' : 'Choose a photo or video'}>
-            {picked?.type === 'image' && <Image source={{ uri: picked.asset.uri }} style={StyleSheet.absoluteFill} contentFit="cover" />}
-            {picked?.type === 'video' && <Preview uri={picked.asset.uri} />}
-            {!picked && (
+          {picked ? (
+            <>
+              <View style={[styles.frame, styles.preview]}>
+                <StoryCanvas
+                  overlays={overlays}
+                  selected={selected}
+                  onSelect={setSelected}
+                  onMove={(index, x, y) => setOverlays((list) => list.map((o, i) => (i === index ? { ...o, x, y } : o)))}>
+                  <Pressable style={StyleSheet.absoluteFill} onPress={() => setSelected(null)} accessible={false}>
+                    {picked.type === 'image' ? (
+                      <Image source={{ uri: picked.asset.uri }} style={StyleSheet.absoluteFill} contentFit="contain" />
+                    ) : (
+                      <Preview uri={picked.asset.uri} />
+                    )}
+                  </Pressable>
+                </StoryCanvas>
+                {caption ? (
+                  <View style={styles.captionPreview} pointerEvents="none">
+                    <AppText style={styles.captionText}>{caption}</AppText>
+                  </View>
+                ) : null}
+              </View>
+              <OverlayTools overlays={overlays} onChange={setOverlays} selected={selected} onSelect={setSelected} />
+              <Button title="Choose a different photo or video" variant="ghost" small onPress={pick} />
+            </>
+          ) : (
+            <Pressable
+              onPress={pick}
+              style={[styles.frame, styles.picker, { borderColor: t.border, backgroundColor: t.surface }]}
+              accessibilityRole="button"
+              accessibilityLabel="Choose a photo or video">
               <View style={{ alignItems: 'center', gap: Spacing.two, padding: Spacing.four }}>
                 <Ionicons name="images-outline" size={44} color={t.textSecondary} />
                 <AppText variant="label">Choose a photo or video</AppText>
@@ -88,14 +130,16 @@ export default function NewStoryScreen() {
                   Photos show for 10 seconds · videos up to 45 seconds · disappears after 24 hours
                 </AppText>
               </View>
-            )}
-            {picked && caption ? (
-              <View style={styles.captionPreview} pointerEvents="none">
-                <AppText style={styles.captionText}>{caption}</AppText>
-              </View>
-            ) : null}
-          </Pressable>
-          {picked && <Button title="Change" variant="ghost" small onPress={pick} />}
+            </Pressable>
+          )}
+          <View style={styles.camera}>
+            <View style={{ flex: 1 }}>
+              <Button title="Take photo" icon="camera-outline" variant="secondary" small onPress={() => shoot('photo')} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Button title="Record video" icon="videocam-outline" variant="secondary" small onPress={() => shoot('video')} />
+            </View>
+          </View>
 
           <Field label="Caption (optional)" value={caption} onChangeText={setCaption} maxLength={200} placeholder="Say something…" />
           <View style={[styles.controls, { backgroundColor: t.surface }]}>
@@ -119,23 +163,14 @@ function Preview({ uri }: { uri: string }) {
     p.muted = true;
     p.play();
   });
-  return <VideoView player={player} style={VIDEO_FILL} contentFit="cover" nativeControls={false} />;
+  return <VideoView player={player} style={VIDEO_FILL} contentFit="contain" nativeControls={false} />;
 }
 
 const styles = StyleSheet.create({
-  picker: {
-    aspectRatio: 9 / 16,
-    maxHeight: 520,
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: 300,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderRadius: Radius.lg,
-    alignItems: 'center',
-    justifyContent: 'center',
-    overflow: 'hidden',
-  },
+  frame: { aspectRatio: 9 / 16, alignSelf: 'center', width: '100%', maxWidth: 290, borderRadius: Radius.lg, overflow: 'hidden' },
+  camera: { flexDirection: 'row', gap: Spacing.two },
+  preview: { backgroundColor: '#111' },
+  picker: { borderWidth: 1, borderStyle: 'dashed', alignItems: 'center', justifyContent: 'center' },
   captionPreview: { position: 'absolute', bottom: Spacing.four, left: Spacing.two, right: Spacing.two, alignItems: 'center' },
   captionText: {
     color: '#fff',

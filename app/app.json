@@ -49,8 +49,8 @@
         "expo-image-picker",
         {
           "photosPermission": "YouthSnap uses the photos and videos you choose for posts, stories and your profile picture.",
-          "cameraPermission": false,
-          "microphonePermission": false
+          "cameraPermission": "YouthSnap uses the camera when you take a photo or record a video to share.",
+          "microphonePermission": "YouthSnap uses the microphone when you record a video with sound."
         }
       ]
     ],

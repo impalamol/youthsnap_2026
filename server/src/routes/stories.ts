@@ -19,6 +19,7 @@ interface StoryRow {
   allow_comments: number;
   created_at: string;
   expires_at: string;
+  overlays: string;
 }
 
 const ACTIVE = "s.expires_at > datetime('now')";
@@ -45,6 +46,16 @@ const highlightSchema = z.object({
   storyIds: z.array(z.number().int()).min(1, 'Choose at least one story.').max(100),
 });
 
+/** Text or a sticker on a story. x and y (its centre) are fractions of a 9:16 frame. */
+const overlaySchema = z.object({
+  kind: z.enum(['text', 'sticker']),
+  text: z.string().trim().min(1).max(100),
+  x: z.number().min(0).max(1),
+  y: z.number().min(0).max(1),
+  size: z.number().min(0.5).max(3).default(1),
+  color: z.string().regex(/^#[0-9A-Fa-f]{6}$/).default('#FFFFFF'),
+});
+
 const createSchema = z
   .object({
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.'),
@@ -53,6 +64,7 @@ const createSchema = z
     durationMs: z.number().int().positive().optional(),
     allowLikes: z.boolean().default(true),
     allowComments: z.boolean().default(true),
+    overlays: z.array(overlaySchema).max(10, 'You can add up to 10 texts and stickers.').default([]),
   })
   .superRefine((s, ctx) => {
     if (s.mediaType === 'video' && (!s.durationMs || s.durationMs > STORY_VIDEO_MAX_MS + 500)) {
@@ -80,6 +92,7 @@ export function storyRoutes(db: DB) {
       mediaUrl: s.media_url,
       mediaType: s.media_type,
       caption: s.caption,
+      overlays: JSON.parse(s.overlays) as z.infer<typeof overlaySchema>[],
       durationMs: s.duration_ms,
       createdAt: s.created_at,
       expiresAt: s.expires_at,
@@ -214,10 +227,10 @@ export function storyRoutes(db: DB) {
     const duration = input.mediaType === 'image' ? STORY_PHOTO_MS : Math.min(input.durationMs!, STORY_VIDEO_MAX_MS);
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO stories (author_id, media_url, media_type, caption, duration_ms, allow_likes, allow_comments)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO stories (author_id, media_url, media_type, caption, duration_ms, allow_likes, allow_comments, overlays)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(me(req), input.mediaUrl, input.mediaType, input.caption, duration, input.allowLikes ? 1 : 0, input.allowComments ? 1 : 0);
+      .run(me(req), input.mediaUrl, input.mediaType, input.caption, duration, input.allowLikes ? 1 : 0, input.allowComments ? 1 : 0, JSON.stringify(input.overlays));
     const row = db.prepare('SELECT * FROM stories WHERE id = ?').get(lastInsertRowid) as unknown as StoryRow;
     res.status(201).json({ story: storyView(row, me(req)) });
   });
