@@ -75,7 +75,7 @@ export default function InboxScreen() {
                     {c.lastMessage.body}
                   </AppText>
                   {c.unread > 0 && (
-                    <View style={[styles.badge, { backgroundColor: t.accent }]}>
+                    <View style={[styles.badge, { backgroundColor: t.primary }]}>
                       <AppText style={styles.badgeText}>{c.unread > 99 ? '99+' : c.unread}</AppText>
                     </View>
                   )}

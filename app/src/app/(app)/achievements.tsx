@@ -23,7 +23,7 @@ const GEM_COLORS: Record<string, string> = {
   Gold: '#F5B800',
   Diamond: '#4FC3F7',
   Kohinoor: '#B388FF',
-  'YS Celebrity': '#E91E63',
+  'YS Celebrity': '#0B76E0',
 };
 
 const number = (n: number) => n.toLocaleString('en-IN');

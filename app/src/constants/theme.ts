@@ -5,39 +5,38 @@ import { Platform } from 'react-native';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 /**
- * YouthSnap palette — built from the "Vibrant" option in the spec
- * (orange #ff5722, pink #e91e63, green #4caf50), with a matching dark mode.
+ * YouthSnap palette: blue, black, white and light gray (chosen by the owner), with a matching dark mode.
  */
 export const Colors = {
   light: {
-    text: '#16121A',
-    textSecondary: '#6B6470',
-    background: '#FFFFFF',
-    surface: '#F6F3F1',
-    surfaceStrong: '#ECE6E2',
-    border: '#E6E0DC',
-    primary: '#FF5722',
+    text: '#101214',
+    textSecondary: '#666D74',
+    background: '#F3F5F7',
+    surface: '#FFFFFF',
+    surfaceStrong: '#ECEFF2',
+    border: '#E0E4E8',
+    primary: '#0B76E0',
     primaryText: '#FFFFFF',
-    accent: '#E91E63',
+    accent: '#101214',
     success: '#2E9E4F',
     danger: '#D93636',
-    debateWith: '#E5F6E9', // spec: "With the topic" replies on light green
-    debateAgainst: '#FCE8E8', // spec: "Against the topic" replies on light red
+    debateWith: '#DCEDFF', // "With the topic" replies (the document says light green; the owner chose blue and gray)
+    debateAgainst: '#D9DEE3', // "Against the topic" replies (the document says light red)
   },
   dark: {
-    text: '#F5F1EE',
-    textSecondary: '#A8A0A6',
-    background: '#121014',
-    surface: '#1D1A1F',
-    surfaceStrong: '#2A262C',
-    border: '#2F2A31',
-    primary: '#FF6E40',
+    text: '#F3F5F7',
+    textSecondary: '#9BA2A9',
+    background: '#0B0C0E',
+    surface: '#17191C',
+    surfaceStrong: '#24272B',
+    border: '#2C3035',
+    primary: '#2388EE',
     primaryText: '#FFFFFF',
-    accent: '#F06292',
+    accent: '#3A4148',
     success: '#5CC97B',
     danger: '#FF6B6B',
-    debateWith: '#16301E',
-    debateAgainst: '#3A1A1C',
+    debateWith: '#12304D',
+    debateAgainst: '#3A4148',
   },
 } as const;
 
@@ -53,6 +52,13 @@ export const Fonts = Platform.select({
   default: { sans: undefined, mono: 'monospace' },
 });
 
+/** Brand gradient, light to deep blue. */
+export const Gradient = ['#4DB5FF', '#0B76E0'] as const;
+/** Bright blue for liked hearts and links on top of photos and videos. */
+export const LikedOnMedia = '#4DB5FF';
+/** Soft sky behind the top of SnapLine, fading into the background. */
+export const Sky = { light: ['#A6D6FF', '#D9EDFF', '#F3F5F7'], dark: ['#0C3154', '#0D1C2C', '#0B0C0E'] } as const;
+
 export const Spacing = {
   half: 2,
   one: 4,
@@ -63,6 +69,6 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const Radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
+export const Radius = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 } as const;
 
 export const MaxContentWidth = 640;

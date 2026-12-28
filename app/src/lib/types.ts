@@ -245,6 +245,8 @@ export interface StoryTrayItem {
   isMe: boolean;
   hasUnseen: boolean;
   latestAt: string;
+  /** Newest photo story, or null when there are only videos. */
+  coverUrl: string | null;
 }
 
 export interface Reminder {

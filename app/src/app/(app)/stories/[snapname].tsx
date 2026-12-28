@@ -10,7 +10,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Sheet } from '@/components/sheet';
 import { StoryCanvas } from '@/components/story-canvas';
 import { AppText, Avatar } from '@/components/ui';
-import { MaxContentWidth, Radius, Spacing } from '@/constants/theme';
+import { LikedOnMedia, MaxContentWidth, Radius, Spacing } from '@/constants/theme';
 import { api, get, mediaUri, post } from '@/lib/api';
 import { displayName, timeAgo } from '@/lib/format';
 import type { Author, Story } from '@/lib/types';
@@ -245,7 +245,7 @@ export default function StoryViewer() {
                 </Pressable>
               ) : story.allowLikes ? (
                 <Pressable onPress={toggleLike} hitSlop={8} accessibilityLabel={story.liked ? 'Unlike story' : 'Like story'}>
-                  <Icon name={story.liked ? 'heart-fill' : 'heart'} size={28} color={story.liked ? '#FF4D6D' : '#fff'} />
+                  <Icon name={story.liked ? 'heart-fill' : 'heart'} size={28} color={story.liked ? LikedOnMedia : '#fff'} />
                 </Pressable>
               ) : null}
             </View>
@@ -283,7 +283,7 @@ export default function StoryViewer() {
                     <AppText variant="label">{displayName(v.user)}</AppText>
                     <AppText variant="caption">{timeAgo(v.viewedAt)}</AppText>
                   </View>
-                  {v.liked && <Icon name="heart-fill" size={18} color="#FF4D6D" />}
+                  {v.liked && <Icon name="heart-fill" size={18} color={LikedOnMedia} />}
                 </View>
               ))}
             </View>

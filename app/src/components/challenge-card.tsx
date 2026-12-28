@@ -28,7 +28,7 @@ export function ChallengeSummary({ challenge: c }: { challenge: Challenge }) {
           {c.isOfficial ? '⭐ YOUTHSNAP CHALLENGE' : '🏆 CHALLENGE'}
         </AppText>
         {c.invited && !c.ended && (
-          <AppText variant="caption" color="accent" style={{ fontWeight: '700' }}>
+          <AppText variant="caption" color="primary" style={{ fontWeight: '700' }}>
             · You’re challenged!
           </AppText>
         )}

@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Radius } from '@/constants/theme';
+import { Radius, useTheme } from '@/constants/theme';
 import type { AwardKind } from '@/lib/types';
 
 export const AWARD_LABELS: Record<AwardKind, string> = {
@@ -12,9 +12,11 @@ export const AWARD_LABELS: Record<AwardKind, string> = {
 };
 
 export function AwardBadge({ kind }: { kind: AwardKind }) {
+  const t = useTheme();
+  const viral = kind === 'viral';
   return (
-    <View style={[styles.badge, { backgroundColor: kind === 'viral' ? '#C2185B' : '#FFC93C' }]}>
-      <Text style={[styles.text, { color: kind === 'viral' ? '#fff' : '#3A2600' }]}>{AWARD_LABELS[kind]}</Text>
+    <View style={[styles.badge, { backgroundColor: viral ? t.text : t.primary }]}>
+      <Text style={[styles.text, { color: viral ? t.background : t.primaryText }]}>{AWARD_LABELS[kind]}</Text>
     </View>
   );
 }

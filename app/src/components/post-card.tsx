@@ -15,7 +15,7 @@ import type { Author, Post, PostTag } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
 
 /** Text with tappable #hashtags and @mentions. */
-export function RichText({ text, numberOfLines, style }: { text: string; numberOfLines?: number; style?: StyleProp<TextStyle> }) {
+export function RichText({ text, numberOfLines, style, linkColor }: { text: string; numberOfLines?: number; style?: StyleProp<TextStyle>; linkColor?: string }) {
   const t = useTheme();
   return (
     <AppText numberOfLines={numberOfLines} style={style}>
@@ -25,7 +25,7 @@ export function RichText({ text, numberOfLines, style }: { text: string; numberO
         ) : (
           <Text
             key={i}
-            style={{ color: t.primary, fontWeight: '600' }}
+            style={{ color: linkColor ?? t.primary, fontWeight: '600' }}
             onPress={() =>
               router.push(
                 part.type === 'tag'
@@ -126,7 +126,7 @@ export function PostCard({
   const open = () => !detail && router.push({ pathname: '/post/[id]', params: { id: post.id } });
 
   return (
-    <View style={[styles.card, { borderColor: t.border, backgroundColor: t.background }]}>
+    <View style={[styles.card, { backgroundColor: t.surface }]}>
       <AuthorLine
         author={post.author}
         createdAt={post.createdAt}
@@ -166,7 +166,7 @@ export function PostCard({
         {post.body ? <RichText text={post.body} numberOfLines={detail ? undefined : 6} /> : null}
         {post.tags.length > 0 && <TagLine tags={post.tags} />}
         {post.photos.length > 0 && (
-          <View style={styles.photos}>
+          <View>
             <PhotoCarousel photos={post.photos} label={post.title ?? 'Photo'} onDoubleTap={() => post.myReaction !== 1 && react(1)} />
           </View>
         )}
@@ -174,7 +174,7 @@ export function PostCard({
         {post.kind === 'link' && post.linkUrl && (
           <Pressable
             onPress={() => Linking.openURL(post.linkUrl!)}
-            style={[styles.link, { backgroundColor: t.surface, borderColor: t.border }]}>
+            style={[styles.link, { backgroundColor: t.background, borderColor: t.border }]}>
             <Icon name="link" size={18} color={t.primary} />
             {post.linkPreview ? (
               <View style={{ flex: 1, gap: 2 }}>
@@ -200,47 +200,69 @@ export function PostCard({
         )}
       </Pressable>
 
-      {post.likedByFollowing.length > 0 && (
-        <AppText variant="caption">
-          Liked by <AppText variant="caption" color="text" style={{ fontWeight: '700' }}>@{post.likedByFollowing[0]}</AppText>
-          {post.likes > 1 ? ` and ${compact(post.likes - 1)} others` : ''}
-        </AppText>
+      {(post.likedByFollowing.length > 0 || post.views !== null) && (
+        <View style={styles.meta}>
+          <AppText variant="caption" numberOfLines={1} style={{ flex: 1 }}>
+            {post.likedByFollowing.length > 0 && (
+              <>
+                Liked by <AppText variant="caption" color="text" style={{ fontWeight: '700' }}>@{post.likedByFollowing[0]}</AppText>
+                {post.likes > 1 ? ` and ${compact(post.likes - 1)} others` : ''}
+              </>
+            )}
+          </AppText>
+          {post.views !== null && (
+            <View style={styles.views} accessible accessibilityLabel={`${post.views} views`}>
+              <Icon name="eye" size={16} color={t.textSecondary} />
+              <AppText variant="caption">{compact(post.views)}</AppText>
+            </View>
+          )}
+        </View>
       )}
 
       <View style={styles.bar}>
-        <BarButton
-          icon={post.myReaction === 1 ? 'heart-fill' : 'heart'}
-          color={post.myReaction === 1 ? t.accent : t.textSecondary}
-          label={compact(post.likes)}
-          onPress={() => react(1)}
-          accessibilityLabel={post.myReaction === 1 ? 'Unlike' : 'Like'}
-        />
-        {post.dislikes !== null && (
+        <View style={[styles.pill, { backgroundColor: t.surfaceStrong }]}>
           <BarButton
-            icon={post.myReaction === -1 ? 'thumbs-down-fill' : 'thumbs-down'}
-            color={post.myReaction === -1 ? t.text : t.textSecondary}
-            label={compact(post.dislikes)}
-            onPress={() => react(-1)}
-            accessibilityLabel="Dislike"
+            icon={post.myReaction === 1 ? 'heart-fill' : 'heart'}
+            color={post.myReaction === 1 ? t.primary : t.text}
+            label={compact(post.likes)}
+            onPress={() => react(1)}
+            accessibilityLabel={post.myReaction === 1 ? 'Unlike' : 'Like'}
           />
+          {post.dislikes !== null && (
+            <BarButton
+              icon={post.myReaction === -1 ? 'thumbs-down-fill' : 'thumbs-down'}
+              color={t.text}
+              label={compact(post.dislikes)}
+              onPress={() => react(-1)}
+              accessibilityLabel="Dislike"
+            />
+          )}
+          {post.controls.comments && (
+            <BarButton icon="chat-circle" color={t.text} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
+          )}
+        </View>
+        {post.controls.comments && !detail ? (
+          <Pressable onPress={open} style={[styles.pill, styles.comment, { backgroundColor: t.surfaceStrong }]} accessibilityRole="button" accessibilityLabel="Write a comment">
+            <AppText variant="small" color="textSecondary" numberOfLines={1}>
+              Comment…
+            </AppText>
+          </Pressable>
+        ) : (
+          <View style={{ flex: 1 }} />
         )}
-        {post.controls.comments && (
-          <BarButton icon="chat-circle" color={t.textSecondary} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
-        )}
-        {post.controls.share && <BarButton icon="paper-plane-tilt" color={t.textSecondary} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
-        <View style={{ flex: 1 }} />
-        {post.views !== null && (
-          <View style={styles.views}>
-            <Icon name="eye" size={16} color={t.textSecondary} />
-            <AppText variant="caption">{compact(post.views)}</AppText>
+        {post.controls.share && (
+          <View style={[styles.pill, { backgroundColor: t.surfaceStrong }]}>
+            <BarButton icon="paper-plane-tilt" color={t.text} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />
           </View>
         )}
-        <BarButton
-          icon={post.savedIn ? 'bookmark-fill' : 'bookmark'}
-          color={post.savedIn ? t.primary : t.textSecondary}
-          onPress={toggleSave}
-          accessibilityLabel={post.savedIn ? 'Remove from saved' : 'Save'}
-        />
+        <View style={[styles.pill, { backgroundColor: t.surfaceStrong }]}>
+          <BarButton
+            icon={post.savedIn ? 'bookmark-fill' : 'bookmark'}
+            color={post.savedIn ? t.primary : t.text}
+            onPress={toggleSave}
+            accessibilityLabel={post.savedIn ? 'Remove from saved' : 'Save'}
+          />
+        </View>
       </View>
 
       <Sheet
@@ -328,17 +350,18 @@ function BarButton({
 }
 
 const styles = StyleSheet.create({
-  card: { borderBottomWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
+  card: { marginHorizontal: Spacing.two, marginBottom: Spacing.two, padding: Spacing.three, borderRadius: Radius.xl, gap: Spacing.two, overflow: 'hidden' },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  // Photos run edge to edge, past the card's padding.
-  photos: { marginHorizontal: -Spacing.three },
-  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.md, overflow: 'hidden' },
+  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.lg, overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
   awards: { alignItems: 'flex-end', gap: Spacing.one },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
   dareText: { color: '#fff', fontWeight: '800', fontSize: 11, letterSpacing: 1 },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, paddingTop: Spacing.one },
-  barButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 32 },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingTop: Spacing.one },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, height: 44, minWidth: 44, justifyContent: 'center', paddingHorizontal: 11, borderRadius: 22 },
+  comment: { flex: 1, justifyContent: 'flex-start', paddingHorizontal: Spacing.three },
+  barButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 44 },
   views: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

@@ -13,8 +13,8 @@ export function AuthShell({ title, subtitle, children, brand }: PropsWithChildre
           <Column style={{ maxWidth: 440, gap: Spacing.three }}>
             {brand && (
               <View style={styles.brand}>
-                <AppText style={[styles.logo, { color: t.primary }]}>
-                  Youth<AppText style={[styles.logo, { color: t.accent }]}>Snap</AppText>
+                <AppText style={[styles.logo, { color: t.text }]}>
+                  Youth<AppText style={[styles.logo, { color: t.primary }]}>Snap</AppText>
                 </AppText>
                 <AppText color="textSecondary">Share moments, share happiness ✨</AppText>
               </View>

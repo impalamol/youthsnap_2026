@@ -1,28 +1,57 @@
 import { Image } from 'expo-image';
 import { useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming } from 'react-native-reanimated';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import Animated, {
+  interpolate,
+  useAnimatedScrollHandler,
+  useAnimatedStyle,
+  useSharedValue,
+  withDelay,
+  withSequence,
+  withSpring,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/icon';
 import { AppText } from '@/components/ui';
-import { MaxContentWidth, Radius, useTheme } from '@/constants/theme';
+import { LikedOnMedia, MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
 import type { PostPhoto } from '@/lib/types';
 
 const DOUBLE_TAP_MS = 280;
+/** With several photos, each takes this much of the width, so its neighbours peek out behind it. */
+const SLIDE = 0.76;
+/** Space above and below for the tilted corners. */
+const TILT_ROOM = 14;
 
 /** Tall and very wide photos are cropped to these shapes so one post never fills the whole feed. */
 const clampAspect = (aspect: number) => Math.min(1.91, Math.max(0.8, aspect));
 
-/** Swipeable photos with dots. Double-tap likes, with a heart that pops over the photo. */
+/** One photo, or a tilted stack to swipe through. Double-tap likes, with a heart that pops over the photo. */
 export function PhotoCarousel({ photos, label, onDoubleTap }: { photos: PostPhoto[]; label: string; onDoubleTap: () => void }) {
   const t = useTheme();
   const window = useWindowDimensions();
   const [measured, setMeasured] = useState(0);
   const width = measured || Math.min(window.width, MaxContentWidth);
-  const height = width / clampAspect(photos[0].aspect);
+  const many = photos.length > 1;
+  const slide = many ? Math.round(width * SLIDE) : width;
+  const height = slide / clampAspect(photos[0].aspect);
   const [index, setIndex] = useState(0);
   const lastTap = useRef(0);
+
+  const scroll = useSharedValue(0);
+  const shown = useSharedValue(0);
+  const last = photos.length - 1;
+  const onScroll = useAnimatedScrollHandler((e) => {
+    scroll.set(e.contentOffset.x);
+    const next = Math.min(last, Math.max(0, Math.round(e.contentOffset.x / slide)));
+    if (next !== shown.get()) {
+      shown.set(next);
+      scheduleOnRN(setIndex, next);
+    }
+  });
 
   const heart = useSharedValue(0);
   const heartStyle = useAnimatedStyle(() => ({ opacity: Math.min(1, heart.get()), transform: [{ scale: heart.get() }] }));
@@ -39,54 +68,74 @@ export function PhotoCarousel({ photos, label, onDoubleTap }: { photos: PostPhot
   };
 
   return (
-    <View style={{ width: '100%' }} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
-      <ScrollView
+    // Several photos run to the edges of the card, past its padding.
+    <View style={many && styles.wide} onLayout={(e) => setMeasured(e.nativeEvent.layout.width)}>
+      <Animated.ScrollView
         horizontal
-        pagingEnabled
         nestedScrollEnabled
-        scrollEnabled={photos.length > 1}
+        scrollEnabled={many}
+        snapToInterval={slide}
+        disableIntervalMomentum
+        decelerationRate="fast"
         showsHorizontalScrollIndicator={false}
-        scrollEventThrottle={32}
-        onScroll={(e) => setIndex(Math.min(photos.length - 1, Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width))))}
-        style={{ height, backgroundColor: t.surface }}>
+        scrollEventThrottle={16}
+        onScroll={onScroll}
+        style={{ height: height + (many ? TILT_ROOM * 2 : 0) }}
+        contentContainerStyle={{ paddingHorizontal: (width - slide) / 2, alignItems: 'center' }}>
         {photos.map((photo, i) => (
-          <Pressable key={photo.url + i} onPress={onPress} accessibilityHint="Double tap to like">
-            <Image
-              source={{ uri: mediaUri(photo.url) }}
-              style={{ width, height }}
-              contentFit="cover"
-              transition={200}
-              accessibilityLabel={photos.length > 1 ? `${label}, ${i + 1} of ${photos.length}` : label}
-            />
-          </Pressable>
+          <Slide key={photo.url + i} position={i} slide={slide} scroll={scroll}>
+            <Pressable onPress={onPress} accessibilityHint="Double tap to like">
+              <Image
+                source={{ uri: mediaUri(photo.url) }}
+                style={{ width: slide, height, borderRadius: Radius.lg, backgroundColor: t.surfaceStrong }}
+                contentFit="cover"
+                transition={200}
+                accessibilityLabel={many ? `${label}, ${i + 1} of ${photos.length}` : label}
+              />
+            </Pressable>
+          </Slide>
         ))}
-      </ScrollView>
+      </Animated.ScrollView>
 
       <Animated.View style={[styles.heart, heartStyle]} pointerEvents="none">
-        <Icon name="heart-fill" size={96} color="#FF4D6D" />
+        <Icon name="heart-fill" size={96} color={LikedOnMedia} />
       </Animated.View>
 
-      {photos.length > 1 && (
-        <>
-          <View style={styles.counter} pointerEvents="none">
-            <AppText variant="caption" style={{ color: '#fff' }}>
-              {index + 1}/{photos.length}
-            </AppText>
-          </View>
-          <View style={styles.dots}>
-            {photos.map((photo, i) => (
-              <View key={photo.url + i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.border }]} />
-            ))}
-          </View>
-        </>
+      {many && (
+        <View style={styles.dots}>
+          {photos.map((photo, i) => (
+            <View key={photo.url + i} style={[styles.dot, { backgroundColor: i === index ? t.primary : t.border }, i === index && styles.current]} />
+          ))}
+          <AppText variant="caption" style={styles.counter}>
+            {index + 1}/{photos.length}
+          </AppText>
+        </View>
       )}
     </View>
   );
 }
 
+/** Straight and in front in the middle; tilted, smaller and tucked behind at the sides. */
+function Slide({ position, slide, scroll, children }: { position: number; slide: number; scroll: SharedValue<number>; children: React.ReactNode }) {
+  const style = useAnimatedStyle(() => {
+    const away = Math.max(-1, Math.min(1, position - scroll.get() / slide));
+    return {
+      zIndex: Math.abs(away) < 0.5 ? 2 : 1,
+      transform: [
+        { translateX: interpolate(away, [-1, 0, 1], [slide * 0.17, 0, -slide * 0.17]) },
+        { rotate: `${away * 6}deg` },
+        { scale: interpolate(Math.abs(away), [0, 1], [1, 0.84]) },
+      ],
+    };
+  });
+  return <Animated.View style={style}>{children}</Animated.View>;
+}
+
 const styles = StyleSheet.create({
-  heart: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center' },
-  counter: { position: 'absolute', top: 12, right: 12, backgroundColor: 'rgba(0,0,0,0.6)', paddingHorizontal: 10, paddingVertical: 4, borderRadius: Radius.pill },
-  dots: { flexDirection: 'row', justifyContent: 'center', gap: 5, paddingTop: 10 },
+  heart: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', zIndex: 3 },
+  wide: { marginHorizontal: -Spacing.three },
+  counter: { position: 'absolute', right: Spacing.three },
+  dots: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 5, minHeight: 18 },
   dot: { width: 6, height: 6, borderRadius: 3 },
+  current: { width: 18 },
 });

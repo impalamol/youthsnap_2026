@@ -1,16 +1,16 @@
+import { Image } from 'expo-image';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText, Avatar } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
-import { get } from '@/lib/api';
+import { Gradient, Spacing, useTheme } from '@/constants/theme';
+import { get, mediaUri } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import { useMe } from '@/lib/session';
-import type { StoryTrayItem } from '@/lib/types';
-
-const SIZE = 64;
+import type { Author, StoryTrayItem } from '@/lib/types';
 
 /** SnapStory tray: "Your story" first, then people you follow with active stories. */
 export function StoriesTray() {
@@ -35,67 +35,70 @@ export function StoriesTray() {
 
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
-      <View style={styles.item}>
+      <View>
         <Pressable
           onPress={() =>
             mine ? router.push({ pathname: '/stories/[snapname]', params: { snapname: me.snapname } }) : router.push('/story-new')
           }
           accessibilityRole="button"
-          accessibilityLabel={mine ? 'View your story' : 'Add to your story'}>
-          <Ring active={!!mine} color={t.border}>
-            <Avatar user={me} size={SIZE} />
-          </Ring>
+          accessibilityLabel={mine ? 'View your story' : 'Add to your story'}
+          style={[styles.card, styles.mine, { backgroundColor: t.surface, borderColor: mine ? t.primary : t.surface }]}>
+          <Avatar user={me} size={52} />
+          <AppText variant="caption" color="text" numberOfLines={1} style={styles.mineName}>
+            Your story
+          </AppText>
         </Pressable>
         <Pressable
           onPress={() => router.push('/story-new')}
-          style={[styles.add, { backgroundColor: t.primary, borderColor: t.background }]}
+          hitSlop={8}
+          style={[styles.add, { backgroundColor: t.primary, borderColor: t.surface }]}
           accessibilityRole="button"
           accessibilityLabel="Add to your story">
-          <Icon name="plus" size={16} color="#fff" />
+          <Icon name="plus" weight="bold" size={14} color="#fff" />
         </Pressable>
-        <AppText variant="caption" numberOfLines={1} style={styles.name}>
-          Your story
-        </AppText>
       </View>
 
       {others.map((item, index) => (
-        <Pressable key={item.user.snapname} style={styles.item} onPress={() => open(index)} accessibilityRole="button">
-          <Ring active color={item.hasUnseen ? t.primary : t.border}>
-            <Avatar user={item.user} size={SIZE} />
-          </Ring>
-          <AppText variant="caption" color={item.hasUnseen ? 'text' : 'textSecondary'} numberOfLines={1} style={styles.name}>
-            {displayName(item.user).split(' ')[0]}
-          </AppText>
-        </Pressable>
+        <StoryCard key={item.user.snapname} user={item.user} cover={item.coverUrl} unseen={item.hasUnseen} onPress={() => open(index)} />
       ))}
     </ScrollView>
   );
 }
 
-function Ring({ active, color, children }: { active: boolean; color: string; children: React.ReactNode }) {
+function StoryCard({ user, cover, unseen, onPress }: { user: Author; cover: string | null; unseen: boolean; onPress: () => void }) {
   const t = useTheme();
+  const name = displayName(user).split(' ')[0];
   return (
-    <View style={[styles.ring, { borderColor: active ? color : 'transparent' }]}>
-      <View style={[styles.ringInner, { borderColor: t.background }]}>{children}</View>
-    </View>
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${name}’s story${unseen ? ', new' : ''}`}
+      style={[styles.card, { borderColor: unseen ? t.primary : t.border, opacity: unseen ? 1 : 0.75 }]}>
+      <View style={styles.cover}>
+        <LinearGradient colors={Gradient} style={styles.fill} />
+        {cover && <Image source={{ uri: mediaUri(cover) }} style={styles.fill} contentFit="cover" transition={150} />}
+        {/* Keeps the name readable on bright photos. */}
+        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.65)']} style={styles.shade} />
+        <View style={styles.face}>
+          <Avatar user={user} size={28} />
+        </View>
+        <AppText numberOfLines={1} style={styles.name}>
+          {name}
+        </AppText>
+      </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: Spacing.one },
-  item: { width: SIZE + 8, alignItems: 'center', gap: 4 },
-  ring: { borderWidth: 2.5, borderRadius: 999, padding: 0 },
-  ringInner: { borderWidth: 2, borderRadius: 999 },
-  add: {
-    position: 'absolute',
-    top: SIZE - 14,
-    right: 0,
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    borderWidth: 2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: { maxWidth: SIZE + 8, textAlign: 'center' },
+  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
+  card: { width: 86, height: 120, borderRadius: 24, borderWidth: 2, padding: 2 },
+  mine: { alignItems: 'center', justifyContent: 'center' },
+  mineName: { marginTop: 20, maxWidth: 76, textAlign: 'center' },
+  add: { position: 'absolute', top: 62, alignSelf: 'center', width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  cover: { flex: 1, borderRadius: 20, overflow: 'hidden' },
+  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 52 },
+  face: { position: 'absolute', top: 6, left: 6, borderRadius: 16, borderWidth: 2, borderColor: '#fff' },
+  name: { position: 'absolute', left: 8, right: 8, bottom: 7, color: '#fff', fontSize: 12, lineHeight: 16, fontWeight: '700' },
 });

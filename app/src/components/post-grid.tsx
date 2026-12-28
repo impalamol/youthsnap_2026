@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Column, ErrorBanner, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -16,6 +17,7 @@ const COLUMNS = 3;
 /** Three-column photo and video grid, used on profiles and Explore. */
 export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof usePosts>; header?: ReactElement; empty?: ReactElement }) {
   const t = useTheme();
+  const bottom = useTabBarSpace();
   return (
     <FlatList
       data={feed.posts}
@@ -38,7 +40,7 @@ export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof useP
       onEndReachedThreshold={0.5}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} tintColor={t.primary} colors={[t.primary]} />}
-      contentContainerStyle={{ paddingBottom: Spacing.six }}
+      contentContainerStyle={{ paddingBottom: bottom }}
       style={{ backgroundColor: t.background }}
     />
   );
@@ -52,7 +54,7 @@ function Tile({ post }: { post: Post }) {
       onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
       accessibilityRole="link"
       accessibilityLabel={`${isVideo ? 'Video' : 'Photo'} by ${post.author.snapname}${post.title ? `: ${post.title}` : ''}`}
-      style={({ pressed }) => [styles.tile, { backgroundColor: isVideo ? '#241A24' : t.surface, opacity: pressed ? 0.8 : 1 }]}>
+      style={({ pressed }) => [styles.tile, { backgroundColor: isVideo ? '#17191C' : t.surface, opacity: pressed ? 0.8 : 1 }]}>
       {isVideo ? (
         <>
           <AppText variant="caption" numberOfLines={3} style={styles.caption}>
