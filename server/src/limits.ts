@@ -81,6 +81,7 @@ export function writeLimits() {
     ['POST', /^\/(posts|stories)\/\d+\/comments$|^\/discussions\/\d+\/replies$/, new Limiter(200, HOUR)],
     ['POST', /^\/users\/[^/]+\/follow$|^\/buddies\/[^/]+$|^\/discussions\/\d+\/invites$|^\/messages\/with\/[^/]+$/, new Limiter(300, HOUR)],
     ['POST', /^\/reports$/, new Limiter(60, HOUR)],
+    ['POST', /^\/feedback$/, new Limiter(5, HOUR)],
   ];
   return (req: Request, _res: Response, next: NextFunction) => {
     if (req.userId) {

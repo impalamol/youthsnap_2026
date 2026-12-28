@@ -124,7 +124,7 @@ export default function NewStoryScreen() {
               accessibilityRole="button"
               accessibilityLabel="Choose a photo or video">
               <View style={{ alignItems: 'center', gap: Spacing.two, padding: Spacing.four }}>
-                <Icon name="images" size={44} color={t.textSecondary} />
+                <Icon name="images" size={40} color={t.textSecondary} />
                 <AppText variant="label">Choose a photo or video</AppText>
                 <AppText variant="caption" style={{ textAlign: 'center' }}>
                   Photos show for 10 seconds · videos up to 45 seconds · disappears after 24 hours

@@ -1,12 +1,13 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 
+import { Text } from '@/components/text';
 import { Icon, type IconName } from '@/components/icon';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
-import { AwardBadge } from '@/components/award-badge';
+import { InlineAwards, MediaAwards } from '@/components/award-marks';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
@@ -49,7 +50,7 @@ export function AuthorLine({ author, createdAt, note, right }: { author: Author;
       <Link href={{ pathname: '/user/[snapname]', params: { snapname: author.snapname } }} asChild>
         <Pressable style={styles.headerLink} accessibilityRole="link">
           <Avatar user={author} size={42} showStatus />
-          <View style={{ flex: 1 }}>
+          <View style={{ flex: 1, gap: 1 }}>
             <AppText variant="label" numberOfLines={1}>
               {displayName(author)}
               {author.nativeName ? <AppText variant="small" color="textSecondary">{`  ${author.nativeName}`}</AppText> : null}
@@ -132,21 +133,16 @@ export function PostCard({
         createdAt={post.createdAt}
         note={post.archived ? 'Archived' : post.edited ? 'Edited' : undefined}
         right={
-          <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
-            <Icon name="dots-three" weight="bold" size={22} color={t.textSecondary} />
-          </Pressable>
+          <View style={styles.headerRight}>
+            {post.photos.length === 0 && post.kind !== 'video' && <InlineAwards awards={post.awards} />}
+            <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
+              <Icon name="dots-three" weight="bold" size={22} color={t.textSecondary} />
+            </Pressable>
+          </View>
         }
       />
 
-      {post.awards.length > 0 && (
-        <View style={styles.awards}>
-          {post.awards.map((kind) => (
-            <AwardBadge key={kind} kind={kind} />
-          ))}
-        </View>
-      )}
-
-      <Pressable onPress={open} disabled={detail} style={{ gap: Spacing.two }}>
+      <Pressable onPress={open} disabled={detail} style={styles.content}>
         {post.kind === 'dare' && (
           <View style={[styles.dareTag, { backgroundColor: t.accent }]}>
             <Text style={styles.dareText}>🔥 DARE</Text>
@@ -183,10 +179,17 @@ export function PostCard({
         {post.tags.length > 0 && <TagLine tags={post.tags} />}
         {post.photos.length > 0 && (
           <View style={styles.photos}>
-            <PhotoCarousel photos={post.photos} label={post.title ?? 'Photo'} onDoubleTap={() => post.myReaction !== 1 && react(1)} />
+            <PhotoCarousel photos={post.photos} label={post.title ?? 'Photo'} onDoubleTap={() => post.myReaction !== 1 && react(1)}>
+              <MediaAwards awards={post.awards} />
+            </PhotoCarousel>
           </View>
         )}
-        {post.kind === 'video' && post.mediaUrl && <FeedVideo uri={mediaUri(post.mediaUrl)!} />}
+        {post.kind === 'video' && post.mediaUrl && (
+          <View>
+            <FeedVideo uri={mediaUri(post.mediaUrl)!} />
+            <MediaAwards awards={post.awards} video />
+          </View>
+        )}
         {post.kind === 'link' && post.linkUrl && (
           <Pressable
             onPress={() => Linking.openURL(post.linkUrl!)}
@@ -219,7 +222,7 @@ export function PostCard({
       {post.likedByFollowing.length > 0 && (
         <AppText variant="caption">
           Liked by <AppText variant="caption" color="text" style={{ fontWeight: '700' }}>@{post.likedByFollowing[0]}</AppText>
-          {post.likes > 1 ? ` and ${compact(post.likes - 1)} others` : ''}
+          {post.likes > 1 ? ` and ${compact(post.likes - 1)} ${post.likes === 2 ? 'other' : 'others'}` : ''}
         </AppText>
       )}
 
@@ -234,7 +237,7 @@ export function PostCard({
         {post.dislikes !== null && (
           <BarButton
             icon={post.myReaction === -1 ? 'thumbs-down-fill' : 'thumbs-down'}
-            color={post.myReaction === -1 ? t.text : t.text}
+            color={t.text}
             label={compact(post.dislikes)}
             onPress={() => react(-1)}
             accessibilityLabel="Dislike"
@@ -246,9 +249,9 @@ export function PostCard({
         {post.controls.share && <BarButton icon="paper-plane-tilt" color={t.text} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
         <View style={{ flex: 1 }} />
         {post.views !== null && (
-          <View style={styles.views}>
-            <Icon name="eye" size={16} color={t.textSecondary} />
-            <AppText variant="caption">{compact(post.views)}</AppText>
+          <View style={styles.barButton} accessible accessibilityLabel={`${post.views} views`}>
+            <Icon name="eye" color={t.text} />
+            <AppText variant="small" color="textSecondary">{compact(post.views)}</AppText>
           </View>
         )}
         <BarButton
@@ -337,28 +340,29 @@ function BarButton({
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.barButton} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Icon name={icon} size={21} color={color} />
+      <Icon name={icon} color={color} />
       {label !== undefined && <AppText variant="small" color="textSecondary">{label}</AppText>}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { marginBottom: Spacing.two, padding: Spacing.three, gap: Spacing.two },
+  // Clear steps: person, words, picture, buttons.
+  card: { marginBottom: 10, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: 12, gap: 14 },
+  content: { gap: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 12 },
   video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.lg, overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
-  awards: { alignItems: 'flex-end', gap: Spacing.one },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
-  dareText: { color: '#fff', fontWeight: '800', fontSize: 11, letterSpacing: 1 },
+  dareText: { color: '#fff', fontWeight: '700', fontSize: 10.5, letterSpacing: 0.8 },
   tag: { alignSelf: 'flex-start', borderRadius: Radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
-  tagText: { color: '#101214', fontSize: 12, fontWeight: '700' },
-  poem: { fontStyle: 'italic', fontSize: 18, lineHeight: 30, paddingLeft: Spacing.three, borderLeftWidth: 3 },
-  article: { fontSize: 17, lineHeight: 28 },
+  tagText: { color: '#101214', fontSize: 11, fontWeight: '600' },
+  poem: { fontStyle: 'italic', fontSize: 15, lineHeight: 26, paddingLeft: Spacing.three, borderLeftWidth: 3 },
+  article: { fontSize: 15, lineHeight: 26 },
+  headerRight: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   // Photos run edge to edge, past the card's padding.
-  photos: { marginHorizontal: -Spacing.three },
-  bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, paddingTop: Spacing.one },
+  photos: { marginHorizontal: -Spacing.three, marginTop: 4 },
+  bar: { flexDirection: 'row', alignItems: 'center', gap: 20 },
   barButton: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36 },
-  views: { flexDirection: 'row', alignItems: 'center', gap: 4 },
 });

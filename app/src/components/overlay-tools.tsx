@@ -113,7 +113,7 @@ function Tool({ icon, label, onPress }: { icon: 'plus' | 'minus' | 'trash'; labe
   const t = useTheme();
   return (
     <Pressable onPress={onPress} style={[styles.tool, { backgroundColor: t.surfaceStrong }]} accessibilityRole="button" accessibilityLabel={label}>
-      <Icon name={icon} size={20} color={t.text} />
+      <Icon name={icon} size={22} color={t.text} />
     </Pressable>
   );
 }

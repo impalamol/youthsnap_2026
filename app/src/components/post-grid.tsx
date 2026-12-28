@@ -59,7 +59,7 @@ function Tile({ post }: { post: Post }) {
             {post.body}
           </AppText>
           <View style={styles.views}>
-            <Icon name="play-fill" size={13} color="#fff" />
+            <Icon name="play-fill" size={14} color="#fff" />
             {post.views !== null && (
               <AppText variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
                 {compact(post.views)}
@@ -70,9 +70,9 @@ function Tile({ post }: { post: Post }) {
       ) : (
         <Image source={{ uri: mediaUri(post.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
       )}
-      {post.pinned && <Icon name="push-pin-fill" size={16} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
+      {post.pinned && <Icon name="push-pin-fill" size={18} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
       {(isVideo || post.photos.length > 1) && (
-        <Icon name={isVideo ? 'film-slate-fill' : 'copy-fill'} size={16} color="#fff" style={[styles.badge, { right: 7 }]} />
+        <Icon name={isVideo ? 'film-slate-fill' : 'copy-fill'} size={18} color="#fff" style={[styles.badge, { right: 7 }]} />
       )}
     </Pressable>
   );

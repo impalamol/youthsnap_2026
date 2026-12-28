@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { AppText, Avatar, Button, Chip, Column, EmptyState } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -18,7 +19,7 @@ export function TagPeople({ tags, onChange }: { tags: PostTag[]; onChange: (tags
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={styles.trigger} accessibilityRole="button">
-        <Icon name="tag" size={20} color={t.text} />
+        <Icon name="tag" size={22} color={t.text} />
         <AppText variant="label">Tag people</AppText>
         <AppText variant="small" color="textSecondary" numberOfLines={1} style={{ flex: 1, textAlign: 'right' }}>
           {tags.map((x) => `@${x.user.snapname}${x.isPrivate ? ' 🔒' : ''}`).join(', ')}
@@ -165,7 +166,7 @@ export function TagPicker({
                   <AppText variant="label">{displayName(u)}</AppText>
                   <AppText variant="caption">@{u.snapname}</AppText>
                 </View>
-                <Icon name={has(u.snapname) ? 'check-circle-fill' : 'circle'} size={24} color={has(u.snapname) ? t.primary : t.textSecondary} />
+                <Icon name={has(u.snapname) ? 'check-circle-fill' : 'circle'} size={22} color={has(u.snapname) ? t.primary : t.textSecondary} />
               </Pressable>
             </Column>
           )}

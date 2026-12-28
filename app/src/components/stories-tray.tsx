@@ -60,7 +60,7 @@ export function StoriesTray() {
           style={[styles.add, { backgroundColor: t.text, borderColor: t.surface }]}
           accessibilityRole="button"
           accessibilityLabel="Add to your story">
-          <Icon name="plus" weight="bold" size={13} color={t.surface} />
+          <Icon name="plus" weight="bold" size={14} color={t.surface} />
         </Pressable>
       </View>
 

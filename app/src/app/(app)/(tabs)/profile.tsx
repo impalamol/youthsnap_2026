@@ -54,6 +54,7 @@ export default function MyProfileScreen() {
             : { label: 'Start a SnapTimer', icon: 'timer', onPress: () => setTimerSetup(true) },
           { label: 'Notification settings', icon: 'bell', onPress: () => router.push('/notification-settings') },
           { label: 'Safety and account', icon: 'shield-check', onPress: () => router.push('/safety') },
+          { label: 'Help and about', icon: 'question', onPress: () => router.push('/help') },
           { label: 'Log out', icon: 'sign-out', destructive: true, onPress: signOut },
         ]}>
         {me.isMinor && (

@@ -1,7 +1,8 @@
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
@@ -86,7 +87,7 @@ export default function DiscussionScreen() {
               {isDebate ? '⚖️ DEBATE' : '💬 DISCUSSION'} · {d.category}
               {d.ageGroup !== 'all' ? `: ${d.ageGroup}` : d.categoryDetail ? `: ${d.categoryDetail}` : ''}
             </AppText>
-            <AppText variant="title" style={{ fontSize: 24, lineHeight: 30 }}>
+            <AppText variant="title" style={{ fontSize: 18, lineHeight: 26 }}>
               {d.topic}
             </AppText>
             {d.description ? <AppText color="textSecondary">{d.description}</AppText> : null}
@@ -138,7 +139,7 @@ export default function DiscussionScreen() {
                 <AppText>{r.body}</AppText>
                 <View style={styles.replyMeta}>
                 <Pressable onPress={() => vote(r)} style={styles.vote} hitSlop={8} accessibilityRole="button" accessibilityLabel={r.voted ? 'Remove vote' : 'Vote'}>
-                  <Icon name={r.voted ? 'arrow-circle-up-fill' : 'arrow-circle-up'} size={20} color={r.voted ? t.primary : t.textSecondary} />
+                  <Icon name={r.voted ? 'arrow-circle-up-fill' : 'arrow-circle-up'} size={22} color={r.voted ? t.primary : t.textSecondary} />
                   <AppText variant="small" color={r.voted ? 'primary' : 'textSecondary'}>
                     {r.votes}
                   </AppText>

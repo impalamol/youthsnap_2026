@@ -28,6 +28,8 @@ export class ApiError extends Error {
   }
 }
 
+const REQUEST_LIMIT_MS = 30_000;
+
 let authToken: string | null = null;
 let onUnauthorized: (() => void) | null = null;
 
@@ -43,8 +45,13 @@ export function setUnauthorizedHandler(handler: (() => void) | null) {
 export async function api<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData;
   let res: Response;
+  // On a dead connection a request can hang for minutes. Uploads may take long, so they get no limit.
+  const abort = new AbortController();
+  const timer = isForm ? undefined : setTimeout(() => abort.abort(), REQUEST_LIMIT_MS);
+  let text: string;
   try {
     res = await fetch(API_URL + path, {
+      signal: abort.signal,
       method,
       headers: {
         ...(isForm || body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -52,10 +59,13 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
       },
       body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
     });
+    text = await res.text();
   } catch {
     throw new ApiError(0, "Can't reach YouthSnap. Check your internet connection.", {});
+  } finally {
+    clearTimeout(timer);
   }
-  return parseResponse<T>(res.status, await res.text());
+  return parseResponse<T>(res.status, text);
 }
 
 function parseResponse<T>(status: number, text: string): T {

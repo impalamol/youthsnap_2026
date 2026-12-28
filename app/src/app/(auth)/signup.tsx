@@ -7,6 +7,7 @@ import { AppText, Button, Checkbox, Chip, ErrorBanner, Field } from '@/component
 import { Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { passwordStrength } from '@/lib/format';
+import { INFO_PAGES } from '@/lib/info-pages';
 
 const MIN_AGE = 13;
 
@@ -157,8 +158,15 @@ export default function SignupScreen() {
       <Checkbox
         value={accept}
         onChange={setAccept}
-        label={<AppText variant="small">I agree to the Privacy Policy and Terms & Conditions</AppText>}
+        label={<AppText variant="small">I agree to the Privacy Policy, Terms & Conditions and Community rules</AppText>}
       />
+      <View style={[styles.chips, { columnGap: Spacing.three }]}>
+        {(['privacy', 'terms', 'rules'] as const).map((page) => (
+          <Link key={page} href={{ pathname: '/info/[page]', params: { page } }} style={{ color: t.primary, fontWeight: '600', paddingVertical: Spacing.one }}>
+            {INFO_PAGES[page].title}
+          </Link>
+        ))}
+      </View>
       <ErrorBanner message={error} />
       <Button title="Create account" onPress={submit} loading={loading} disabled={!accept || !form.firstName || !form.password || tooYoung} />
       <Link href="/" asChild>

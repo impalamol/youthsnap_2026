@@ -77,7 +77,7 @@ function HeaderButton({ icon, count = 0, onPress, label }: { icon: IconName; cou
   const t = useTheme();
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} style={({ pressed }) => [styles.icon, pressed && { opacity: 0.6 }]}>
-      <Icon name={icon} size={25} color={t.text} />
+      <Icon name={icon} size={26} color={t.text} />
       {count > 0 && (
         <View style={[styles.count, { backgroundColor: t.primary, borderColor: t.surface }]}>
           <AppText style={styles.countText}>{count > 99 ? '99+' : count}</AppText>

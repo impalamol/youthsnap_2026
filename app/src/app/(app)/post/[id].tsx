@@ -1,7 +1,8 @@
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine, PostCard, RichText } from '@/components/post-card';
@@ -109,7 +110,7 @@ export default function PostScreen() {
                   Replying to {displayName(replyTo.author)}
                 </AppText>
                 <Pressable onPress={() => setReplyTo(null)} accessibilityLabel="Cancel reply">
-                  <Icon name="x" size={16} color={t.textSecondary} />
+                  <Icon name="x" size={18} color={t.textSecondary} />
                 </Pressable>
               </View>
             )}

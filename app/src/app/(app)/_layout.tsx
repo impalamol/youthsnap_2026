@@ -14,7 +14,7 @@ export default function AppLayout() {
 
   return (
     <View style={{ flex: 1 }}>
-      <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal' }}>
+      <Stack screenOptions={{ headerShadowVisible: false, headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'Create post' }} />
         <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
@@ -32,6 +32,7 @@ export default function AppLayout() {
         <Stack.Screen name="share/[id]" options={{ title: 'Share' }} />
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
+        <Stack.Screen name="help" options={{ title: 'Help and about' }} />
         <Stack.Screen name="tag-groups" options={{ title: 'Tag groups' }} />
         <Stack.Screen name="blocked" options={{ title: 'Blocked people' }} />
         <Stack.Screen name="hidden-words" options={{ title: 'Hidden words' }} />

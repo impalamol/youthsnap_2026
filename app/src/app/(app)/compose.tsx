@@ -265,7 +265,7 @@ export default function ComposeScreen() {
                     onPress={pickImages}
                     style={[styles.thumb, styles.addMore, { borderColor: t.border, backgroundColor: t.surface }]}
                     accessibilityLabel="Add more photos">
-                    <Icon name="plus" size={36} color={t.textSecondary} />
+                    <Icon name="plus" size={40} color={t.textSecondary} />
                   </Pressable>
                 )}
               </ScrollView>
@@ -291,6 +291,7 @@ export default function ComposeScreen() {
             value={body}
             onChangeText={setBody}
             multiline
+            tall={kind === 'blog'}
             maxLength={bodyLimit}
             placeholder={PLACEHOLDER[kind] ?? 'Share a moment… use #hashtags in any language'}
             hint={`${body.length}/${bodyLimit}${hashtagCount ? ` · ${hashtagCount}/30 hashtags` : ''}`}
@@ -300,7 +301,7 @@ export default function ComposeScreen() {
           <TagPeople tags={tags} onChange={setTags} />
 
           <Pressable onPress={() => setShowControls((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
-            <Icon name="sliders-horizontal" size={20} color={t.text} />
+            <Icon name="sliders-horizontal" size={22} color={t.text} />
             <AppText variant="label" style={{ flex: 1 }}>
               Post controls
             </AppText>

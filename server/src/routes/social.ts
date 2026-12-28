@@ -1,10 +1,12 @@
 import { randomBytes } from 'node:crypto';
+import { unlink } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, ageGroupOf, me, notify, requireAuth, type AgeGroup } from '../lib.ts';
+import { removeHiddenDetails } from '../media-privacy.ts';
 import { authorView, viewerAgeGroup, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
 import { fireReminders } from './reminders.ts';
@@ -261,6 +263,23 @@ export function reportRoutes(db: DB) {
   return r;
 }
 
+/** Bug reports and ideas from the Help page. */
+export function feedbackRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+  r.post('/', (req, res) => {
+    const input = z
+      .object({
+        message: z.string().trim().min(10, 'Tell us a little more, so we can help.').max(2000),
+        device: z.string().trim().max(200).default(''),
+      })
+      .parse(req.body);
+    db.prepare('INSERT INTO feedback (user_id, message, device) VALUES (?, ?, ?)').run(me(req), input.message, input.device);
+    res.status(201).json({ ok: true });
+  });
+  return r;
+}
+
 const MEDIA_TYPES: Record<string, string> = {
   'image/jpeg': '.jpg',
   'image/png': '.png',
@@ -290,8 +309,15 @@ export function uploadRoutes(uploadDir: string) {
 
   const r = Router();
   r.use(requireAuth);
-  r.post('/', upload.single('file'), (req, res) => {
+  r.post('/', upload.single('file'), async (req, res) => {
     if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4, MOV, WebM, 3GP or M4A file.');
+    try {
+      await removeHiddenDetails(req.file.path);
+    } catch (e) {
+      console.error('Could not clean an upload:', e);
+      await unlink(req.file.path).catch(() => {});
+      throw new HttpError(400, 'That file looks damaged. Try another one.');
+    }
     res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
   });
   return r;

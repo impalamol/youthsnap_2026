@@ -57,7 +57,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
             <View style={[styles.shape, focused && { backgroundColor: color }, create && { backgroundColor: ink }]}>
               <Icon
                 name={focused ? selected : icon}
-                size={create ? 22 : 25}
+                size={create ? 22 : 26}
                 weight={create ? 'bold' : undefined}
                 color={focused ? '#101214' : create ? (overVideo ? '#000' : t.surface) : ink}
               />

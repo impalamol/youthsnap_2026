@@ -46,6 +46,7 @@ import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 import { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
 import { PlayIcon } from 'phosphor-react-native/src/icons/Play';
 import { PlusIcon } from 'phosphor-react-native/src/icons/Plus';
+import { QuestionIcon } from 'phosphor-react-native/src/icons/Question';
 import { PlusCircleIcon } from 'phosphor-react-native/src/icons/PlusCircle';
 import { ProhibitIcon } from 'phosphor-react-native/src/icons/Prohibit';
 import { PushPinIcon } from 'phosphor-react-native/src/icons/PushPin';
@@ -127,6 +128,7 @@ const ICONS = {
   'pencil-simple': PencilSimpleIcon,
   play: PlayIcon,
   plus: PlusIcon,
+  question: QuestionIcon,
   'plus-circle': PlusCircleIcon,
   prohibit: ProhibitIcon,
   'push-pin': PushPinIcon,
@@ -160,13 +162,14 @@ export type IconName = keyof typeof ICONS | `${keyof typeof ICONS}-fill`;
 
 export function Icon({
   name,
-  size = 24,
+  size = 22,
   color,
   weight,
   style,
   accessibilityLabel,
 }: {
   name: IconName;
+  /** Keep to 14 (badge), 18 (inside text rows), 22 (buttons), 26 (main bars) and 40 or more (empty screens). */
   size?: number;
   color: ColorValue;
   weight?: 'bold' | 'duotone';

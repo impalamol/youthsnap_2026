@@ -1,6 +1,6 @@
 import { createContext, use, useCallback, useEffect, useMemo, useState, type PropsWithChildren } from 'react';
 
-import { api, setAuthToken, setUnauthorizedHandler } from './api';
+import { ApiError, api, setAuthToken, setUnauthorizedHandler } from './api';
 import { tokenStore } from './storage';
 import { clearReminders } from './reminders';
 import type { Me } from './types';
@@ -13,6 +13,9 @@ export interface SnapTimer {
 
 interface SessionValue {
   isLoading: boolean;
+  /** Logged in, but YouthSnap couldn't be reached when the app started. */
+  offline: boolean;
+  retry: () => void;
   user: Me | null;
   signIn: (token: string, user: Me, opts?: { askSnapTimer?: boolean; remember?: boolean }) => Promise<void>;
   signOut: () => Promise<void>;
@@ -43,6 +46,7 @@ export function useMe(): Me {
 
 export function SessionProvider({ children }: PropsWithChildren) {
   const [isLoading, setLoading] = useState(true);
+  const [offline, setOffline] = useState(false);
   const [user, setUser] = useState<Me | null>(null);
   const [snapTimer, setSnapTimer] = useState<SnapTimer | null>(null);
   const [askSnapTimer, setAskSnapTimer] = useState(false);
@@ -53,32 +57,39 @@ export function SessionProvider({ children }: PropsWithChildren) {
     await tokenStore.set(null);
     clearReminders();
     setUser(null);
+    setOffline(false);
     setSnapTimer(null);
     setAskSnapTimer(false);
   }, []);
 
   // Restore a saved session on launch.
+  const restore = useCallback(async () => {
+    const token = await tokenStore.get();
+    if (token) {
+      setAuthToken(token);
+      try {
+        const { user } = await api<{ user: Me }>('GET', '/users/me');
+        setUser(user);
+        setOffline(false);
+      } catch (e) {
+        // A bad network or a server in trouble doesn't end the session. Only a refused login does (see signOut).
+        if (!(e instanceof ApiError && e.status === 401)) setOffline(true);
+      }
+    }
+    setLoading(false);
+  }, []);
+
   useEffect(() => {
     setUnauthorizedHandler(() => void signOut());
-    (async () => {
-      const token = await tokenStore.get();
-      if (token) {
-        setAuthToken(token);
-        try {
-          const { user } = await api<{ user: Me }>('GET', '/users/me');
-          setUser(user);
-        } catch {
-          setAuthToken(null);
-        }
-      }
-      setLoading(false);
-    })();
+    void (async () => restore())();
     return () => setUnauthorizedHandler(null);
-  }, [signOut]);
+  }, [signOut, restore]);
 
   const value = useMemo<SessionValue>(
     () => ({
       isLoading,
+      offline,
+      retry: () => void restore(),
       user,
       setUser,
       signOut,
@@ -102,7 +113,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setAskSnapTimer(false);
       },
     }),
-    [isLoading, user, signOut, snapTimer, askSnapTimer],
+    [isLoading, offline, restore, user, signOut, snapTimer, askSnapTimer],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

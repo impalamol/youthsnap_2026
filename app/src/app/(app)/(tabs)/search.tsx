@@ -1,8 +1,9 @@
 import { Link, router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { AuthorLine, PostCard } from '@/components/post-card';
 import { PostGrid } from '@/components/post-grid';

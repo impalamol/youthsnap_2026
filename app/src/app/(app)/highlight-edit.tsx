@@ -113,7 +113,7 @@ export default function HighlightEditScreen() {
                 </View>
               )}
               <View style={[styles.check, { backgroundColor: selected ? t.primary : 'rgba(0,0,0,0.35)' }]}>
-                {selected && <Icon name="check" size={16} color="#fff" />}
+                {selected && <Icon name="check" size={18} color="#fff" />}
               </View>
             </Pressable>
           );

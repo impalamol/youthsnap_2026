@@ -35,7 +35,7 @@ export function HighlightsRow({ snapname, isMe }: { snapname: string; isMe: bool
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
       {isMe && (
         <Circle label="New" accessibilityLabel="New highlight" onPress={() => router.push('/highlight-edit')}>
-          <Icon name="plus" size={28} color={t.text} />
+          <Icon name="plus" size={26} color={t.text} />
         </Circle>
       )}
       {items.map((h) => (
@@ -48,7 +48,7 @@ export function HighlightsRow({ snapname, isMe }: { snapname: string; isMe: bool
           {h.coverUrl ? (
             <Image source={{ uri: mediaUri(h.coverUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" />
           ) : (
-            <Icon name="film-slate" size={24} color={t.textSecondary} />
+            <Icon name="film-slate" size={22} color={t.textSecondary} />
           )}
         </Circle>
       ))}

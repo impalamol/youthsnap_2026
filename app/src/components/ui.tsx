@@ -1,19 +1,8 @@
 import { Image } from 'expo-image';
 import type { PropsWithChildren, ReactNode } from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-  type StyleProp,
-  type TextInputProps,
-  type TextProps,
-  type ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Switch, View, type StyleProp, type TextInputProps, type TextProps, type ViewStyle } from 'react-native';
 
+import { Text, TextInput } from '@/components/text';
 import { Icon, type IconName } from '@/components/icon';
 import { LogoColors, Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -41,13 +30,14 @@ export function AppText({
   );
 }
 
+/** Phone sizes. Poppins is a wide font, so these are a little smaller than you would pick for the system font. */
 const textStyles = StyleSheet.create({
-  body: { fontSize: 15, lineHeight: 22 },
-  small: { fontSize: 13, lineHeight: 18 },
-  caption: { fontSize: 12, lineHeight: 16 },
-  label: { fontSize: 14, lineHeight: 20, fontWeight: '600' },
-  heading: { fontSize: 18, lineHeight: 24, fontWeight: '700' },
-  title: { fontSize: 28, lineHeight: 34, fontWeight: '800', letterSpacing: -0.5 },
+  body: { fontSize: 14, lineHeight: 21 },
+  small: { fontSize: 12.5, lineHeight: 18 },
+  caption: { fontSize: 11.5, lineHeight: 16 },
+  label: { fontSize: 13.5, lineHeight: 19, fontWeight: '600' },
+  heading: { fontSize: 15, lineHeight: 21, fontWeight: '600' },
+  title: { fontSize: 22, lineHeight: 30, fontWeight: '700' },
 });
 
 /** Centers content in a readable column on tablets / desktop web. */
@@ -97,8 +87,8 @@ export function Button({
         <ActivityIndicator color={fg} />
       ) : (
         <>
-          {icon && <Icon name={icon} size={iconOnly ? 22 : small ? 16 : 18} color={fg} />}
-          {!iconOnly && <Text style={[styles.buttonText, small && { fontSize: 13 }, { color: fg }]}>{title}</Text>}
+          {icon && <Icon name={icon} size={iconOnly ? 22 : 18} color={fg} />}
+          {!iconOnly && <Text style={[styles.buttonText, small && { fontSize: 12.5 }, { color: fg }]}>{title}</Text>}
         </>
       )}
     </Pressable>
@@ -110,8 +100,9 @@ export function Field({
   error,
   hint,
   right,
+  tall,
   ...props
-}: TextInputProps & { label: string; error?: string | null; hint?: ReactNode; right?: ReactNode }) {
+}: TextInputProps & { label: string; error?: string | null; hint?: ReactNode; right?: ReactNode; tall?: boolean }) {
   const t = useTheme();
   return (
     <View style={{ gap: Spacing.one }}>
@@ -119,7 +110,7 @@ export function Field({
       <View style={[styles.inputWrap, { backgroundColor: t.surface, borderColor: error ? t.danger : t.border }]}>
         <TextInput
           placeholderTextColor={t.textSecondary}
-          style={[styles.input, { color: t.text }, props.multiline && { minHeight: 90, textAlignVertical: 'top' }]}
+          style={[styles.input, { color: t.text }, props.multiline && { minHeight: tall ? 260 : 90, textAlignVertical: 'top' }]}
           accessibilityLabel={label}
           {...props}
         />
@@ -183,7 +174,7 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
       accessibilityRole="button"
       accessibilityState={{ selected }}
       style={[styles.chip, { backgroundColor: selected ? t.primary : t.surface, borderColor: selected ? t.primary : t.border }]}>
-      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 13, fontWeight: '600' }}>{label}</Text>
+      <Text style={{ color: selected ? t.primaryText : t.text, fontSize: 12.5, fontWeight: '500' }}>{label}</Text>
     </Pressable>
   );
 }
@@ -208,7 +199,7 @@ export function Avatar({ user, size = 40, showStatus }: { user: Pick<Author, 'na
         <Image source={{ uri: mediaUri(user.avatarUrl) }} style={{ width: size, height: size, borderRadius: avatarRadius(size) }} contentFit="cover" />
       ) : (
         <View style={[styles.avatarFallback, { width: size, height: size, borderRadius: avatarRadius(size), backgroundColor: avatarColor(user.name) }]}>
-          <Text style={{ color: '#101214', fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
+          <Text style={{ color: '#101214', fontWeight: '600', fontSize: size * 0.34 }}>{initials}</Text>
         </View>
       )}
       {showStatus && (
@@ -229,7 +220,7 @@ export function EmptyState({ icon, title, message, action }: { icon: IconName; t
   const t = useTheme();
   return (
     <View style={styles.empty}>
-      <Icon name={icon} size={52} color={t.primary} weight="duotone" />
+      <Icon name={icon} size={48} color={t.primary} weight="duotone" />
       <AppText variant="heading" style={{ textAlign: 'center' }}>
         {title}
       </AppText>
@@ -287,11 +278,11 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
   },
   buttonSmall: { minHeight: 36, paddingHorizontal: Spacing.three },
-  buttonText: { fontSize: 15, fontWeight: '700' },
+  buttonText: { fontSize: 14, fontWeight: '600' },
   inputWrap: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: Radius.md },
-  input: { flex: 1, paddingHorizontal: Spacing.three, paddingVertical: 12, fontSize: 15, minHeight: 48 },
+  input: { flex: 1, paddingHorizontal: Spacing.three, paddingVertical: 12, fontSize: 14, minHeight: 48 },
   toggleRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, paddingVertical: Spacing.two },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: Radius.pill, borderWidth: 1 },
+  chip: { paddingHorizontal: 14, paddingVertical: 7, borderRadius: Radius.pill, borderWidth: 1 },
   avatarFallback: { alignItems: 'center', justifyContent: 'center' },
   statusDot: { position: 'absolute', right: -4, bottom: -4, borderRadius: 999, padding: 1 },
   card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: Radius.lg, padding: Spacing.three },

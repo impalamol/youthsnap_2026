@@ -1,6 +1,7 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { StyleSheet, Text, View, type GestureResponderEvent } from 'react-native';
+import { StyleSheet, View, type GestureResponderEvent } from 'react-native';
 
+import { Text } from '@/components/text';
 import type { StoryOverlay } from '@/lib/types';
 
 const RATIO = 9 / 16;

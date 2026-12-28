@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ReelAwards } from '@/components/award-marks';
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
 import { AppText, Avatar, Button } from '@/components/ui';
@@ -149,6 +150,7 @@ function Reel({
 
         {/* Right-side actions */}
         <View style={styles.actions}>
+          <ReelAwards awards={post.awards} />
           <Action icon={post.myReaction === 1 ? 'heart-fill' : 'heart'} color={post.myReaction === 1 ? LikedOnMedia : '#fff'} label={compact(post.likes)} onPress={like} accessibilityLabel="Like" />
           {post.controls.comments && (
             <Action
@@ -218,7 +220,7 @@ function Action({
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={8} style={styles.action} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Icon name={icon} size={30} color={color} />
+      <Icon name={icon} size={26} color={color} />
       {label !== undefined && (
         <AppText variant="caption" style={styles.white}>
           {label}

@@ -59,7 +59,7 @@ export default function HiddenWordsScreen() {
                 accessibilityRole="button"
                 accessibilityLabel={`Remove ${word}`}>
                 <AppText variant="small">{word}</AppText>
-                <Icon name="x" size={16} color={t.textSecondary} />
+                <Icon name="x" size={18} color={t.textSecondary} />
               </Pressable>
             ))}
           </View>
