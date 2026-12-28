@@ -20,6 +20,7 @@ const MESSAGES: Record<string, string> = {
   reply: 'replied to your comment',
   discussion_invite: 'invited you to a discussion',
   discussion_reply: 'replied in your discussion',
+  meeting: 'added you to a meeting',
   tag: 'tagged you in a post',
   challenge: 'challenged you! 🏆 Will you accept?',
   challenge_entry: 'entered your challenge',
@@ -42,6 +43,7 @@ export default function NotificationsScreen() {
     if (n.type === 'follow_request') router.push('/follow-requests');
     else if (n.type === 'buddy_request') router.push('/buddies');
     else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
+    else if (n.type === 'meeting' || n.type === 'reminder') router.push('/reminders');
     else if (n.type.startsWith('discussion')) router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
     else if (n.type.startsWith('challenge')) router.push({ pathname: '/challenge/[id]', params: { id: n.entityId } });
     else router.push({ pathname: '/post/[id]', params: { id: n.entityId } });
@@ -61,7 +63,14 @@ export default function NotificationsScreen() {
             <Avatar user={n.actor} size={44} />
             <View style={{ flex: 1 }}>
               <AppText>
-                <AppText style={{ fontWeight: '700' }}>{displayName(n.actor)}</AppText> {MESSAGES[n.type] ?? n.type}
+                {n.type === 'reminder' ? (
+                  <>⏰ Reminder: <AppText style={{ fontWeight: '700' }}>{n.detail}</AppText></>
+                ) : (
+                  <>
+                    <AppText style={{ fontWeight: '700' }}>{displayName(n.actor)}</AppText> {MESSAGES[n.type] ?? n.type}
+                    {n.detail ? `: ${n.detail}` : ''}
+                  </>
+                )}
               </AppText>
               <AppText variant="caption">{timeAgo(n.createdAt)}</AppText>
             </View>

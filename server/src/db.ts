@@ -230,6 +230,31 @@ CREATE TABLE IF NOT EXISTS stories (
 );
 CREATE INDEX IF NOT EXISTS stories_author ON stories(author_id, expires_at);
 
+-- SnapMeeting and SnapLifeEvents. Times are epoch ms.
+CREATE TABLE IF NOT EXISTS reminders (
+  id        INTEGER PRIMARY KEY,
+  owner_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind      TEXT NOT NULL CHECK (kind IN ('meeting', 'life_event')),
+  title     TEXT NOT NULL,
+  category  TEXT NOT NULL DEFAULT '',
+  with_whom TEXT NOT NULL DEFAULT '',
+  location  TEXT NOT NULL DEFAULT '',
+  message   TEXT NOT NULL DEFAULT '',
+  event_at  INTEGER NOT NULL,
+  remind_at INTEGER NOT NULL,
+  yearly    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS reminders_owner ON reminders(owner_id);
+
+-- Everyone in a reminder, the owner included. next_at is NULL once they have been reminded.
+CREATE TABLE IF NOT EXISTS reminder_people (
+  reminder_id INTEGER NOT NULL REFERENCES reminders(id) ON DELETE CASCADE,
+  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  next_at     INTEGER,
+  PRIMARY KEY (reminder_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS reminder_people_due ON reminder_people(user_id, next_at);
+
 -- B-Buddies: close friends. One row per pair; accepted = 0 while the request waits.
 CREATE TABLE IF NOT EXISTS buddies (
   requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

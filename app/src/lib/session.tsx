@@ -2,6 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useState, type Pro
 
 import { api, setAuthToken, setUnauthorizedHandler } from './api';
 import { tokenStore } from './storage';
+import { clearReminders } from './reminders';
 import type { Me } from './types';
 
 /** SnapTimer: a self-imposed usage limit chosen at login (spec §SnapTimer). */
@@ -50,6 +51,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     api('POST', '/auth/logout').catch(() => {});
     setAuthToken(null);
     await tokenStore.set(null);
+    clearReminders();
     setUser(null);
     setSnapTimer(null);
     setAskSnapTimer(false);

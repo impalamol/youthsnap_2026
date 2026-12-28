@@ -7,6 +7,7 @@ import { tx, type DB } from '../db.ts';
 import { HttpError, ageGroupOf, me, notify, requireAuth, type AgeGroup } from '../lib.ts';
 import { authorView, viewerAgeGroup, type UserRow } from '../views.ts';
 import { messagingBlockReason } from './messages.ts';
+import { fireReminders } from './reminders.ts';
 
 export const DISCUSSION_CATEGORIES = ['Open Discussion', 'Age Group', 'Community', 'Gender', 'Country', 'Region'] as const;
 
@@ -206,12 +207,15 @@ export function notificationRoutes(db: DB) {
   r.use(requireAuth);
 
   r.get('/', (req, res) => {
+    fireReminders(db, me(req));
     const rows = db
       .prepare(
-        `SELECT n.*, ${AUTHOR_COLUMNS} FROM notifications n JOIN users u ON u.id = n.actor_id
+        `SELECT n.*, ${AUTHOR_COLUMNS},
+           CASE WHEN n.type IN ('meeting', 'reminder') THEN (SELECT title FROM reminders WHERE id = n.entity_id) END detail
+         FROM notifications n JOIN users u ON u.id = n.actor_id
          WHERE n.user_id = ? ORDER BY n.id DESC LIMIT 50`,
       )
-      .all(me(req)) as unknown as (UserRow & { id: number; type: string; entity_id: number | null; read: number; created_at: string })[];
+      .all(me(req)) as unknown as (UserRow & { id: number; type: string; entity_id: number | null; read: number; created_at: string; detail: string | null })[];
     const { n } = db.prepare('SELECT COUNT(*) n FROM notifications WHERE user_id = ? AND read = 0').get(me(req)) as { n: number };
     res.json({
       unread: n,
@@ -221,6 +225,7 @@ export function notificationRoutes(db: DB) {
         entityId: x.entity_id,
         read: !!x.read,
         createdAt: x.created_at,
+        detail: x.detail, // a reminder's title
         actor: authorView(x),
       })),
     });

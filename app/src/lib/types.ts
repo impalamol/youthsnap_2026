@@ -178,6 +178,8 @@ export interface Notification {
   read: boolean;
   createdAt: string;
   actor: Author;
+  /** The title, for reminders and meetings. */
+  detail: string | null;
 }
 
 export interface ChatMessage {
@@ -234,4 +236,21 @@ export interface StoryTrayItem {
   isMe: boolean;
   hasUnseen: boolean;
   latestAt: string;
+}
+
+export interface Reminder {
+  id: number;
+  kind: 'meeting' | 'life_event';
+  title: string;
+  category: '' | 'Birthday' | 'Anniversary' | 'Other';
+  withWhom: string;
+  location: string;
+  message: string;
+  /** Epoch ms. Yearly events show their next date. */
+  eventAt: number;
+  remindAt: number;
+  yearly: boolean;
+  isOwner: boolean;
+  owner: Author;
+  people: Author[];
 }

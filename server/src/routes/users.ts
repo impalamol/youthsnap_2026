@@ -276,6 +276,11 @@ export function userRoutes(db: DB, uploadDir: string) {
     clearRequest(me(req), user.id);
     clearRequest(user.id, me(req));
     removeBuddy(db, me(req), user.id);
+    // Neither stays in the other's meetings.
+    db.prepare(
+      `DELETE FROM reminder_people WHERE (user_id = ?1 AND reminder_id IN (SELECT id FROM reminders WHERE owner_id = ?2))
+         OR (user_id = ?2 AND reminder_id IN (SELECT id FROM reminders WHERE owner_id = ?1))`,
+    ).run(me(req), user.id);
     res.json({ blocked: true });
   });
 
