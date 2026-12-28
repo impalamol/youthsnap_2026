@@ -1,0 +1,64 @@
+import { HttpError } from './lib.ts';
+
+const MINUTE = 60_000;
+
+/**
+ * Counts events per key in a fixed time window. Kept in memory: enough for one server process.
+ * Move it to a shared store (e.g. Redis) when the API runs on more than one.
+ */
+export class Limiter {
+  private hits = new Map<string, { count: number; resetAt: number }>();
+  private max: number;
+  private windowMs: number;
+  private now: () => number;
+
+  constructor(max: number, windowMs: number, now: () => number = Date.now) {
+    this.max = max;
+    this.windowMs = windowMs;
+    this.now = now;
+  }
+
+  /** Throws 429 when the key has used up its allowance. */
+  check(key: string) {
+    const hit = this.hits.get(key);
+    if (!hit || hit.resetAt <= this.now() || hit.count < this.max) return;
+    const minutes = Math.ceil((hit.resetAt - this.now()) / MINUTE);
+    throw new HttpError(429, `Too many tries. Please wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'} and try again.`);
+  }
+
+  add(key: string) {
+    const now = this.now();
+    if (this.hits.size > 10_000) for (const [k, h] of this.hits) if (h.resetAt <= now) this.hits.delete(k);
+    const hit = this.hits.get(key);
+    if (!hit || hit.resetAt <= now) this.hits.set(key, { count: 1, resetAt: now + this.windowMs });
+    else hit.count++;
+  }
+
+  /** check + add, for things where every request counts. */
+  use(key: string) {
+    this.check(key);
+    this.add(key);
+  }
+
+  clear(key: string) {
+    this.hits.delete(key);
+  }
+}
+
+/**
+ * Limits for the /auth routes. Per-network limits are loose on purpose: a college Wi-Fi or an
+ * Indian mobile network can put thousands of people behind one address.
+ */
+export const authLimits = () => ({
+  /** Wrong passwords for one account from one network. Keeps a stranger from locking the owner out. */
+  loginHere: new Limiter(10, 15 * MINUTE),
+  /** Wrong passwords for one account from anywhere. */
+  loginAnywhere: new Limiter(100, 60 * MINUTE),
+  /** Wrong passwords from one network, across accounts. */
+  loginNetwork: new Limiter(300, 15 * MINUTE),
+  /** Codes sent to one account: each may cost an SMS. */
+  sendCode: new Limiter(5, 15 * MINUTE),
+  /** Wrong codes for one account, counted across resends (each code also dies after 5 wrong tries). */
+  wrongCode: new Limiter(15, 60 * MINUTE),
+  signupNetwork: new Limiter(200, 60 * MINUTE),
+});

@@ -17,11 +17,15 @@ export interface AppOptions {
   uploadDir: string;
   exposeDevOtp?: boolean;
   sendOtp?: OtpSender;
+  /** Number of reverse proxies in front of the API, so limits see the caller's real address. */
+  trustProxy?: number;
 }
 
 export function createApp(db: DB, opts: AppOptions) {
   mkdirSync(opts.uploadDir, { recursive: true });
   const app = express();
+  app.disable('x-powered-by');
+  if (opts.trustProxy) app.set('trust proxy', opts.trustProxy);
   app.use(cors());
   app.use(express.json({ limit: '100kb' }));
   app.use('/uploads', express.static(opts.uploadDir, { maxAge: '7d' }));

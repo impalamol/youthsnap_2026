@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type Request } from 'express';
 import { z } from 'zod';
 import type { DB } from '../db.ts';
 import {
@@ -15,6 +15,7 @@ import {
   verifyPassword,
   type OtpSender,
 } from '../lib.ts';
+import { authLimits } from '../limits.ts';
 import { selfView, type UserRow } from '../views.ts';
 
 const mobile = z.string().trim().regex(/^\+?[0-9]{10,15}$/, 'Enter a valid mobile number');
@@ -43,6 +44,20 @@ export interface AuthOptions {
 
 export function authRoutes(db: DB, opts: AuthOptions) {
   const r = Router();
+  const limits = authLimits();
+  const network = (req: Request) => req.ip ?? 'unknown';
+
+  /** consumeOtp, but giving up after too many wrong codes even if new ones keep being requested. */
+  const checkCode = (userId: number, purpose: 'verify' | 'reset', code: string) => {
+    limits.wrongCode.check(String(userId));
+    try {
+      consumeOtp(db, userId, purpose, code);
+    } catch (err) {
+      limits.wrongCode.add(String(userId));
+      throw err;
+    }
+    limits.wrongCode.clear(String(userId));
+  };
 
   const findByIdentifier = (identifier: string) =>
     db
@@ -50,6 +65,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       .get(identifier.trim()) as UserRow | undefined;
 
   const sendCode = (user: UserRow, purpose: 'verify' | 'reset') => {
+    limits.sendCode.use(String(user.id));
     const code = issueOtp(db, user.id, purpose);
     opts.sendOtp({ email: user.email, mobile: user.mobile }, code, purpose);
     return opts.exposeDevOtp ? { devCode: code } : {};
@@ -70,6 +86,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   r.post('/signup', (req, res) => {
     const input = signupSchema.parse(req.body);
+    limits.signupNetwork.use(network(req));
     if (ageOn(input.dob) < MIN_AGE) {
       throw new HttpError(400, `You must be at least ${MIN_AGE} years old to join YouthSnap.`);
     }
@@ -96,7 +113,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const { userId, code } = z.object({ userId: z.number().int(), code: z.string().length(6) }).parse(req.body);
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRow | undefined;
     if (!user) throw new HttpError(404, 'Account not found.');
-    consumeOtp(db, user.id, 'verify', code);
+    checkCode(user.id, 'verify', code);
     db.prepare('UPDATE users SET verified = 1 WHERE id = ?').run(user.id);
     res.json({ token: createSession(db, user.id), user: selfView({ ...user, verified: 1 }) });
   });
@@ -113,9 +130,19 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       .object({ identifier: z.string().min(1), password: z.string().min(1) })
       .parse(req.body);
     const user = findByIdentifier(identifier);
+    // Keyed by account, so switching between email, mobile and Snapname doesn't give extra tries.
+    const account = user ? String(user.id) : `?${identifier.trim().toLowerCase().slice(0, 100)}`;
+    const here = `${account}|${network(req)}`;
+    limits.loginNetwork.check(network(req));
+    limits.loginAnywhere.check(account);
+    limits.loginHere.check(here);
     if (!user || !verifyPassword(pw, user.password_hash)) {
+      limits.loginNetwork.add(network(req));
+      limits.loginAnywhere.add(account);
+      limits.loginHere.add(here);
       throw new HttpError(401, 'Wrong email / mobile / snapname or password.');
     }
+    limits.loginHere.clear(here);
     if (!user.verified) {
       res.status(403).json({ error: 'Please verify your account first.', userId: user.id, ...sendCode(user, 'verify') });
       return;
@@ -133,7 +160,14 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const { identifier } = z.object({ identifier: z.string().min(1) }).parse(req.body);
     const user = findByIdentifier(identifier);
     // Same response whether or not the account exists, so this can't be used to probe for users.
-    res.json({ sent: true, ...(user ? sendCode(user, 'reset') : {}) });
+    let dev = {};
+    try {
+      if (user) dev = sendCode(user, 'reset');
+    } catch (err) {
+      // Saying "too many tries" only for real accounts would give them away. No code is sent.
+      if (!(err instanceof HttpError && err.status === 429)) throw err;
+    }
+    res.json({ sent: true, ...dev });
   });
 
   r.post('/reset', (req, res) => {
@@ -142,7 +176,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
       .parse(req.body);
     const user = findByIdentifier(identifier);
     if (!user) throw new HttpError(400, 'Incorrect code.');
-    consumeOtp(db, user.id, 'reset', code);
+    checkCode(user.id, 'reset', code);
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id); // sign out other devices
     res.json({ ok: true });
