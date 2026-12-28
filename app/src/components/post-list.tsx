@@ -1,6 +1,6 @@
 import { router, useScrollToTop } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
 import { Rise, useGrow, useSettled } from '@/components/motion';
@@ -50,13 +50,14 @@ export function PostList({
   useEffect(() => {
     posts.current = feed.posts;
   }, [feed.posts]);
-  const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<Row>[] }) => {
+  // The list never accepts another function here, so it is made once and kept (also while the app is being edited).
+  const [onViewableItemsChanged] = useState(() => ({ viewableItems }: { viewableItems: ViewToken<Row>[] }) => {
     if (viewableItems.length) firstVisible.current = Math.min(...viewableItems.map((v) => v.index ?? 0));
     // The post at the top of the screen is the one being looked at.
     const top = viewableItems[0]?.item;
     const id = top?.type === 'post' ? posts.current[top.index]?.id : undefined;
     if (id !== undefined) seen.current = [...seen.current.filter((x) => x !== id), id].slice(-50);
-  }, []);
+  });
 
   // Sent in batches, to go easy on the battery and mobile data.
   useEffect(() => {

@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 
 import { PersonName } from '@/components/person-name';
-import { TextInput } from '@/components/text';
+import { ComposerInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Sheet } from '@/components/sheet';
@@ -312,13 +312,12 @@ export default function ChatScreen() {
                   <Icon name="image" size={20} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
-              <TextInput
+              <ComposerInput
                 value={text}
                 onChangeText={setText}
                 placeholder="Message…"
                 placeholderTextColor={t.textSecondary}
-                style={[styles.input, { color: t.text }]}
-                multiline
+                style={{ color: t.text }}
                 maxLength={2000}
                 accessibilityLabel="Message"
                 onSubmitEditing={send}
@@ -436,5 +435,4 @@ const styles = StyleSheet.create({
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, fontSize: 15 },
 });

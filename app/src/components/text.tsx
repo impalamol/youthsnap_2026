@@ -1,5 +1,5 @@
 import { createContext, use } from 'react';
-import { StyleSheet, Text as NativeText, TextInput as NativeTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
+import { Platform, StyleSheet, Text as NativeText, TextInput as NativeTextInput, type TextInputProps, type TextProps, type TextStyle } from 'react-native';
 
 import { fontFamily } from '@/lib/fonts';
 
@@ -24,3 +24,12 @@ export function Text({ style, ...props }: TextProps) {
 export function TextInput({ style, ...props }: TextInputProps) {
   return <NativeTextInput {...props} style={[{ includeFontPadding: false }, withFont(StyleSheet.flatten(style) ?? {}, false)]} />;
 }
+
+/** One line that grows with the text, for chats and comments. A browser would make it two lines high from the start. */
+export function ComposerInput({ style, ...props }: TextInputProps) {
+  return <TextInput multiline {...(Platform.OS === 'web' && { rows: 1 })} {...props} style={[styles.composer, style]} />;
+}
+
+const styles = StyleSheet.create({
+  composer: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 12, fontSize: 15, lineHeight: 20, textAlignVertical: 'center' },
+});

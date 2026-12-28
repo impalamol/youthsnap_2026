@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { api, get, mediaUri } from '@/lib/api';
 import { timeAgo } from '@/lib/format';
 import type { Story } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 const newestFirst = (stories: Story[]) => [...new Map(stories.map((s) => [s.id, s])).values()].sort((a, b) => b.id - a.id);
 
@@ -65,7 +66,7 @@ export default function HighlightEditScreen() {
     setError(null);
     try {
       await work();
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong.');
       setBusy(false);

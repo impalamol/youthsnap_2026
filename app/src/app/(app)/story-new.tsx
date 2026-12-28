@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -15,6 +15,7 @@ import { post, uploadMedia } from '@/lib/api';
 import { recordVideo, takePhoto } from '@/lib/camera';
 import type { StoryOverlay } from '@/lib/types';
 import { VIDEO_FILL, STORY_VIDEO_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
+import { goBack } from '@/lib/nav';
 
 interface Picked {
   asset: ImagePicker.ImagePickerAsset;
@@ -79,7 +80,7 @@ export default function NewStoryScreen() {
         allowLikes,
         allowComments,
       });
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not share your story.');
     } finally {

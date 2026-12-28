@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -8,6 +7,7 @@ import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { rupees } from '@/lib/format';
 import type { Wallet } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 /** Typed rupees to paise, or null. */
 const toPaise = (text: string) => (/^\d{1,7}(\.\d{1,2})?$/.test(text) ? Math.round(Number(text) * 100) : null);
@@ -77,8 +77,7 @@ export default function WithdrawScreen() {
   const confirm = () =>
     run(async () => {
       await post('/wallet/withdraw', { code });
-      if (router.canGoBack()) router.back();
-      else router.replace('/earnings');
+      goBack('/earnings');
     });
 
   if (sent) {

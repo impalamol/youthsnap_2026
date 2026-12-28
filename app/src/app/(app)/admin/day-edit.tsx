@@ -1,5 +1,5 @@
 import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -9,6 +9,7 @@ import { AppText, Button, Column, ErrorBanner, Field, Loading, ToggleRow } from 
 import { Spacing } from '@/constants/theme';
 import { api, get, uploadMedia } from '@/lib/api';
 import type { SpecialDay } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 const EMPTY = { emoji: '🎉', title: '', message: '', bannerUrl: null as string | null, adultsOnly: false, active: true };
 
@@ -43,7 +44,7 @@ export default function DayEditScreen() {
     setError(null);
     try {
       await action();
-      if (leave) router.back();
+      if (leave) goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
     } finally {
@@ -71,7 +72,7 @@ export default function DayEditScreen() {
           <Field label="Message" value={form.message} onChangeText={(message) => set({ message })} maxLength={300} multiline />
           <View style={{ flexDirection: 'row', gap: Spacing.two }}>
             <Button title={form.bannerUrl ? 'Change banner' : 'Add a banner'} icon="images" variant="secondary" small onPress={pickBanner} disabled={busy} />
-            {form.bannerUrl && <Button title="Remove banner" variant="ghost" small onPress={() => set({ bannerUrl: null })} />}
+            {!!form.bannerUrl && <Button title="Remove banner" variant="ghost" small onPress={() => set({ bannerUrl: null })} />}
           </View>
           <ToggleRow label="Only for adults" description="People under 18 don’t get this one" value={form.adultsOnly} onChange={(adultsOnly) => set({ adultsOnly })} />
           <ToggleRow label="On" description="Turn off to skip it without deleting" value={form.active} onChange={(active) => set({ active })} />

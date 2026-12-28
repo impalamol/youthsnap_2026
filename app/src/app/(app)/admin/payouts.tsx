@@ -3,7 +3,7 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
-import { AppText, Button, Column, ErrorBanner, Field, Loading } from '@/components/ui';
+import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { rupees } from '@/lib/format';
@@ -35,15 +35,15 @@ export default function PayoutsScreen() {
     load();
   }, [load]);
 
-  if (!open && !error) return <Loading />;
+  if (!open) return error ? <EmptyState icon="shield-check" title="Payouts and rewards" message={error} /> : <Loading />;
   return (
     <KeyboardScreen>
       <ScrollView keyboardShouldPersistTaps="handled">
         <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
           <ErrorBanner message={error} />
           <AppText variant="heading">To pay</AppText>
-          {open?.length === 0 && <AppText color="textSecondary">No withdrawals are waiting.</AppText>}
-          {open?.map((w) => <Payout key={w.id} withdrawal={w} onDone={load} />)}
+          {open.length === 0 && <AppText color="textSecondary">No withdrawals are waiting.</AppText>}
+          {open.map((w) => <Payout key={w.id} withdrawal={w} onDone={load} />)}
           <Reward />
         </Column>
       </ScrollView>

@@ -15,6 +15,7 @@ export const Colors = {
     surface: '#FFFFFF',
     surfaceSoft: '#F3F5F8', // strips and buttons on a card
     surfaceStrong: '#DFE4EA',
+    raised: '#ECEFF3', // sheets that slide over a page
     border: '#D9DEE4',
     primary: '#0B76E0',
     primaryText: '#FFFFFF',
@@ -26,15 +27,17 @@ export const Colors = {
   },
   dark: {
     text: '#F3F5F7',
-    textSecondary: '#9BA2A9',
-    background: '#0B0C0E',
-    surface: '#17191C',
-    surfaceSoft: '#212428',
-    surfaceStrong: '#24272B',
-    border: '#2C3035',
-    primary: '#2388EE',
+    textSecondary: '#B4BDC7',
+    // Shadows don't show in the dark, so every layer is clearly lighter than the one below it.
+    background: '#0A0C0F',
+    surface: '#1A1E24',
+    surfaceSoft: '#272D35',
+    surfaceStrong: '#39414C',
+    raised: '#1F252C',
+    border: '#434C58',
+    primary: '#2D8AF1',
     primaryText: '#FFFFFF',
-    accent: '#3A4148',
+    accent: '#4A5461',
     success: '#5CC97B',
     danger: '#FF6B6B',
     debateWith: '#12304D',

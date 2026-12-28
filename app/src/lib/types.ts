@@ -153,6 +153,8 @@ export interface Post {
   author: Author;
   /** Colour of the author's heart. Null when not given, or for a teen you don't follow. */
   authorGender: Gender | null;
+  /** Of the last 24 hours, see MOODS. */
+  authorMood: string | null;
   isAuthor: boolean;
   likes: number;
   dislikes: number | null;

@@ -19,7 +19,7 @@ import { MOODS, activity, compact } from '@/lib/format';
 import { useHearts } from '@/lib/hearts';
 import { CLIPS, TITLES, clips } from '@/lib/names';
 import type { Professional, Profile } from '@/lib/types';
-import { usePosts } from '@/lib/use-posts';
+import { onPostEvent, usePosts } from '@/lib/use-posts';
 
 type ProfileTab = 'grid' | 'reels' | 'all' | 'reshared' | 'tagged';
 const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', reshared: '?media=reshared', tagged: '?media=tagged' };
@@ -54,9 +54,15 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   const feed = usePosts(profile?.canSeePosts ? `/users/${snapname}/posts${TAB_QUERY[tab]}` : null);
 
   useEffect(() => {
-    get<{ user: Profile }>(`/users/${snapname}`)
-      .then((r) => setProfile(r.user))
-      .catch((e) => setError(e.message));
+    const load = () =>
+      get<{ user: Profile }>(`/users/${snapname}`)
+        .then((r) => setProfile(r.user))
+        .catch((e) => setError(e.message));
+    load();
+    // The number of posts.
+    return onPostEvent((e) => {
+      if (e.type !== 'changed') load();
+    });
   }, [snapname]);
 
   if (error) return <EmptyState icon="user" title="Profile unavailable" message={error} />;

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
@@ -13,6 +13,7 @@ import { ACTIVITY_STATUSES, BIO_MAX } from '@/lib/format';
 import { clips } from '@/lib/names';
 import { useMe, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 export default function EditProfileScreen() {
   const t = useTheme();
@@ -66,7 +67,7 @@ export default function EditProfileScreen() {
     try {
       const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, gender, bio: bio === (me.bio ?? '') ? undefined : bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
       setUser(res.user);
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
     } finally {

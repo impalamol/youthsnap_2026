@@ -17,9 +17,10 @@ import { AudioCard } from '@/components/voice-message';
 import { AppText, Avatar } from '@/components/ui';
 import { FeedCard, LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
-import { activity, compact, timeAgo, tokenize } from '@/lib/format';
+import { MOODS, activity, compact, timeAgo, tokenize } from '@/lib/format';
 import { topicLabel } from '@/lib/topics';
 import type { Author, Gender, Post, PostTag } from '@/lib/types';
+import { announcePost } from '@/lib/use-posts';
 import { VIDEO_FILL } from '@/lib/video';
 
 /** Text with tappable #hashtags and @mentions. */
@@ -126,7 +127,7 @@ export function PostCard({
   const hide = async (method: 'PUT', path: string) => {
     try {
       await api(method, path);
-      onDelete?.(post.id);
+      gone();
     } catch (e) {
       Alert.alert('Something went wrong', e instanceof Error ? e.message : 'Please try again.');
     }
@@ -161,7 +162,7 @@ export function PostCard({
     try {
       const res = await api<{ post: Post }>(method, `/posts/${post.id}/${what}`);
       // An archived post leaves every list; on its own page it stays, so it can be brought back.
-      if (what === 'archive' && !detail) onDelete?.(post.id);
+      if (what === 'archive' && !detail) gone();
       else onChange(res.post);
     } catch (e) {
       Alert.alert('Couldn’t do that', e instanceof Error ? e.message : 'Please try again.');
@@ -181,6 +182,11 @@ export function PostCard({
   // Only on the post's own page: in the list it would never be quiet.
   const likes = useCountUp(post.likes, !!detail);
   const commentCount = useCountUp(post.commentCount, !!detail);
+  const gone = () => {
+    announcePost({ type: 'gone', id: post.id });
+    onDelete?.(post.id);
+  };
+  const mood = post.authorMood ? MOODS[post.authorMood] : undefined;
   const share = () => router.push({ pathname: '/share/[id]', params: { id: post.id } });
 
   const views = post.views === null ? null : `${compact(post.views)} ${post.views === 1 ? 'view' : 'views'}`;
@@ -215,6 +221,7 @@ export function PostCard({
             <View style={styles.headerRight}>
               {!post.isAuthor && <FollowButton snapname={post.author.snapname} />}
               {post.photos.length === 0 && post.kind !== 'video' && <InlineAwards awards={post.awards} />}
+              {mood && <AppText style={{ fontSize: 17 }} accessibilityLabel={`Mood: ${mood.label}`}>{mood.emoji}</AppText>}
               <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
                 <Icon name="dots-three" weight="bold" size={20} color={t.textSecondary} />
               </Pressable>
@@ -399,7 +406,7 @@ export function PostCard({
                 { label: post.archived ? 'Show on profile again' : 'Archive', icon: 'archive' as const, onPress: () => change(post.archived ? 'DELETE' : 'PUT', 'archive') },
                 { label: 'Delete post', icon: 'trash' as const, destructive: true, onPress: async () => {
                 await api('DELETE', `/posts/${post.id}`);
-                onDelete?.(post.id);
+                gone();
               } }]
             : [
                 ...(!detail

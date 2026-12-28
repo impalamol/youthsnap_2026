@@ -1,4 +1,3 @@
-import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView } from 'react-native';
 
@@ -6,6 +5,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { post } from '@/lib/api';
+import { goBack } from '@/lib/nav';
 
 export default function ChangePasswordScreen() {
   const [current, setCurrent] = useState('');
@@ -36,7 +36,7 @@ export default function ChangePasswordScreen() {
           {done ? (
             <>
               <AppText>Your password is changed, and your other devices are logged out.</AppText>
-              <Button title="Done" onPress={() => router.back()} />
+              <Button title="Done" onPress={() => goBack()} />
             </>
           ) : (
             <>

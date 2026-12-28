@@ -74,8 +74,11 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const t = useTheme();
-  const bg = { primary: t.primary, secondary: t.surfaceStrong, ghost: 'transparent', danger: t.danger }[variant];
-  const fg = variant === 'primary' || variant === 'danger' ? t.primaryText : variant === 'ghost' ? t.primary : t.text;
+  const filled = variant === 'primary' || variant === 'danger';
+  // A disabled button turns gray: half-transparent blue is hard to read, most of all in the dark.
+  const off = !!disabled && !loading && filled;
+  const bg = off ? t.surfaceStrong : { primary: t.primary, secondary: t.surfaceStrong, ghost: 'transparent', danger: t.danger }[variant];
+  const fg = off ? t.textSecondary : variant === 'primary' || variant === 'danger' ? t.primaryText : variant === 'ghost' ? t.primary : t.text;
   const inactive = disabled || loading;
   return (
     <Pressable
@@ -86,7 +89,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         small && styles.buttonSmall,
-        { backgroundColor: bg, opacity: inactive ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: bg, opacity: inactive && !off ? 0.5 : pressed ? 0.8 : 1 },
         style,
       ]}>
       {loading ? (

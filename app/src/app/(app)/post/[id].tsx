@@ -1,8 +1,8 @@
-import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { TextInput } from '@/components/text';
+import { ComposerInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { Rise } from '@/components/motion';
@@ -14,6 +14,8 @@ import { api, get, post as apiPost } from '@/lib/api';
 import { displayName, timeAgo } from '@/lib/format';
 import { copy, tick } from '@/lib/touch';
 import type { Comment, Post } from '@/lib/types';
+import { goBack } from '@/lib/nav';
+import { announcePost } from '@/lib/use-posts';
 
 export default function PostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -26,6 +28,12 @@ export default function PostScreen() {
   const [replyTo, setReplyTo] = useState<Comment | null>(null);
   const [sending, setSending] = useState(false);
 
+  /** Also in the list this page was opened from. */
+  const show = useCallback((next: Post) => {
+    setPost(next);
+    announcePost({ type: 'changed', post: next });
+  }, []);
+
   const loadComments = useCallback(
     () => get<{ comments: Comment[] }>(`/posts/${id}/comments`).then((r) => setComments(r.comments)),
     [id],
@@ -36,12 +44,12 @@ export default function PostScreen() {
     useCallback(() => {
       get<{ post: Post }>(`/posts/${id}`)
         .then((r) => {
-          setPost(r.post);
+          show(r.post);
           // Spec: only private comments allowed → default the composer to private.
           if (!r.post.controls.publicComments) setPrivate(true);
         })
         .catch((e) => setError(e.message));
-    }, [id]),
+    }, [id, show]),
   );
 
   useEffect(() => {
@@ -61,7 +69,7 @@ export default function PostScreen() {
       setText('');
       setReplyTo(null);
       await loadComments();
-      setPost((p) => p && { ...p, commentCount: p.commentCount + 1 });
+      show({ ...post, commentCount: post.commentCount + 1 });
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not comment.');
     } finally {
@@ -97,7 +105,7 @@ export default function PostScreen() {
         <ScrollView keyboardShouldPersistTaps="handled">
           <Column>
             <Rise>
-              <PostCard post={post} onChange={setPost} onDelete={() => router.back()} detail />
+              <PostCard post={post} onChange={show} onDelete={() => goBack()} detail />
             </Rise>
             <Rise i={1} style={{ padding: Spacing.three, gap: Spacing.three }}>
               <AppText variant="heading">Comments</AppText>
@@ -135,13 +143,12 @@ export default function PostScreen() {
               {post.controls.privateComments && <Chip label="🔒 Private" selected={isPrivate} onPress={() => setPrivate(true)} />}
             </View>
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
-              <TextInput
+              <ComposerInput
                 value={text}
                 onChangeText={setText}
-                placeholder={answerInVerse ? 'Answer in poetry, two lines or more…' : isPrivate ? 'Private comment — only you and the author see it' : 'Add a comment…'}
+                placeholder={answerInVerse ? 'Answer in poetry, two lines or more…' : isPrivate ? 'Private comment, only for the author…' : 'Add a comment…'}
                 placeholderTextColor={t.textSecondary}
-                style={[styles.input, { color: t.text }]}
-                multiline
+                style={{ color: t.text }}
                 maxLength={1000}
                 accessibilityLabel="Comment"
               />
@@ -230,5 +237,4 @@ const styles = StyleSheet.create({
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   replying: { flexDirection: 'row', alignItems: 'center' },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, fontSize: 15 },
 });

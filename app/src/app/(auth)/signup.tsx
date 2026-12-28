@@ -136,7 +136,7 @@ export default function SignupScreen() {
               {snapAvailable ? '✅ Available. ' : ''}
               {"Your Snapname can't be changed later."}
             </AppText>
-            {form.firstName && suggestions.length > 0 && (
+            {!!form.firstName && suggestions.length > 0 && (
               <View style={styles.chips}>
                 {suggestions.map((s) => (
                   <Chip key={s} label={s} selected={form.snapname === s} onPress={() => set('snapname')(s)} />

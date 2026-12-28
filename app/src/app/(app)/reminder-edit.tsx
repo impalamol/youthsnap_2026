@@ -1,4 +1,4 @@
-import { router, Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
@@ -10,6 +10,7 @@ import { Spacing } from '@/constants/theme';
 import { api, get } from '@/lib/api';
 import { allowReminders, syncReminders } from '@/lib/reminders';
 import type { Author, Reminder } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -83,7 +84,7 @@ export default function ReminderEditScreen() {
       // Saved either way: without permission it still shows up under Notifications.
       await allowReminders().catch(() => false);
       syncReminders();
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
       setSaving(false);

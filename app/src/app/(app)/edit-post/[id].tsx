@@ -1,4 +1,4 @@
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
@@ -8,6 +8,8 @@ import { Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/compo
 import { Spacing } from '@/constants/theme';
 import { api, get } from '@/lib/api';
 import type { Post, PostTag } from '@/lib/types';
+import { goBack } from '@/lib/nav';
+import { announcePost } from '@/lib/use-posts';
 
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -38,9 +40,10 @@ export default function EditPostScreen() {
     setSaving(true);
     setError(null);
     try {
-      await api('PATCH', `/posts/${id}`, { title, body });
+      const { post: saved } = await api<{ post: Post }>('PATCH', `/posts/${id}`, { title, body });
+      announcePost({ type: 'changed', post: saved });
       if (tags !== post.tags) await api('PUT', `/posts/${id}/tags`, { tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })) });
-      router.back();
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
       setSaving(false);

@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router, useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
@@ -18,6 +18,8 @@ import { useMe } from '@/lib/session';
 import { TOPIC_GROUPS, topicLabel } from '@/lib/topics';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
+import { goBack } from '@/lib/nav';
+import { announcePost } from '@/lib/use-posts';
 
 type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog' | 'survey' | 'audio';
 
@@ -159,7 +161,8 @@ export default function ComposeScreen() {
         controls,
         tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
       });
-      router.back();
+      announcePost({ type: 'new' });
+      goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not post.');
     } finally {

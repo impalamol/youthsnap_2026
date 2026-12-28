@@ -17,6 +17,7 @@ import { api, get, mediaUri, post } from '@/lib/api';
 import { displayName, timeAgo } from '@/lib/format';
 import type { Author, Story } from '@/lib/types';
 import { VIDEO_FILL, START_MUTED, setPlayerMuted } from '@/lib/video';
+import { goBack } from '@/lib/nav';
 
 const TICK_MS = 50;
 
@@ -65,7 +66,7 @@ export default function StoryViewer() {
     if (!finished) return;
     const [next, ...rest] = (queue ?? '').split(',').filter(Boolean);
     if (next) router.replace({ pathname: '/stories/[snapname]', params: { snapname: next, queue: rest.join(',') } });
-    else if (router.canGoBack()) router.back();
+    else if (router.canGoBack()) goBack();
     else router.replace('/');
   }, [finished, queue]);
 
@@ -203,7 +204,7 @@ export default function StoryViewer() {
               </Pressable>
             )}
             <Pressable
-              onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+              onPress={() => (router.canGoBack() ? goBack() : router.replace('/'))}
               hitSlop={10}
               accessibilityLabel="Close stories">
               <Icon name="x" size={22} color="#fff" />

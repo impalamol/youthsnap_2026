@@ -12,6 +12,7 @@ import { AppText, Button, Column, EmptyState, ErrorBanner, Loading } from '@/com
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, get, mediaUri, post } from '@/lib/api';
 import type { Challenge, Post } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 interface Detail {
   challenge: Challenge;
@@ -60,7 +61,7 @@ export default function ChallengeScreen() {
   });
   const remove = run(async () => {
     await api('DELETE', `/challenges/${c.id}`);
-    router.back();
+    goBack();
   });
   const report = run(() => post('/reports', { targetType: 'challenge', targetId: c.id, reason: 'Reported from challenge page' }));
 

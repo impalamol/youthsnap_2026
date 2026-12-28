@@ -20,6 +20,7 @@ import { compact } from '@/lib/format';
 import { TITLES } from '@/lib/names';
 import { useMe } from '@/lib/session';
 import type { Author, Contest, ContestCategory } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 interface MyEntry {
   id: number;
@@ -177,7 +178,7 @@ export default function ContestScreen() {
           }}
         />
       )}
-      <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/contests'))} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
+      <Pressable onPress={() => (router.canGoBack() ? goBack() : router.replace('/contests'))} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
         <Icon name="x" size={20} color="#fff" />
       </Pressable>
     </SafeAreaView>

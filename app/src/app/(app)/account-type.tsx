@@ -8,6 +8,7 @@ import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api } from '@/lib/api';
 import { useMe, useSession } from '@/lib/session';
 import type { Me, Professional } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 const TYPES = [
   { type: null, label: 'Personal', about: 'For you and your friends. Can be private.' },
@@ -44,7 +45,7 @@ export default function AccountTypeScreen() {
         : await api<{ user: Me }>('DELETE', '/users/me/professional');
       setUser(user);
       if (type && !me.professional) router.replace('/dashboard');
-      else router.back();
+      else goBack();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
     } finally {

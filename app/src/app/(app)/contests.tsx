@@ -16,6 +16,7 @@ import { displayName } from '@/lib/format';
 import { TITLES } from '@/lib/names';
 import { useMe } from '@/lib/session';
 import type { Contest, ContestKind } from '@/lib/types';
+import { goBack } from '@/lib/nav';
 
 interface Data {
   live: Contest[];
@@ -114,7 +115,7 @@ export default function ContestsScreen() {
             ))}
         </Column>
       </ScrollView>
-      <Pressable onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
+      <Pressable onPress={() => (router.canGoBack() ? goBack() : router.replace('/'))} hitSlop={12} style={styles.close} accessibilityRole="button" accessibilityLabel="Close">
         <Icon name="x" size={20} color="#fff" />
       </Pressable>
     </SafeAreaView>

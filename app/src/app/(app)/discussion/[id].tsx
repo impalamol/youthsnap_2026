@@ -2,7 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { TextInput } from '@/components/text';
+import { ComposerInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
@@ -167,13 +167,12 @@ export default function DiscussionScreen() {
               </View>
             )}
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
-              <TextInput
+              <ComposerInput
                 value={text}
                 onChangeText={setText}
                 placeholder={isDebate && !stance ? 'Pick a side, then make your point…' : 'Add your reply…'}
                 placeholderTextColor={t.textSecondary}
-                style={[styles.input, { color: t.text }]}
-                multiline
+                style={{ color: t.text }}
                 maxLength={2000}
                 accessibilityLabel="Reply"
               />
@@ -202,5 +201,4 @@ const styles = StyleSheet.create({
   vote: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },
-  input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, fontSize: 15 },
 });

@@ -23,6 +23,11 @@ test('the most followed and active adults with public accounts are SnapStars', a
   for (const u of [b, c]) await call('POST', `/posts/${posts[0]}/react`, { value: 1 }, u.token); // a: 1 follower and 2 likes
   await call('POST', `/posts/${posts[2]}/react`, { value: 1 }, a.token);
 
+  db.prepare("UPDATE users SET created_at = datetime('now', '-8 days')").run();
+  const newcomer = await register('Navya');
+  for (const f of [a, b, c, d, viewer]) await follow(f, newcomer);
+  await write(newcomer); // the most followers of all, but the account is new
+
   rankStars(db);
   const names = [a, b, c].map((u) => u.snapname);
   assert.deepEqual(await stars(viewer), names);
@@ -41,6 +46,7 @@ test('the most followed and active adults with public accounts are SnapStars', a
   // Going private ends it, the next one moves up, and nobody is told twice.
   await call('PATCH', '/users/me', { isPrivate: true }, a.token);
   assert.deepEqual(await stars(viewer), names.slice(1));
+  assert.equal(await profile(a), false);
   rankStars(db);
   assert.deepEqual(await stars(viewer), [b, c, d].map((u) => u.snapname));
   await call('PATCH', '/users/me', { isPrivate: false }, a.token);

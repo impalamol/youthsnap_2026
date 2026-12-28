@@ -148,7 +148,7 @@ export function userRoutes(db: DB, uploadDir: string) {
     }
     if (input.isPrivate !== undefined) {
       tx(db, () => {
-        db.prepare('UPDATE users SET is_private = ? WHERE id = ?').run(input.isPrivate ? 1 : 0, me(req));
+        db.prepare('UPDATE users SET is_private = ?1, star_rank = CASE WHEN ?1 = 1 THEN NULL ELSE star_rank END WHERE id = ?2').run(input.isPrivate ? 1 : 0, me(req));
         // Going public accepts everyone who was waiting.
         if (!input.isPrivate) for (const user of requesters(req)) acceptRequest(user.id, me(req));
       });

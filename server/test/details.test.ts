@@ -158,6 +158,8 @@ test('a mood is on the profile for 24 hours, and only for those who can see the 
   const seen = async () => (await call('GET', `/users/${u.snapname}`, undefined, viewer.token)).body.user.mood;
   assert.equal((await save({ mood: 'happy' })).body.user.mood, 'happy');
   assert.equal(await seen(), 'happy');
+  const { post } = (await call('POST', '/posts', { kind: 'text', body: 'hello' }, u.token)).body;
+  assert.equal((await call('GET', `/posts/${post.id}`, undefined, viewer.token)).body.post.authorMood, 'happy');
   await save({ isPrivate: true });
   assert.equal(await seen(), null);
   await save({ isPrivate: false });

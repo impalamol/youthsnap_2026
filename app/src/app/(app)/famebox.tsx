@@ -18,6 +18,7 @@ import { get, mediaUri } from '@/lib/api';
 import { compact, displayName } from '@/lib/format';
 import type { Author, Post } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
+import { goBack } from '@/lib/nav';
 
 interface Frame {
   day: string;
@@ -75,7 +76,7 @@ export default function FameBoxScreen() {
         <View style={{ flex: 1 }} />
         {box && <NextIn day={box.day} onEnd={load} />}
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace('/'))}
+          onPress={() => (router.canGoBack() ? goBack() : router.replace('/'))}
           hitSlop={12}
           style={styles.close}
           accessibilityRole="button"

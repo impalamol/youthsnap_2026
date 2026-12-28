@@ -66,7 +66,7 @@ export interface PostRow {
 export const MOODS = ['happy', 'loved', 'excited', 'chill', 'motivated', 'grateful', 'missing', 'bored', 'tired', 'stressed', 'sad', 'angry'] as const;
 const MOOD_MS = 24 * 60 * 60_000;
 /** A mood is of today: after 24 hours it is gone. */
-export const moodView = (u: UserRow) => (u.mood && Date.now() - (u.mood_at ?? 0) < MOOD_MS ? u.mood : null);
+export const moodView = (u: Pick<UserRow, 'mood' | 'mood_at'>) => (u.mood && Date.now() - (u.mood_at ?? 0) < MOOD_MS ? u.mood : null);
 
 export const ACTIVITY_STATUSES = [
   'available',
@@ -174,7 +174,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
 }
 
 const POST_SELECT = `
-  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.star_rank, u.gender, u.dob
+  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.star_rank, u.gender, u.dob, u.mood, u.mood_at
   FROM posts p JOIN users u ON u.id = p.author_id`;
 
 /**
@@ -441,6 +441,7 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     author: authorView(p),
     // For the heart beside the name. People under 18 stay gray to everyone who doesn't follow them.
     authorGender: isAuthor || x.follows || ageOn(p.dob) >= 18 ? p.gender : null,
+    authorMood: moodView(p),
     isAuthor,
     likes: x.likes,
     dislikes: p.allow_dislike ? x.dislikes : null,

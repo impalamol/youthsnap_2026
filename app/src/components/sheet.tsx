@@ -29,7 +29,7 @@ export function Sheet({
       <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close">
           <Pressable
-            style={[styles.sheet, { backgroundColor: t.background, paddingBottom: insets.bottom + Spacing.three }]}
+            style={[styles.sheet, { backgroundColor: t.raised, borderColor: t.border, paddingBottom: insets.bottom + Spacing.three }]}
             onPress={(e) => e.stopPropagation()}>
             <View style={[styles.handle, { backgroundColor: t.border }]} />
             {title && (
@@ -48,7 +48,7 @@ export function Sheet({
                   onClose();
                   a.onPress();
                 }}
-                style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surface }]}>
+                style={({ pressed }) => [styles.action, pressed && { backgroundColor: t.surfaceStrong }]}>
                 <Icon name={a.icon} size={20} color={a.destructive ? t.danger : t.text} />
                 <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
               </Pressable>
@@ -63,7 +63,7 @@ export function Sheet({
 }
 
 const styles = StyleSheet.create({
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.45)', justifyContent: 'flex-end' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end' },
   sheet: {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -71,6 +71,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
     padding: Spacing.three,
     gap: Spacing.one,
   },
