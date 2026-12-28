@@ -19,7 +19,7 @@ export default function TabsLayout() {
           },
         }}
       />
-      <Tabs.Screen name="discussions" options={{ title: 'Discussions' }} />
+      <Tabs.Screen name="messages" options={{ title: 'Telepathy' }} />
       <Tabs.Screen name="profile" options={{ title: 'Me', headerShown: false }} />
     </Tabs>
   );

@@ -115,3 +115,22 @@ test('muted people and posts marked not interested stay out of the feeds, but no
   assert.deepEqual([user.isMuted, user.isFollowing], [false, true]);
   assert.deepEqual(await feed('following'), [second]);
 });
+
+test('reshared posts show on the profile, latest reshare first', async () => {
+  const [author, fan, visitor] = [await register('Author'), await register('Fan'), await register('Visitor')];
+  const add = async () => (await call('POST', '/posts', { kind: 'text', body: 'Look' }, author.token)).body.post.id as number;
+  const [first, second] = [await add(), await add()];
+  for (const id of [second, first]) await call('PUT', `/posts/${id}/reshare`, undefined, fan.token);
+  const list = async (query = '', token = visitor.token) =>
+    (await call('GET', `/users/${fan.snapname}/posts?media=reshared${query}`, undefined, token)).body.posts.map((p: { id: number }) => p.id);
+  assert.deepEqual(await list(), [first, second]);
+  assert.deepEqual(await list(`&before=${first}`), [second]);
+  assert.deepEqual(await list(`&before=${second}`), []);
+
+  // Hidden with the account of the person who reshared, and with the post itself.
+  await call('PATCH', '/users/me', { isPrivate: true }, fan.token);
+  assert.deepEqual([await list(), await list('', fan.token)], [[], [first, second]]);
+  await call('PATCH', '/users/me', { isPrivate: false }, fan.token);
+  await call('PUT', `/posts/${first}/archive`, undefined, author.token);
+  assert.deepEqual(await list(), [second]);
+});

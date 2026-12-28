@@ -19,14 +19,12 @@ export default function SnapLineScreen() {
   const t = useTheme();
   const [scope, setScope] = useState<'following' | 'discover'>('following');
   const [unread, setUnread] = useState(0);
-  const [unreadMessages, setUnreadMessages] = useState(0);
   const [autoScroll, setAutoScroll] = useState<number | null>(null);
   const feed = usePosts(`/posts/feed?scope=${scope}`);
 
   useFocusEffect(
     useCallback(() => {
       get<{ unread: number }>('/notifications').then((r) => setUnread(r.unread)).catch(() => {});
-      get<{ unread: number }>('/messages/unread').then((r) => setUnreadMessages(r.unread)).catch(() => {});
     }, []),
   );
 
@@ -38,7 +36,7 @@ export default function SnapLineScreen() {
         <View style={{ flexDirection: 'row', marginRight: -Spacing.two }}>
           <HeaderButton icon="magnifying-glass" onPress={() => router.push('/search')} label="Search and explore" />
           <HeaderButton icon="bell" count={unread} onPress={() => router.push('/notifications')} label={`Notifications, ${unread} unread`} />
-          <HeaderButton icon="paper-plane-tilt" count={unreadMessages} onPress={() => router.push('/messages')} label={`Messages, ${unreadMessages} unread`} />
+          <HeaderButton icon="chats-circle" onPress={() => router.push('/discussions')} label="Discussions" />
         </View>
       </Column>
       </View>

@@ -34,5 +34,5 @@ export function CoverPhoto({ urls }: { urls: string[] }) {
 }
 
 const styles = StyleSheet.create({
-  cover: { width: '100%', aspectRatio: 8 / 3, flexDirection: 'row', gap: 2, overflow: 'hidden' },
+  cover: { width: '100%', aspectRatio: 4, flexDirection: 'row', gap: 2, overflow: 'hidden' },
 });

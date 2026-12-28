@@ -17,14 +17,21 @@ import { useHearts } from '@/lib/hearts';
 import type { Professional, Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
-type ProfileTab = 'grid' | 'reels' | 'all' | 'tagged';
-const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', tagged: '?media=tagged' };
-const TABS: { key: ProfileTab; icon: 'grid-nine' | 'film-slate' | 'list-bullets' | 'tag'; label: string }[] = [
+type ProfileTab = 'grid' | 'reels' | 'all' | 'reshared' | 'tagged';
+const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', reshared: '?media=reshared', tagged: '?media=tagged' };
+const TABS: { key: ProfileTab; icon: 'grid-nine' | 'film-slate' | 'list-bullets' | 'repeat' | 'tag'; label: string }[] = [
   { key: 'grid', icon: 'grid-nine', label: 'Photos and videos' },
   { key: 'reels', icon: 'film-slate', label: 'Reels' },
   { key: 'all', icon: 'list-bullets', label: 'All posts' },
+  { key: 'reshared', icon: 'repeat', label: 'Reshared posts' },
   { key: 'tagged', icon: 'tag', label: 'Tagged posts' },
 ];
+
+const EMPTY = {
+  all: { icon: 'chat-circle', title: 'No posts yet' },
+  reshared: { icon: 'repeat', title: 'Nothing reshared yet' },
+  tagged: { icon: 'tag', title: 'No tagged posts yet' },
+} as const;
 
 const BUDDY_ACTION: Record<Profile['buddy'], string> = {
   none: 'Add as B-Buddy',
@@ -79,29 +86,23 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
       <CoverPhoto urls={profile.coverUrls} />
       <View style={styles.header}>
         <View style={styles.topRow}>
-          <Avatar user={profile} size={84} />
-          <View style={styles.stats}>
-            <Stat value={profile.posts} label="Posts" />
-            <Stat value={profile.followers} label="Followers" onPress={profile.canSeePosts ? () => people('followers') : undefined} />
-            <Stat value={profile.following} label="Following" onPress={profile.canSeePosts ? () => people('following') : undefined} />
+          <Avatar user={profile} size={72} />
+          <View style={{ flex: 1, gap: 2 }}>
+            <PersonName user={profile} variant="heading" gap={t.background} />
+            {/* The Snapname is in the bar at the top of the screen. */}
+            <AppText variant="caption" numberOfLines={1}>
+              {profile.isPrivate && '🔒 '}
+              {status.emoji} {status.label}
+              {profile.professional && ` · ${profile.professional.category}`}
+              {profile.buddy === 'buddies' && ' · 💛 B-Buddy'}
+            </AppText>
+            <View style={styles.stats}>
+              <Stat value={profile.posts} label="Posts" />
+              <Stat value={profile.followers} label="Followers" onPress={profile.canSeePosts ? () => people('followers') : undefined} />
+              <Stat value={profile.following} label="Following" onPress={profile.canSeePosts ? () => people('following') : undefined} />
+            </View>
           </View>
         </View>
-        <View style={{ gap: 2 }}>
-          <PersonName user={profile} variant="heading" gap={t.background} />
-          <AppText variant="small" color="textSecondary">
-            @{profile.snapname}
-            {profile.isPrivate && ' 🔒'}
-            {profile.buddy === 'buddies' && ' · 💛 B-Buddy'}
-          </AppText>
-        </View>
-        <View style={[styles.status, { backgroundColor: t.surface }]}>
-          <AppText variant="small">
-            {status.emoji} {status.label}
-          </AppText>
-        </View>
-        {profile.professional && (
-          <AppText variant="small" color="textSecondary">{profile.professional.category}</AppText>
-        )}
         {profile.bio && <AppText>{profile.bio}</AppText>}
         {profile.professional && <Contacts of={profile.professional} />}
         <View style={styles.actions}>
@@ -110,13 +111,14 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           ) : (
             <>
               <Button
+                small
                 title={profile.isFollowing ? 'Following' : profile.followRequested ? 'Requested' : 'Follow'}
                 variant={profile.isFollowing || profile.followRequested ? 'secondary' : 'primary'}
                 onPress={toggleFollow}
                 style={{ flex: 1 }}
               />
-              {profile.canMessage && <Button title="Message" variant="secondary" icon="paper-plane-tilt" onPress={openChat} style={{ flex: 1 }} />}
-              <Button title="•••" variant="secondary" onPress={() => setMenu(true)} />
+              {profile.canMessage && <Button small title="Message" variant="secondary" icon="paper-plane-tilt" onPress={openChat} style={{ flex: 1 }} />}
+              <Button small title="•••" variant="secondary" onPress={() => setMenu(true)} />
             </>
           )}
         </View>
@@ -132,7 +134,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
               accessibilityRole="tab"
               accessibilityLabel={label}
               accessibilityState={{ selected: tab === key }}>
-              <Icon name={tab === key && icon !== 'list-bullets' ? `${icon}-fill` : icon} size={20} color={tab === key ? t.text : t.textSecondary} />
+              <Icon name={tab === key && icon !== 'list-bullets' && icon !== 'repeat' ? `${icon}-fill` : icon} size={20} color={tab === key ? t.text : t.textSecondary} />
             </Pressable>
           ))}
         </View>
@@ -157,8 +159,8 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             />
           </Column>
         </ScrollView>
-      ) : tab === 'all' || tab === 'tagged' ? (
-        <PostList feed={feed} header={header} empty={<EmptyState icon={tab === 'all' ? 'chat-circle' : 'tag'} title={tab === 'all' ? 'No posts yet' : 'No tagged posts yet'} />} />
+      ) : tab === 'all' || tab === 'reshared' || tab === 'tagged' ? (
+        <PostList feed={feed} header={header} empty={<EmptyState {...EMPTY[tab]} />} />
       ) : (
         <PostGrid
           feed={feed}
@@ -227,19 +229,19 @@ function Contacts({ of }: { of: Professional }) {
 
 function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
-    <Pressable onPress={onPress} disabled={!onPress} style={{ alignItems: 'center', flex: 1 }} accessibilityRole={onPress ? 'button' : undefined}>
-      <AppText variant="heading">{compact(value)}</AppText>
+    <Pressable onPress={onPress} disabled={!onPress} hitSlop={{ top: 6, bottom: 12, left: 4, right: 4 }} style={styles.stat} accessibilityRole={onPress ? 'button' : undefined}>
+      <AppText variant="label">{compact(value)}</AppText>
       <AppText variant="caption">{label}</AppText>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: Spacing.three, gap: Spacing.three },
+  header: { paddingHorizontal: Spacing.three, paddingVertical: 12, gap: 10 },
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginBottom: 2 },
-  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2 },
-  topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
-  stats: { flex: 1, flexDirection: 'row' },
-  status: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderBottomWidth: 2 },
+  topRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, marginTop: 4 },
+  stat: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   actions: { flexDirection: 'row', gap: Spacing.two },
 });

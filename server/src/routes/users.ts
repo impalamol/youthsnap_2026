@@ -237,6 +237,22 @@ export function userRoutes(db: DB, uploadDir: string) {
       const where = `p.id IN (SELECT post_id FROM post_tags WHERE user_id = ?2 AND is_private = 0) AND p.id < ?3 AND ${CAN_SEE_POST}`;
       return void res.json({ posts: canSeeAccount(db, me(req), user) ? loadPosts(db, me(req), where, [user.id, before], 30) : [] });
     }
+    // ?media=reshared → what this person reshared, latest reshare first.
+    if (req.query.media === 'reshared') {
+      if (!canSeeAccount(db, me(req), user)) return void res.json({ posts: [] });
+      const ids = (
+        db
+          .prepare(
+            `SELECT p.id FROM reshares x JOIN posts p ON p.id = x.post_id
+             WHERE x.user_id = ?2 AND ${CAN_SEE_POST}
+               AND (?3 IS NULL OR x.rowid < COALESCE((SELECT rowid FROM reshares WHERE user_id = ?2 AND post_id = ?3), 0))
+             ORDER BY x.rowid DESC LIMIT 30`,
+          )
+          .all(me(req), user.id, req.query.before ? before : null) as { id: number }[]
+      ).map((x) => x.id);
+      const posts = loadPosts(db, me(req), `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(ids)], 30);
+      return void res.json({ posts: posts.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) });
+    }
     // ?media=all → photos and videos (profile grid), ?media=video → videos only.
     const media =
       req.query.media === 'all' ? "p.kind IN ('photo', 'video')" : req.query.media === 'video' ? "p.kind = 'video'" : '1';

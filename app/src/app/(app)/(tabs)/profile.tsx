@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { Icon } from '@/components/icon';
 import { ProfileView } from '@/components/profile-view';
 import { Sheet } from '@/components/sheet';
 import { SnapTimerSetup } from '@/components/snap-timer';
@@ -23,17 +24,17 @@ export default function MyProfileScreen() {
     <SafeAreaView style={{ flex: 1, backgroundColor: t.surface }} edges={['top', 'left', 'right']}>
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
         <Column style={styles.top}>
-          <AppText variant="heading">@{me.snapname}</AppText>
+          <AppText variant="heading" numberOfLines={1} style={{ flex: 1 }}>@{me.snapname}</AppText>
+          <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Settings">
+            <Icon name="gear-six" size={22} color={t.text} />
+          </Pressable>
         </Column>
       </View>
       <ProfileView
         key={key}
         snapname={me.snapname}
         actions={
-          <>
-            <Button title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} style={{ flex: 1 }} />
-            <Button title="Settings" icon="gear-six" iconOnly variant="secondary" onPress={() => setMenu(true)} />
-          </>
+          <Button small title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} style={{ flex: 1 }} />
         }
       />
       <Sheet
@@ -74,6 +75,6 @@ export default function MyProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { paddingHorizontal: Spacing.three, paddingVertical: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: Spacing.three },
   teen: { padding: Spacing.three, borderRadius: 12, marginBottom: Spacing.two },
 });

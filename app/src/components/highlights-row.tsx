@@ -83,9 +83,9 @@ function Circle({
 }
 
 const styles = StyleSheet.create({
-  row: { gap: Spacing.three, paddingHorizontal: Spacing.three, paddingBottom: Spacing.three },
-  item: { width: 70, alignItems: 'center', gap: 4 },
-  ring: { borderWidth: 1.5, borderRadius: 999, padding: 3 },
-  circle: { width: 58, height: 58, borderRadius: 29, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
-  label: { maxWidth: 70, textAlign: 'center' },
+  row: { gap: 10, paddingHorizontal: Spacing.three, paddingBottom: 10 },
+  item: { width: 60, alignItems: 'center', gap: 2 },
+  ring: { borderWidth: 1.5, borderRadius: 999, padding: 2 },
+  circle: { width: 48, height: 48, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center' },
+  label: { maxWidth: 60, textAlign: 'center' },
 });

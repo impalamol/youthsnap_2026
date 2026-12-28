@@ -1,5 +1,5 @@
-import { Link, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { Link, useFocusEffect, useScrollToTop } from 'expo-router';
+import { useCallback, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { PersonName } from '@/components/person-name';
@@ -13,6 +13,8 @@ import type { ConversationSummary } from '@/lib/types';
 export default function InboxScreen() {
   const t = useTheme();
   const [items, setItems] = useState<ConversationSummary[] | null>(null);
+  const list = useRef<FlatList<ConversationSummary>>(null);
+  useScrollToTop(list);
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(
@@ -33,6 +35,7 @@ export default function InboxScreen() {
 
   return (
     <FlatList
+      ref={list}
       style={{ backgroundColor: t.background }}
       data={items}
       keyExtractor={(c) => String(c.id)}
