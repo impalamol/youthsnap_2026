@@ -134,3 +134,14 @@ test('reshared posts show on the profile, latest reshare first', async () => {
   await call('PUT', `/posts/${first}/archive`, undefined, author.token);
   assert.deepEqual(await list(), [second]);
 });
+
+test('short videos watched are counted per person and day, only when watched on the video screen', async () => {
+  const [author, fan] = [await register('Author'), await register('Fan')];
+  const video = (await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 5000 }, author.token)).body.post.id as number;
+  const text = (await call('POST', '/posts', { kind: 'text', body: 'Hi' }, author.token)).body.post.id as number;
+  const seen = async (token: string) => (await call('GET', '/insights/reels-seen', undefined, token)).body;
+  assert.deepEqual(await seen(fan.token), { today: 0, week: 0 });
+  for (const [id, reel] of [[video, true], [video, true], [video, false], [text, true]] as const)
+    assert.equal((await call('POST', `/posts/${id}/view`, reel ? { reel } : undefined, fan.token)).status, 204);
+  assert.deepEqual([await seen(fan.token), await seen(author.token)], [{ today: 2, week: 2 }, { today: 0, week: 0 }]);
+});

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Icon } from '@/components/icon';
@@ -40,6 +40,61 @@ export function SnapTimerSetup({ visible, onClose }: { visible?: boolean; onClos
   );
 }
 
+/** Live countdown for the header of a main screen; nothing while no SnapTimer runs. Tap for +10 min or stop. */
+export function SnapTimerPill({ onVideo }: { onVideo?: boolean }) {
+  const t = useTheme();
+  const { snapTimer, extendSnapTimer, stopSnapTimer } = useSession();
+  const [open, setOpen] = useState(false);
+  if (!snapTimer) return null;
+  const color = onVideo ? '#fff' : t.text;
+  // A new key per end time, so a new or longer timer shows its right time at once.
+  const left = (style: object) => <TimeLeft key={snapTimer.endsAt} endsAt={snapTimer.endsAt} style={style} />;
+  return (
+    <>
+      <Pressable
+        onPress={() => setOpen(true)}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel="SnapTimer is running. Open to see the time left"
+        style={[styles.pill, { backgroundColor: onVideo ? 'rgba(0,0,0,0.5)' : t.surfaceStrong }]}>
+        <Icon name="timer" size={14} color={color} />
+        {left({ ...pillText, color })}
+      </Pressable>
+      <Sheet
+        visible={open}
+        onClose={() => setOpen(false)}
+        title="SnapTimer"
+        actions={[
+          { label: 'Add 10 minutes', icon: 'plus', onPress: () => extendSnapTimer(10) },
+          { label: 'Stop SnapTimer', icon: 'x-circle', onPress: stopSnapTimer },
+        ]}>
+        {left(bigText)}
+        <AppText variant="small" color="textSecondary" style={{ textAlign: 'center', marginBottom: Spacing.two }}>
+          {snapTimer.logoutOnTimeout ? 'You will be logged out when time is up.' : 'We will remind you when time is up.'}
+        </AppText>
+      </Sheet>
+    </>
+  );
+}
+
+function TimeLeft({ endsAt, style }: { endsAt: number; style: object }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  const seconds = Math.max(0, Math.ceil((endsAt - now) / 1000));
+  return (
+    <AppText style={style}>
+      {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}
+    </AppText>
+  );
+}
+
+// Digits of equal width, so the numbers don't shake every second.
+const pillText = { fontSize: 12, lineHeight: 16, fontWeight: '700', fontVariant: ['tabular-nums'] };
+const bigText = { fontSize: 40, lineHeight: 48, fontWeight: '700', fontVariant: ['tabular-nums'], textAlign: 'center' };
+
 /** Appears in the final minute of a SnapTimer with Extend / Stop, and logs out at zero if asked to. */
 export function SnapTimerBanner() {
   const t = useTheme();
@@ -75,6 +130,7 @@ export function SnapTimerBanner() {
 }
 
 const styles = StyleSheet.create({
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 4, height: 26, paddingHorizontal: 9, borderRadius: Radius.pill },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginVertical: Spacing.three },
   actions: { flexDirection: 'row', gap: Spacing.two, marginTop: Spacing.three },
   banner: {

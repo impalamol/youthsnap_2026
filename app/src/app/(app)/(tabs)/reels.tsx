@@ -5,14 +5,17 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { ReelCounter } from '@/components/reel-counter';
 import { FollowButton, PersonName } from '@/components/person-name';
 import { ReelAwards } from '@/components/award-marks';
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
+import { SnapTimerPill } from '@/components/snap-timer';
 import { AppText, Avatar, Button } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Spacing } from '@/constants/theme';
 import { api, mediaUri, post as apiPost } from '@/lib/api';
 import { compact } from '@/lib/format';
+import { CLIP, CLIPS, clips } from '@/lib/names';
 import type { Post } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 import { VIDEO_FILL, START_MUTED, setPlayerMuted } from '@/lib/video';
@@ -30,6 +33,7 @@ export default function ReelsScreen() {
   const [active, setActive] = useState(0);
   const [muted, setMuted] = useState(START_MUTED);
   const viewed = useRef(new Set<number>());
+  const [seen, setSeen] = useState(0);
 
   // FlatList requires this callback to never change identity.
   const onViewable = useCallback(({ viewableItems }: { viewableItems: ViewToken<Post>[] }) => {
@@ -47,7 +51,8 @@ export default function ReelsScreen() {
   useEffect(() => {
     if (current && focused && !viewed.current.has(current.id)) {
       viewed.current.add(current.id);
-      apiPost(`/posts/${current.id}/view`).catch(() => {});
+      setSeen((n) => n + 1);
+      apiPost(`/posts/${current.id}/view`, { reel: true }).catch(() => {});
     }
   }, [current, focused]);
 
@@ -56,9 +61,14 @@ export default function ReelsScreen() {
       {focused && <StatusBar style="light" />}
       <View style={{ flex: 1 }} onLayout={(e) => setMeasured(e.nativeEvent.layout.height)}>
         <View style={styles.titleBar}>
-          <Section label="Reels" selected={section === 'reels'} onPress={() => show('reels')} />
+          <Section label={CLIPS} selected={section === 'reels'} onPress={() => show('reels')} />
           <Section label="2-min stories" selected={section === 'two_minute'} onPress={() => show('two_minute')} />
           <Section label="🏆 Challenges" selected={false} onPress={() => router.push('/challenges')} />
+        </View>
+        {/* Under the titles: together they don't fit on a small phone. */}
+        <View style={styles.timer}>
+          <ReelCounter seen={seen} />
+          <SnapTimerPill onVideo />
         </View>
         {feed.loading ? (
           <View style={styles.center}>
@@ -68,10 +78,10 @@ export default function ReelsScreen() {
           <View style={[styles.center, { gap: Spacing.three, padding: Spacing.four }]}>
             <Icon name="film-slate" size={48} color="#fff" />
             <AppText style={[styles.white, { textAlign: 'center' }]} variant="heading">
-              {section === 'reels' ? 'No reels yet' : 'No 2-minute stories yet'}
+              {section === 'reels' ? `No ${clips} yet` : 'No 2-minute stories yet'}
             </AppText>
             <AppText style={[styles.dim, { textAlign: 'center' }]}>Show the world your talent — dance, acting, comedy, anything!</AppText>
-            <Button title="Create a reel" icon="video-camera-fill" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
+            <Button title={`Create a ${CLIP.toLowerCase()}`} icon="video-camera-fill" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
           </View>
         ) : (
           <FlatList
@@ -237,6 +247,7 @@ const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: '#000' },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   titleBar: { position: 'absolute', top: 0, left: 0, right: 0, zIndex: 10, padding: Spacing.three, flexDirection: 'row', gap: Spacing.four },
+  timer: { flexDirection: 'row', gap: Spacing.two, position: 'absolute', top: 56, left: Spacing.three, zIndex: 10 },
   section: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '600', paddingBottom: 4, ...SHADOW },
   sectionSelected: { color: '#fff', fontWeight: '800', borderBottomWidth: 2, borderBottomColor: '#fff' },
   frame: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },

@@ -11,6 +11,7 @@ import { Suggestions } from '@/components/post-list';
 import { AppText, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
+import { clips } from '@/lib/names';
 import type { Author, Post } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
@@ -88,7 +89,7 @@ export default function ExploreScreen() {
               <Suggestions />
             </View>
           }
-          empty={<EmptyState icon="images" title="You’re all caught up" message="New photos and reels from people you don’t follow yet show up here." />}
+          empty={<EmptyState icon="images" title="You’re all caught up" message={`New photos and ${clips} from people you don’t follow yet show up here.`} />}
         />
       ) : (
         <ScrollView style={{ backgroundColor: t.background }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingBottom: Spacing.six }}>

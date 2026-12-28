@@ -10,11 +10,11 @@ import { seedMedia } from './seed-media.ts';
 export const SEED_PASSWORD = 'youthsnap123';
 
 const users = [
-  { first: 'Aarav', last: 'Deshmukh', snap: 'aarav.d', gender: 'male', native: 'आरव देशमुख', status: 'at_college', dob: '2004-03-12' },
-  { first: 'Saanvi', last: 'Kulkarni', snap: 'saanvi.k', gender: 'female', native: 'सान्वी कुलकर्णी', status: 'travelling', dob: '2002-08-30' },
-  { first: 'Ishaan', last: 'Mehta', snap: 'ishaan_m', gender: 'male', native: 'ઈશાન મહેતા', status: 'at_office', dob: '1999-11-02' },
-  { first: 'Ananya', last: 'Bose', snap: 'ananya.bose', gender: 'female', native: 'অনন্যা বসু', status: 'dance', dob: '2005-01-21' },
-  { first: 'Kabir', last: 'Singh', snap: 'kabir.s', gender: 'male', native: 'ਕਬੀਰ ਸਿੰਘ', status: 'available', dob: '2011-06-05' },
+  { first: 'Aarav', last: 'Deshmukh', snap: 'aarav.d', gender: 'male', native: 'आरव देशमुख', status: 'at_college', dob: '2004-03-12', bio: 'Final year engineering 🎓 Pune\nCricket on Sundays, chai every day ☕' },
+  { first: 'Saanvi', last: 'Kulkarni', snap: 'saanvi.k', gender: 'female', native: 'सान्वी कुलकर्णी', status: 'travelling', dob: '2002-08-30', bio: 'Trekking the Sahyadris one fort at a time ⛰️\nPune · #Monsoon lover' },
+  { first: 'Ishaan', last: 'Mehta', snap: 'ishaan_m', gender: 'male', native: 'ઈશાન મહેતા', status: 'at_office', dob: '1999-11-02', bio: 'New at my first job 💼 Ahmedabad\nSharing what I learn for freshers' },
+  { first: 'Ananya', last: 'Bose', snap: 'ananya.bose', gender: 'female', native: 'অনন্যা বসু', status: 'dance', dob: '2005-01-21', bio: 'Dancer 💃 Kolkata\nDurga Puja countdown is always on' },
+  { first: 'Kabir', last: 'Singh', snap: 'kabir.s', gender: 'male', native: 'ਕਬੀਰ ਸਿੰਘ', status: 'available', dob: '2011-06-05', bio: 'Dares, music and momos 🎧' },
 ];
 
 const posts: { by: string; kind: 'text' | 'photo' | 'dare'; body: string; title?: string; media?: string }[] = [
@@ -44,10 +44,10 @@ tx(db, () => {
   users.forEach((u, i) => {
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, gender, native_name, activity_status, is_private, verified)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, gender, native_name, activity_status, is_private, bio, verified)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       )
-      .run(u.first, u.last, `${u.snap}@example.com`, `90000000${String(i).padStart(2, '0')}`, u.snap, hash, u.dob, u.gender, u.native, u.status, ageOn(u.dob) < 18 ? 1 : 0);
+      .run(u.first, u.last, `${u.snap}@example.com`, `90000000${String(i).padStart(2, '0')}`, u.snap, hash, u.dob, u.gender, u.native, u.status, ageOn(u.dob) < 18 ? 1 : 0, u.bio);
     ids.set(u.snap, Number(lastInsertRowid));
   });
 

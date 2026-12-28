@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { sqlTime } from '../awards.ts';
 import type { DB } from '../db.ts';
 import { HttpError, me, requireAuth } from '../lib.ts';
+import { reelsSeen } from '../reels-seen.ts';
 import { loadPosts } from '../views.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
@@ -26,6 +27,9 @@ const PAID_POSTS_PER_DAY = 10;
 export function insightRoutes(db: DB) {
   const r = Router();
   r.use(requireAuth);
+
+  /** Reels the signed-in person watched today and in the last 7 days. */
+  r.get('/reels-seen', (req, res) => res.json(reelsSeen(db, me(req))));
 
   r.get('/statistics', (req, res) => {
     const since = sqlTime(Date.now() - STAT_DAYS * DAY_MS);

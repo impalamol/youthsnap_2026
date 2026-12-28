@@ -1,3 +1,5 @@
+import { clips } from './names';
+
 /**
  * About, rules and legal pages. The privacy policy and terms describe what the app really does today, but they
  * are DRAFTS: a lawyer has to check them, and the [brackets] have to be filled in, before launch.
@@ -14,7 +16,7 @@ export const INFO_PAGES = {
     title: 'About YouthSnap',
     intro: 'YouthSnap is a social app made in India for young people everywhere. Share moments, share happiness ✨',
     sections: [
-      { heading: 'What you can do', text: 'Post photos, reels, blogs and poems, share SnapStories, take part in challenges and debates, and talk to friends in Telepathy. Write in any language you like.' },
+      { heading: 'What you can do', text: 'Post photos, ' + clips + ', blogs and poems, share SnapStories, take part in challenges and debates, and talk to friends in Telepathy. Write in any language you like.' },
       { heading: 'Made for everyone from 13', text: 'Accounts of people aged 13 to 17 start private and have extra protection: adults they don’t follow can’t message them, and photos and voice messages aren’t sent between teens and adults.' },
     ],
   },
@@ -38,7 +40,7 @@ export const INFO_PAGES = {
     sections: [
       { heading: 'Who we are', text: 'YouthSnap is run by [company name], [address], India. Questions about your data: [privacy email].' },
       { heading: 'What you give us', text: 'Your name, Snapname, email, mobile number, date of birth, gender if you want to say it, and password (stored scrambled, so we can’t read it). Then whatever you add: profile details, posts, stories, comments, chats, reminders and reports.' },
-      { heading: 'What we record as you use the app', text: 'Whom you follow or block, what you like, save and share, your last viewed posts, and when you logged in. We use your network address for a short time to stop password guessing. We don’t track your location.' },
+      { heading: 'What we record as you use the app', text: 'Whom you follow or block, what you like, save and share, your last viewed posts, how many short videos you watch a day (kept for a week), and when you logged in. We use your network address for a short time to stop password guessing. We don’t track your location.' },
       { heading: 'Photos and videos', text: 'We take the hidden details out of the photos and MP4 or MOV videos you upload, such as the place where they were taken and the model of your phone. What can be seen in the picture itself stays.' },
       { heading: 'What we use it for', text: 'To run the app: show your posts to the people you chose, send codes and notifications, suggest people, give awards, and keep everyone safe. We don’t show ads and we don’t sell your data.' },
       { heading: 'Who sees it', text: 'Public posts can be seen by everyone on YouthSnap. A private account is seen only by followers you accept. Your email, mobile number and date of birth aren’t shown on your profile. If you gave your gender, people who see your posts see it as the colour of a heart; under 18, only your followers do. We also use companies that store data and send codes for us: [list of providers]. We give data to the authorities only when the law requires it.' },

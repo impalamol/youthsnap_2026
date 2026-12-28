@@ -8,13 +8,14 @@ import { Icon, type IconName } from '@/components/icon';
 import { AppText } from '@/components/ui';
 import { LogoColors, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
+import { CLIPS } from '@/lib/names';
 
 const UNREAD_EVERY_MS = 30_000;
 
 /** The tabs in order, each with its own colour from the logo. Explore opens from the search button on SnapLine. */
 const TABS: { route: string; label: string; icon: IconName; selected: IconName; color: string }[] = [
   { route: 'index', label: 'SnapLine', icon: 'house', selected: 'house-fill', color: LogoColors[0] },
-  { route: 'reels', label: 'Reels', icon: 'film-slate', selected: 'film-slate-fill', color: LogoColors[1] },
+  { route: 'reels', label: CLIPS, icon: 'film-slate', selected: 'film-slate-fill', color: LogoColors[1] },
   { route: 'create', label: 'Create a post', icon: 'plus', selected: 'plus', color: '' },
   { route: 'messages', label: 'Messages', icon: 'paper-plane-tilt', selected: 'paper-plane-tilt-fill', color: LogoColors[2] },
   { route: 'profile', label: 'Me', icon: 'user-circle', selected: 'user-circle-fill', color: LogoColors[3] },
@@ -97,7 +98,7 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
 const styles = StyleSheet.create({
   bar: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth },
   tab: { flex: 1, height: 52, alignItems: 'center', justifyContent: 'center' },
-  count: { position: 'absolute', top: -3, right: 0, minWidth: 19, height: 19, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
+  count: { position: 'absolute', top: -2, right: -4, minWidth: 19, height: 19, borderRadius: 8, borderWidth: 2, paddingHorizontal: 3, alignItems: 'center', justifyContent: 'center' },
   countText: { color: '#fff', fontSize: 10, lineHeight: 13, fontWeight: '800' },
-  shape: { width: 44, height: 34, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  shape: { width: 38, height: 38, borderRadius: 11, alignItems: 'center', justifyContent: 'center' },
 });

@@ -13,6 +13,7 @@ import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadPro
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
 import { recordVideo, takePhoto } from '@/lib/camera';
+import { CLIP, CLIPS } from '@/lib/names';
 import { useMe } from '@/lib/session';
 import { TOPIC_GROUPS, topicLabel } from '@/lib/topics';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
@@ -23,7 +24,7 @@ type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog' | 'su
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'text', label: '✍️ Text' },
   { kind: 'photo', label: '📷 Photo' },
-  { kind: 'video', label: '🎬 Reel' },
+  { kind: 'video', label: `🎬 ${CLIP}` },
   { kind: 'link', label: '🔗 Link' },
   { kind: 'dare', label: '🔥 Dare' },
   { kind: 'poem', label: '🪶 Poetry' },
@@ -123,7 +124,7 @@ export default function ComposeScreen() {
     const durationMs = await videoDurationMs(asset);
     if (!durationMs) return setError("Couldn't read that video's length. Try another file.");
     if (durationMs > videoLimit + 500) {
-      return setError(`That video is ${formatSeconds(durationMs)}. ${twoMinute ? 'A TwoMinuteStory can be up to 2 minutes' : 'Reels can be up to 60 seconds'} — trim it and try again.`);
+      return setError(`That video is ${formatSeconds(durationMs)}. ${twoMinute ? 'A TwoMinuteStory can be up to 2 minutes' : `${CLIPS} can be up to 60 seconds`} — trim it and try again.`);
     }
     setVideo({ asset, durationMs });
   };
@@ -213,7 +214,7 @@ export default function ComposeScreen() {
             <>
               <View style={styles.kinds}>
                 <Chip
-                  label="Reel · 60 sec"
+                  label={`${CLIP} · 60 sec`}
                   selected={!twoMinute}
                   onPress={() => {
                     setTwoMinute(false);

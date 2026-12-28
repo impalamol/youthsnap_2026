@@ -5,6 +5,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { post } from '@/lib/api';
+import { clips } from '@/lib/names';
 import { useMe, useSession } from '@/lib/session';
 
 export default function DeleteAccountScreen() {
@@ -33,7 +34,7 @@ export default function DeleteAccountScreen() {
         <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
           <AppText variant="heading">Delete @{me.snapname}?</AppText>
           <AppText>
-            This removes your profile, posts, reels, stories, comments, discussions, challenges and chats right away. Your chats also disappear for the
+            This removes your profile, posts, {clips}, stories, comments, discussions, challenges and chats right away. Your chats also disappear for the
             people you talked to.
           </AppText>
           <AppText>Nobody can bring it back, including us. If you only need a break, you can log out instead.</AppText>

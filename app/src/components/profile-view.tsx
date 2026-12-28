@@ -6,6 +6,7 @@ import { PersonName } from '@/components/person-name';
 import { Icon } from '@/components/icon';
 import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
+import { linesOf, RichText } from '@/components/post-card';
 import { PostGrid } from '@/components/post-grid';
 import { PostList } from '@/components/post-list';
 import { Sheet } from '@/components/sheet';
@@ -14,6 +15,7 @@ import { Spacing, useTheme } from '@/constants/theme';
 import { api, get, post } from '@/lib/api';
 import { activity, compact } from '@/lib/format';
 import { useHearts } from '@/lib/hearts';
+import { CLIPS, clips } from '@/lib/names';
 import type { Professional, Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
@@ -21,7 +23,7 @@ type ProfileTab = 'grid' | 'reels' | 'all' | 'reshared' | 'tagged';
 const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', reshared: '?media=reshared', tagged: '?media=tagged' };
 const TABS: { key: ProfileTab; icon: 'grid-nine' | 'film-slate' | 'list-bullets' | 'repeat' | 'tag'; label: string }[] = [
   { key: 'grid', icon: 'grid-nine', label: 'Photos and videos' },
-  { key: 'reels', icon: 'film-slate', label: 'Reels' },
+  { key: 'reels', icon: 'film-slate', label: CLIPS },
   { key: 'all', icon: 'list-bullets', label: 'All posts' },
   { key: 'reshared', icon: 'repeat', label: 'Reshared posts' },
   { key: 'tagged', icon: 'tag', label: 'Tagged posts' },
@@ -103,7 +105,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             </View>
           </View>
         </View>
-        {profile.bio && <AppText>{profile.bio}</AppText>}
+        <Bio text={profile.bio} isMe={profile.isMe} />
         {profile.professional && <Contacts of={profile.professional} />}
         <View style={styles.actions}>
           {profile.isMe ? (
@@ -153,8 +155,8 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
               title="This account is private"
               message={
                 profile.followRequested
-                  ? `You’ll see @${snapname}’s photos and reels once they accept your request.`
-                  : `Follow @${snapname} to see their photos and reels.`
+                  ? `You’ll see @${snapname}’s photos and ${clips} once they accept your request.`
+                  : `Follow @${snapname} to see their photos and ${clips}.`
               }
             />
           </Column>
@@ -165,7 +167,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         <PostGrid
           feed={feed}
           header={header}
-          empty={<EmptyState icon={tab === 'reels' ? 'film-slate' : 'images'} title={tab === 'reels' ? 'No reels yet' : 'No photos yet'} />}
+          empty={<EmptyState icon={tab === 'reels' ? 'film-slate' : 'images'} title={tab === 'reels' ? `No ${clips} yet` : 'No photos yet'} />}
         />
       )}
       <Sheet
@@ -223,6 +225,31 @@ function Contacts({ of }: { of: Professional }) {
       {buttons.map((x) => (
         <Button key={x.title} small title={x.title} variant="secondary" onPress={() => open(x.url)} style={{ flex: 1 }} />
       ))}
+    </View>
+  );
+}
+
+const BIO_LINES = 4;
+
+function Bio({ text, isMe }: { text: string | null; isMe: boolean }) {
+  const [open, setOpen] = useState(false);
+  if (!text) {
+    if (!isMe) return null;
+    return (
+      <Pressable onPress={() => router.push('/edit-profile')} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+        <AppText variant="small" color="primary">+ Add a bio</AppText>
+      </Pressable>
+    );
+  }
+  const long = linesOf(text) > BIO_LINES;
+  return (
+    <View>
+      <RichText text={text} numberOfLines={long && !open ? BIO_LINES : undefined} style={{ fontSize: 13, lineHeight: 19 }} />
+      {long && (
+        <Pressable onPress={() => setOpen((o) => !o)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+          <AppText variant="small" color="textSecondary">{open ? 'less' : 'more'}</AppText>
+        </Pressable>
+      )}
     </View>
   );
 }

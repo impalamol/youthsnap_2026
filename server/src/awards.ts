@@ -9,7 +9,7 @@ export const AWARD_KINDS = ['year', 'month', 'week', 'day', 'viral'] as const;
 export type AwardKind = (typeof AWARD_KINDS)[number];
 
 const DAY_MS = 24 * 60 * 60_000;
-const INDIA_MS = 5.5 * 60 * 60_000;
+export const INDIA_MS = 5.5 * 60 * 60_000;
 /** How many ended periods to look back at, in case the server was off when one ended. */
 const LOOK_BACK: Record<AwardKind, number> = { day: 7, week: 2, month: 1, year: 1, viral: 7 };
 

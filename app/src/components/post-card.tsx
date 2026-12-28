@@ -86,7 +86,7 @@ export function AuthorLine({
 }
 
 /** About how many lines a text takes on a phone; exact enough to know whether it needs a "more". */
-const linesOf = (text: string) => text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 44)), 0);
+export const linesOf = (text: string) => text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 44)), 0);
 
 export function PostCard({
   post,

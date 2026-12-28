@@ -9,6 +9,7 @@ import { AutoScrollBar, AutoScroller } from '@/components/auto-scroller';
 import { DayWish } from '@/components/day-wish';
 import { NicknamePrompt } from '@/components/nickname-prompt';
 import { PostList, Suggestions } from '@/components/post-list';
+import { SnapTimerPill } from '@/components/snap-timer';
 import { StoriesTray } from '@/components/stories-tray';
 import { AppText, Button, Chip, Column, EmptyState } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -33,7 +34,8 @@ export default function SnapLineScreen() {
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
         <Column style={styles.top}>
         <Logo height={30} />
-        <View style={{ flexDirection: 'row', marginRight: -Spacing.two }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: -Spacing.two }}>
+          <SnapTimerPill />
           <HeaderButton icon="magnifying-glass" onPress={() => router.push('/search')} label="Search and explore" />
           <HeaderButton icon="bell" count={unread} onPress={() => router.push('/notifications')} label={`Notifications, ${unread} unread`} />
           <HeaderButton icon="chats-circle" onPress={() => router.push('/discussions')} label="Discussions" />

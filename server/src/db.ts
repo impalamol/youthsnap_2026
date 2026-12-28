@@ -192,6 +192,14 @@ CREATE TABLE IF NOT EXISTS post_history (
 );
 CREATE INDEX IF NOT EXISTS post_history_recent ON post_history(user_id, viewed_at DESC);
 
+-- How many reels each person watched per day (India time), so they can keep an eye on it. Only they can see it.
+CREATE TABLE IF NOT EXISTS reels_seen (
+  user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  day     TEXT NOT NULL,
+  count   INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY (user_id, day)
+) WITHOUT ROWID;
+
 -- Who has seen each post, once per person. Used for trending, ViralFire and statistics.
 CREATE TABLE IF NOT EXISTS post_viewers (
   post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,

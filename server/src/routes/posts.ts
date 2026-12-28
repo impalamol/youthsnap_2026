@@ -18,6 +18,7 @@ import {
   type PostRow,
   type UserRow,
 } from '../views.ts';
+import { countReel } from '../reels-seen.ts';
 import { openChallengeFor } from './challenges.ts';
 
 const controlsSchema = z
@@ -95,7 +96,7 @@ const createSchema = z
     need(p.format !== 'blog' || !p.challengeId, 'A blog cannot enter a challenge.');
     need(
       p.kind !== 'video' || (!!p.durationMs && p.durationMs <= videoLimit(p.format) + 500),
-      p.format === 'two_minute' ? 'A TwoMinuteStory can be at most 2 minutes.' : 'Reels can be at most 60 seconds.',
+      p.format === 'two_minute' ? 'A TwoMinuteStory can be at most 2 minutes.' : 'Short videos can be at most 60 seconds.',
     );
     need(p.kind !== 'link' || !!p.linkUrl, 'Add a link.');
   });
@@ -539,6 +540,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
       db.prepare('INSERT OR IGNORE INTO post_viewers (post_id, viewer_id) VALUES (?, ?)').run(row.id, me(req));
     }
+    if (req.body?.reel === true && row.kind === 'video') countReel(db, me(req));
     res.status(204).end();
   });
 

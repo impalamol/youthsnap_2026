@@ -6,7 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { ProfileView } from '@/components/profile-view';
 import { Sheet } from '@/components/sheet';
-import { SnapTimerSetup } from '@/components/snap-timer';
+import { SnapTimerPill, SnapTimerSetup } from '@/components/snap-timer';
 import { AppText, Button, Column } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { useMe, useSession } from '@/lib/session';
@@ -25,6 +25,7 @@ export default function MyProfileScreen() {
       <View style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: t.border }}>
         <Column style={styles.top}>
           <AppText variant="heading" numberOfLines={1} style={{ flex: 1 }}>@{me.snapname}</AppText>
+          <SnapTimerPill />
           <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityRole="button" accessibilityLabel="Settings">
             <Icon name="gear-six" size={22} color={t.text} />
           </Pressable>
@@ -75,6 +76,6 @@ export default function MyProfileScreen() {
 }
 
 const styles = StyleSheet.create({
-  top: { flexDirection: 'row', alignItems: 'center', minHeight: 44, paddingHorizontal: Spacing.three },
+  top: { flexDirection: 'row', alignItems: 'center', minHeight: 44, gap: Spacing.three, paddingHorizontal: Spacing.three },
   teen: { padding: Spacing.three, borderRadius: 12, marginBottom: Spacing.two },
 });

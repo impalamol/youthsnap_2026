@@ -10,6 +10,7 @@ import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field, ToggleRow } 
 import { Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri, uploadMedia } from '@/lib/api';
 import { ACTIVITY_STATUSES } from '@/lib/format';
+import { clips } from '@/lib/names';
 import { useMe, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
 
@@ -156,7 +157,7 @@ export default function EditProfileScreen() {
             label="Private account"
             description={
               isPrivate
-                ? 'Only people you accept can see your posts, reels and followers.'
+                ? `Only people you accept can see your posts, ${clips} and followers.`
                 : me.isMinor
                   ? 'Anyone on YouthSnap can see your posts. We recommend keeping a teen account private.'
                   : 'Anyone on YouthSnap can see your posts.'
