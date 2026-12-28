@@ -8,6 +8,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { TagPeople } from '@/components/tag-picker';
+import { AudioCard, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
@@ -17,7 +18,7 @@ import { TOPIC_GROUPS, topicLabel } from '@/lib/topics';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
-type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog' | 'survey';
+type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog' | 'survey' | 'audio';
 
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'text', label: '✍️ Text' },
@@ -28,11 +29,12 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'poem', label: '🪶 Poetry' },
   { kind: 'blog', label: '📖 Blog' },
   { kind: 'survey', label: '📊 Survey' },
+  { kind: 'audio', label: '🎙️ Audio' },
 ];
 
 const MAX_PHOTOS = 10;
 
-const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog', survey: 'Your question' };
+const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog', survey: 'Your question', audio: 'About it (optional)' };
 const PLACEHOLDER: Partial<Record<Kind, string>> = {
   dare: 'I dare @friend to…',
   poem: 'A sher, a charoli, a few lines…\nin any language',
@@ -66,6 +68,8 @@ export default function ComposeScreen() {
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [recording, setRecording] = useState(false);
+  const [clip, setClip] = useState<VoiceClip | null>(null);
   const [topic, setTopic] = useState<string | null>(null);
   const [showTopics, setShowTopics] = useState(false);
   const [options, setOptions] = useState(['', '']);
@@ -128,7 +132,8 @@ export default function ComposeScreen() {
     setError(null);
     setLoading(true);
     try {
-      const mediaUrl = kind === 'video' && video ? (await uploadMedia(video.asset, setProgress)).url : undefined;
+      const mediaUrl =
+        kind === 'video' && video ? (await uploadMedia(video.asset, setProgress)).url : kind === 'audio' && clip ? (await uploadMedia(clip, setProgress)).url : undefined;
       const photos: PostPhoto[] = [];
       if (kind === 'photo' || kind === 'blog') {
         // One at a time, so a slow connection isn't split ten ways.
@@ -139,16 +144,16 @@ export default function ComposeScreen() {
       }
       await post('/posts', {
         // A poem and a blog are text; a cover photo makes the blog a photo post.
-        kind: kind === 'poem' || kind === 'survey' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
+        kind: kind === 'poem' || kind === 'survey' || kind === 'audio' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
         body,
         title: kind === 'text' || kind === 'dare' || kind === 'survey' ? undefined : title.trim() || undefined,
         mediaUrl,
         photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
-        durationMs: kind === 'video' ? video?.durationMs : undefined,
+        durationMs: kind === 'video' ? video?.durationMs : kind === 'audio' ? clip?.durationMs : undefined,
         topic: topic ?? undefined,
         survey: kind === 'survey' ? { options: answers, days } : undefined,
-        format: kind === 'poem' || kind === 'blog' || kind === 'survey' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
+        format: kind === 'poem' || kind === 'blog' || kind === 'survey' || kind === 'audio' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
         challengeId: params.challengeId ? Number(params.challengeId) : undefined,
         controls,
         tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
@@ -167,6 +172,7 @@ export default function ComposeScreen() {
     (kind === 'poem' && body.split('\n').filter((line) => line.trim()).length >= 2) ||
     (kind === 'blog' && title.trim() && body.trim()) ||
     (kind === 'survey' && body.trim() && answers.length >= 2) ||
+    (kind === 'audio' && title.trim() && clip) ||
     (kind === 'photo' && images.length > 0) ||
     (kind === 'video' && video) ||
     (kind === 'link' && linkUrl.trim()) ||
@@ -240,8 +246,41 @@ export default function ComposeScreen() {
             </>
           )}
 
+          {kind === 'audio' &&
+            (recording ? (
+              <VoiceRecorder
+                forPost
+                onSend={(c) => {
+                  setClip(c);
+                  setRecording(false);
+                }}
+                onCancel={() => setRecording(false)}
+                onError={(message) => {
+                  setRecording(false);
+                  setError(message);
+                }}
+              />
+            ) : clip ? (
+              <View style={{ gap: Spacing.two }}>
+                <AudioCard key={clip.uri} url={clip.uri} durationMs={clip.durationMs} />
+                <Button title="Record again" icon="microphone" variant="secondary" small onPress={() => setClip(null)} />
+              </View>
+            ) : (
+              <View style={{ gap: Spacing.two }}>
+                <Button
+                  title="Start recording"
+                  icon="microphone"
+                  onPress={() => {
+                    setError(null);
+                    setRecording(true);
+                  }}
+                />
+                <AppText variant="caption" style={{ textAlign: 'center' }}>A song, a story, a thought. Up to 2 minutes.</AppText>
+              </View>
+            ))}
+
           {kind !== 'text' && kind !== 'dare' && kind !== 'video' && kind !== 'survey' && (
-            <Field label={kind === 'poem' ? 'Title (optional)' : kind === 'blog' ? 'Blog title' : 'Title (SnapTitle)'} value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
+            <Field label={kind === 'poem' ? 'Title (optional)' : kind === 'blog' ? 'Blog title' : kind === 'audio' ? 'Title' : 'Title (SnapTitle)'} value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
           )}
 
           {(kind === 'photo' || kind === 'blog') &&

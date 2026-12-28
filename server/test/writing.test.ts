@@ -50,3 +50,16 @@ test('a blog has a title and long text, is shortened in lists and earns credits'
   assert.deepEqual(by.Blogs, [2, 30]);
   assert.equal(by['Photo posts'][0], 0);
 });
+
+test('audio posts need a recording, its length and a title', async () => {
+  const a = await register('Asha');
+  const audio = { kind: 'text', format: 'audio', title: 'My first song', mediaUrl: '/uploads/a.m4a', durationMs: 61_000 };
+  const add = (change: object) => call('POST', '/posts', { ...audio, ...change }, a.token);
+  for (const bad of [{ title: '' }, { mediaUrl: undefined }, { mediaUrl: '/uploads/a.jpg' }, { durationMs: undefined }, { durationMs: 200_000 }, { kind: 'photo' }]) {
+    assert.equal((await add(bad)).status, 400, JSON.stringify(bad));
+  }
+  const { post } = (await add({})).body;
+  assert.deepEqual([post.format, post.mediaUrl, post.durationMs, post.body], ['audio', '/uploads/a.m4a', 61_000, '']);
+  assert.equal((await call('PATCH', `/posts/${post.id}`, { title: '', body: 'x' }, a.token)).status, 400);
+  assert.equal((await call('PATCH', `/posts/${post.id}`, { title: 'My second song', body: '' }, a.token)).body.post.title, 'My second song');
+});

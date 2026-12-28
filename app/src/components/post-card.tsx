@@ -10,6 +10,7 @@ import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
 import { FollowButton, PersonName } from '@/components/person-name';
 import { SurveyBox } from '@/components/survey';
+import { AudioCard } from '@/components/voice-message';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
@@ -163,10 +164,10 @@ export function PostCard({
             <Text style={styles.dareText}>🔥 DARE</Text>
           </View>
         )}
-        {(post.format === 'poem' || post.format === 'blog' || post.format === 'survey') && (
-          <View style={[styles.tag, { backgroundColor: LogoColors[post.format === 'poem' ? 4 : post.format === 'blog' ? 1 : 0] }]}>
+        {(post.format === 'poem' || post.format === 'blog' || post.format === 'survey' || post.format === 'audio') && (
+          <View style={[styles.tag, { backgroundColor: LogoColors[post.format === 'poem' ? 4 : post.format === 'blog' ? 1 : post.format === 'survey' ? 0 : 3] }]}>
             <Text style={styles.tagText}>
-              {post.format === 'poem' ? '🪶 Speak in Poetry' : post.format === 'blog' ? `📖 Blog · ${post.readMinutes} min read` : '📊 Survey'}
+              {post.format === 'poem' ? '🪶 Speak in Poetry' : post.format === 'blog' ? `📖 Blog · ${post.readMinutes} min read` : post.format === 'survey' ? '📊 Survey' : '🎙️ Audio'}
             </Text>
           </View>
         )}
@@ -199,6 +200,7 @@ export function PostCard({
             style={post.format === 'poem' ? [styles.poem, { borderLeftColor: t.primary }] : detail && post.format === 'blog' ? styles.article : undefined}
           />
         ) : null}
+        {post.format === 'audio' && post.mediaUrl && <AudioCard url={post.mediaUrl} durationMs={post.durationMs ?? 1} />}
         {post.survey && <SurveyBox postId={post.id} survey={post.survey} onChange={onChange} />}
         {post.format === 'blog' && !detail && (
           <AppText variant="small" color="primary" style={{ fontWeight: '700' }}>

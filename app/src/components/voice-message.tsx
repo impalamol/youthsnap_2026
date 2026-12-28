@@ -6,6 +6,7 @@ import {
   useAudioPlayerStatus,
   useAudioRecorder,
 } from 'expo-audio';
+import { useIsFocused } from 'expo-router/react-navigation';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
 
@@ -29,7 +30,18 @@ export interface VoiceClip {
 }
 
 /** Starts recording as soon as it is shown. The person then sends the clip or throws it away. */
-export function VoiceRecorder({ onSend, onCancel, onError }: { onSend: (clip: VoiceClip) => void; onCancel: () => void; onError: (message: string) => void }) {
+export function VoiceRecorder({
+  onSend,
+  onCancel,
+  onError,
+  forPost,
+}: {
+  onSend: (clip: VoiceClip) => void;
+  onCancel: () => void;
+  onError: (message: string) => void;
+  /** Recording a post: the clip is kept, not sent straight away. */
+  forPost?: boolean;
+}) {
   const t = useTheme();
   const recorder = useAudioRecorder(VOICE);
   const [startedAt, setStartedAt] = useState<number | null>(null);
@@ -45,7 +57,7 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend: (clip: Vo
       if (!permission.granted) {
         throw new Error(
           permission.canAskAgain
-            ? 'YouthSnap needs the microphone for voice messages. Try again and tap Allow.'
+            ? 'YouthSnap needs the microphone to record. Try again and tap Allow.'
             : 'The microphone is turned off for YouthSnap. You can allow it in your phone’s Settings.',
         );
       }
@@ -91,15 +103,15 @@ export function VoiceRecorder({ onSend, onCancel, onError }: { onSend: (clip: Vo
       </Pressable>
       <View style={[styles.dot, { backgroundColor: startedAt !== null && !full ? '#FF3B30' : t.textSecondary }]} />
       <AppText style={{ flex: 1 }} accessibilityLiveRegion="polite">
-        {startedAt === null ? 'Starting…' : `${clock(elapsed)}${full ? ' · Longest a voice message can be' : ''}`}
+        {startedAt === null ? 'Starting…' : `${clock(elapsed)}${full ? ' · That’s the longest it can be' : ''}`}
       </AppText>
       <Pressable
         onPress={() => finish(true)}
         disabled={elapsed < MIN_MS}
         hitSlop={10}
         accessibilityRole="button"
-        accessibilityLabel="Send voice message">
-        <Icon name="paper-plane-right-fill" size={20} color={elapsed < MIN_MS ? t.textSecondary : t.primary} />
+        accessibilityLabel={forPost ? 'Stop and keep the recording' : 'Send voice message'}>
+        <Icon name={forPost ? 'check-circle-fill' : 'paper-plane-right-fill'} size={20} color={elapsed < MIN_MS ? t.textSecondary : t.primary} />
       </Pressable>
     </View>
   );
@@ -109,10 +121,38 @@ interface BubbleProps {
   url: string;
   durationMs: number;
   isMine: boolean;
+  /** As wide as its container. */
+  wide?: boolean;
   /** Only one voice message plays at a time, so the chat screen decides which. */
   active: boolean;
   onStart: () => void;
   onEnd: () => void;
+}
+
+let stopOther: (() => void) | null = null;
+function takeTurn(stop: () => void) {
+  stopOther?.();
+  stopOther = stop;
+}
+
+/** A recording in a post. Starting one stops any other, and leaving the screen stops it too. */
+export function AudioCard({ url, durationMs }: { url: string; durationMs: number }) {
+  const [active, setActive] = useState(false);
+  const focused = useIsFocused();
+  return (
+    <VoiceBubble
+      url={url}
+      durationMs={durationMs}
+      isMine={false}
+      wide
+      active={active && focused}
+      onStart={() => {
+        takeTurn(() => setActive(false));
+        setActive(true);
+      }}
+      onEnd={() => setActive(false)}
+    />
+  );
 }
 
 export function VoiceBubble(props: BubbleProps) {
@@ -144,15 +184,15 @@ function ActiveVoice(props: BubbleProps) {
   );
 }
 
-function VoiceRow({ isMine, playing, progress, shownMs, onPress }: BubbleProps & { playing: boolean; progress: number; shownMs: number; onPress: () => void }) {
+function VoiceRow({ isMine, wide, playing, progress, shownMs, onPress }: BubbleProps & { playing: boolean; progress: number; shownMs: number; onPress: () => void }) {
   const t = useTheme();
   const color = isMine ? t.primaryText : t.text;
   return (
     <Pressable
       onPress={onPress}
-      style={[styles.bubble, { backgroundColor: isMine ? t.primary : t.surfaceStrong }]}
+      style={[styles.bubble, wide && { width: '100%', minHeight: 56 }, { backgroundColor: isMine ? t.primary : t.surfaceStrong }]}
       accessibilityRole="button"
-      accessibilityLabel={`${playing ? 'Pause' : 'Play'} voice message, ${clock(shownMs)}`}>
+      accessibilityLabel={`${playing ? 'Pause' : 'Play'} recording, ${clock(shownMs)}`}>
       <Icon name={playing ? 'pause-fill' : 'play-fill'} size={20} color={color} />
       <View style={[styles.track, { backgroundColor: isMine ? 'rgba(255,255,255,0.4)' : t.border }]}>
         <View style={[styles.fill, { backgroundColor: color, width: `${progress * 100}%` }]} />

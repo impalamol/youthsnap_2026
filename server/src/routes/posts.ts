@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { AWARD_KINDS, REACH, sqlTime } from '../awards.ts';
 import { TOPIC_GROUPS, TOPICS } from '../topics.ts';
 import { tx, type DB } from '../db.ts';
-import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
+import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, VOICE_MAX_MS, VOICE_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
 import type { LinkPreviewer } from '../link-preview.ts';
 import { Limiter } from '../limits.ts';
 import { setPostTags, tagsSchema } from '../tags.ts';
@@ -44,6 +44,7 @@ function textProblem(kind: string, format: string | null | undefined, title: str
     return body ? null : 'Write your blog first.';
   }
   if (body.length > BODY_MAX) return `Text can be up to ${BODY_MAX} characters.`;
+  if (format === 'audio') return title ? null : 'Give your recording a title.';
   if (format === 'poem' && !isVerse(body)) return 'A poem needs at least two lines.';
   if (kind === 'text' && !body) return 'Write something to post.';
   if (kind === 'dare' && (!body || body.length > 300)) return 'A dare must be 1–300 characters.';
@@ -64,7 +65,7 @@ const createSchema = z
     linkUrl: z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(2000).optional(),
     durationMs: z.number().int().positive().optional(), // video length, from the picker
     // TwoMinuteStory (plain videos are reels), Speak in Poetry, or a blog with an optional cover photo.
-    format: z.enum(['two_minute', 'poem', 'blog', 'survey']).optional(),
+    format: z.enum(['two_minute', 'poem', 'blog', 'survey', 'audio']).optional(),
     topic: z.enum(TOPICS).optional(),
     survey: z
       .object({
@@ -86,6 +87,8 @@ const createSchema = z
     need(p.format !== 'two_minute' || p.kind === 'video', 'A TwoMinuteStory must be a video.');
     need(p.format !== 'poem' || p.kind === 'text', 'A poem is a text post.');
     need(p.format !== 'blog' || p.kind === 'text' || p.kind === 'photo', 'A blog is text with an optional cover photo.');
+    need(p.format !== 'audio' || (p.kind === 'text' && VOICE_PATH.test(p.mediaUrl ?? '')), 'Record something first.');
+    need(p.format !== 'audio' || (!!p.durationMs && p.durationMs <= VOICE_MAX_MS + 1000), 'A recording can be up to 2 minutes.');
     need(p.format !== 'survey' || (p.kind === 'text' && !!p.survey), 'A survey needs a question and answers.');
     need(new Set(p.survey?.options.map((o) => o.toLowerCase())).size === (p.survey?.options.length ?? 0), 'Two answers are the same.');
     need(p.format !== 'blog' || !p.challengeId, 'A blog cannot enter a challenge.');
@@ -263,7 +266,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
           input.title ?? null,
           input.kind === 'photo' ? (photos[0]?.url ?? null) : (input.mediaUrl ?? null),
           input.linkUrl ?? null,
-          input.kind === 'video' ? Math.min(input.durationMs!, videoLimit(input.format)) : null,
+          input.kind === 'video' ? Math.min(input.durationMs!, videoLimit(input.format)) : input.format === 'audio' ? Math.min(input.durationMs!, VOICE_MAX_MS) : null,
           input.format ?? null,
           input.topic ?? null,
           challenge?.id ?? null,

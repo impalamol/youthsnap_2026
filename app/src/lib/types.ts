@@ -95,9 +95,9 @@ export interface Post {
   linkUrl: string | null;
   linkPreview: { title: string; description: string } | null;
   tags: PostTag[];
-  /** Video length for reels. */
+  /** Length of a reel or a recording. */
   durationMs: number | null;
-  format: 'two_minute' | 'poem' | 'blog' | 'survey' | null;
+  format: 'two_minute' | 'poem' | 'blog' | 'survey' | 'audio' | null;
   survey: Survey | null;
   /** SnapForU topic, see topics.ts. */
   topic: string | null;

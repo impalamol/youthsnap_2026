@@ -34,7 +34,7 @@ const TYPE: Record<Report['type'], string> = {
   story: 'Story',
   challenge: 'Challenge',
 };
-const isVideo = (url: string) => /\.(mp4|mov|webm|3gp)$/i.test(url);
+const isPhoto = (url: string) => /\.(jpe?g|png|gif|webp)$/i.test(url) || url.startsWith('http');
 
 /** For YouthSnap's own team: reports, feedback and suspended accounts. */
 export default function AdminScreen() {
@@ -95,7 +95,7 @@ export default function AdminScreen() {
                 <>
                   <AuthorLine author={x.target.author} />
                   {x.target.text ? <AppText numberOfLines={6}>{x.target.text}</AppText> : null}
-                  {x.target.mediaUrl && !isVideo(x.target.mediaUrl) && <Image source={{ uri: mediaUri(x.target.mediaUrl) }} style={styles.media} contentFit="cover" />}
+                  {x.target.mediaUrl && isPhoto(x.target.mediaUrl) && <Image source={{ uri: mediaUri(x.target.mediaUrl) }} style={styles.media} contentFit="cover" />}
                 </>
               ) : (
                 <AppText color="textSecondary">Already deleted.</AppText>
