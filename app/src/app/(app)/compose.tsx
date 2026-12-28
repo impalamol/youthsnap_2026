@@ -13,6 +13,7 @@ import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
 import { recordVideo, takePhoto } from '@/lib/camera';
 import { useMe } from '@/lib/session';
+import { TOPIC_GROUPS, topicLabel } from '@/lib/topics';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
@@ -65,6 +66,8 @@ export default function ComposeScreen() {
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
+  const [topic, setTopic] = useState<string | null>(null);
+  const [showTopics, setShowTopics] = useState(false);
   const [options, setOptions] = useState(['', '']);
   const [days, setDays] = useState<1 | 3 | 7>(1);
   const answers = options.map((o) => o.trim()).filter(Boolean);
@@ -143,6 +146,7 @@ export default function ComposeScreen() {
         photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
         durationMs: kind === 'video' ? video?.durationMs : undefined,
+        topic: topic ?? undefined,
         survey: kind === 'survey' ? { options: answers, days } : undefined,
         format: kind === 'poem' || kind === 'blog' || kind === 'survey' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
         challengeId: params.challengeId ? Number(params.challengeId) : undefined,
@@ -328,6 +332,22 @@ export default function ComposeScreen() {
           )}
 
           <TagPeople tags={tags} onChange={setTags} />
+
+          <Pressable onPress={() => setShowTopics((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
+            <Icon name="sparkle" size={22} color={t.text} />
+            <AppText variant="label" style={{ flex: 1 }}>
+              SnapForU topic
+            </AppText>
+            <AppText variant="small" color="textSecondary">{topic ? topicLabel(topic) : 'None'}</AppText>
+            <Icon name={showTopics ? 'caret-up' : 'caret-down'} size={18} color={t.textSecondary} />
+          </Pressable>
+          {showTopics && (
+            <View style={styles.kinds}>
+              {TOPIC_GROUPS.flatMap((g) => g.topics).map((x) => (
+                <Chip key={x.id} label={x.label} selected={topic === x.id} onPress={() => setTopic(topic === x.id ? null : x.id)} />
+              ))}
+            </View>
+          )}
 
           <Pressable onPress={() => setShowControls((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
             <Icon name="sliders-horizontal" size={22} color={t.text} />

@@ -1,6 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { AWARD_KINDS, REACH, sqlTime } from '../awards.ts';
+import { TOPIC_GROUPS, TOPICS } from '../topics.ts';
 import { tx, type DB } from '../db.ts';
 import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
 import type { LinkPreviewer } from '../link-preview.ts';
@@ -64,6 +65,7 @@ const createSchema = z
     durationMs: z.number().int().positive().optional(), // video length, from the picker
     // TwoMinuteStory (plain videos are reels), Speak in Poetry, or a blog with an optional cover photo.
     format: z.enum(['two_minute', 'poem', 'blog', 'survey']).optional(),
+    topic: z.enum(TOPICS).optional(),
     survey: z
       .object({
         options: z.array(z.string().trim().min(1, 'Fill in every answer.').max(60)).min(2, 'A survey needs at least 2 answers.').max(4),
@@ -189,24 +191,41 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
   });
 
   /** Posts that reached the most people in the last 7 days, best first, and the newest award winners. */
-  r.get('/trending', (req, res) => {
-    if (req.query.before) return void res.json({ posts: [] });
+  /** What most people saw or shared in the last 7 days, of all posts or only of some topics. */
+  const trendingPosts = (viewerId: number, topics?: string[]) => {
     const now = Date.now();
     const order = (
       db
         .prepare(
           `SELECT p.id FROM posts p JOIN (${REACH}) x ON x.post_id = p.id
-           WHERE ${CAN_SEE_POST.replaceAll('?1', '?3')} GROUP BY p.id ORDER BY COUNT(*) DESC, p.id DESC LIMIT 30`,
+           WHERE ${CAN_SEE_POST.replaceAll('?1', '?3')} AND (?4 IS NULL OR p.topic IN (SELECT value FROM json_each(?4)))
+           GROUP BY p.id ORDER BY COUNT(*) DESC, p.id DESC LIMIT 30`,
         )
-        .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), me(req)) as { id: number }[]
+        .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), viewerId, topics ? JSON.stringify(topics) : null) as { id: number }[]
     ).map((x) => x.id);
-    const posts = loadPosts(db, me(req), `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(order)], 30);
+    const posts = loadPosts(db, viewerId, `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(order)], 30);
+    return posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  };
+
+  r.get('/trending', (req, res) => {
+    if (req.query.before) return void res.json({ posts: [] });
+    const posts = trendingPosts(me(req));
     const winners = AWARD_KINDS.flatMap((kind) => {
       const last = db.prepare('SELECT post_id FROM awards WHERE kind = ? ORDER BY period DESC LIMIT 1').get(kind) as { post_id: number | null } | undefined;
       const post = last?.post_id ? loadPosts(db, me(req), `p.id = ?2 AND ${CAN_SEE_POST}`, [last.post_id], 1)[0] : undefined;
       return post ? [{ kind, post }] : [];
     });
-    res.json({ posts: posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)), winners });
+    res.json({ posts, winners });
+  });
+
+  /** SnapForU: posts of one topic (?topic=movies) or a whole group (?topic=tech), trending ones or the newest (?sort=new). */
+  r.get('/foryou', (req, res) => {
+    const topic = String(req.query.topic ?? '');
+    const topics = Object.hasOwn(TOPIC_GROUPS, topic) ? TOPIC_GROUPS[topic] : TOPICS.includes(topic) ? [topic] : null;
+    if (!topics) throw new HttpError(400, 'Choose a SnapForU topic.');
+    if (req.query.sort !== 'new') return void res.json({ posts: req.query.before ? [] : trendingPosts(me(req), topics) });
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    res.json({ posts: loadPosts(db, me(req), `p.topic IN (SELECT value FROM json_each(?3)) AND p.id < ?2 AND ${CAN_SEE_POST}`, [before, JSON.stringify(topics)]) });
   });
 
   r.get('/trending-hashtags', (req, res) => {
@@ -233,9 +252,9 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const id = tx(db, () => {
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, format, challenge_id, allow_views, allow_dislike,
+          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, format, topic, challenge_id, allow_views, allow_dislike,
              allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           me(req),
@@ -246,6 +265,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
           input.linkUrl ?? null,
           input.kind === 'video' ? Math.min(input.durationMs!, videoLimit(input.format)) : null,
           input.format ?? null,
+          input.topic ?? null,
           challenge?.id ?? null,
           flag(c.views, true),
           flag(c.dislike, false),

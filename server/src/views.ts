@@ -40,6 +40,7 @@ export interface PostRow {
   link_description: string | null;
   duration_ms: number | null;
   format: string | null;
+  topic: string | null;
   challenge_id: number | null;
   edited_at: string | null;
   pinned_at: string | null;
@@ -356,6 +357,7 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     body: p.format === 'blog' && !x.fullText ? excerpt(p.body) : p.body,
     readMinutes: p.format === 'blog' ? Math.max(1, Math.round(p.body.split(/\s+/).length / 200)) : null,
     survey: x.survey,
+    topic: p.topic,
     title: p.title,
     mediaUrl: p.media_url,
     photos: x.photos.map(({ url, aspect }) => ({ url, aspect })),

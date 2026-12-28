@@ -96,6 +96,8 @@ export interface Post {
   durationMs: number | null;
   format: 'two_minute' | 'poem' | 'blog' | 'survey' | null;
   survey: Survey | null;
+  /** SnapForU topic, see topics.ts. */
+  topic: string | null;
   /** For a blog. In lists its `body` is only the beginning. */
   readMinutes: number | null;
   /** Set when the post is a challenge entry and the viewer may open that challenge. */

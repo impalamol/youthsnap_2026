@@ -13,6 +13,7 @@ import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
 import { activity, compact, displayName, timeAgo, tokenize } from '@/lib/format';
+import { topicLabel } from '@/lib/topics';
 import type { Author, Post, PostTag } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
 
@@ -163,6 +164,17 @@ export function PostCard({
             hitSlop={6}>
             <AppText variant="small" color="primary" style={{ fontWeight: '700' }}>
               🏆 {post.challenge.title}
+            </AppText>
+          </Pressable>
+        )}
+        {post.topic && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/foryou', params: { topic: post.topic! } })}
+            accessibilityRole="link"
+            hitSlop={8}
+            style={{ alignSelf: 'flex-start' }}>
+            <AppText variant="caption" color="primary" style={{ fontWeight: '600' }}>
+              {topicLabel(post.topic)}
             </AppText>
           </Pressable>
         )}

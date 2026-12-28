@@ -23,6 +23,7 @@ export default function AppLayout() {
         <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
         <Stack.Screen name="reminder-edit" options={{ presentation: 'modal', title: 'Reminder' }} />
         <Stack.Screen name="trending" options={{ title: 'Trending' }} />
+        <Stack.Screen name="foryou" options={{ title: 'SnapForU' }} />
         <Stack.Screen name="statistics" options={{ title: 'SnapStatistics' }} />
         <Stack.Screen name="achievements" options={{ title: 'Achievements' }} />
         <Stack.Screen name="notification-settings" options={{ title: 'Notification settings' }} />

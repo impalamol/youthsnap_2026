@@ -79,6 +79,7 @@ export default function ExploreScreen() {
           header={
             <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.trending}>
+                  <Chip label="✨ SnapForU" onPress={() => router.push('/foryou')} />
                   <Chip label="🔥 Trending" onPress={() => router.push('/trending')} />
                   {trending.map((h) => (
                     <Chip key={h.tag} label={`#${h.tag}`} onPress={() => router.push({ pathname: '/hashtag/[tag]', params: { tag: h.tag } })} />

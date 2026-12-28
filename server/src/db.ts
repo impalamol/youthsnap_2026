@@ -440,6 +440,9 @@ function migrate(db: DB) {
   // Groups of notifications the person turned off (JSON list), see NOTIFICATION_GROUPS in lib.ts.
   if (!hasColumn('users', 'muted')) db.exec("ALTER TABLE users ADD COLUMN muted TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn('users', 'nickname_asked')) db.exec('ALTER TABLE users ADD COLUMN nickname_asked INTEGER NOT NULL DEFAULT 0');
+  // SnapForU topic, see topics.ts.
+  if (!hasColumn('posts', 'topic')) db.exec('ALTER TABLE posts ADD COLUMN topic TEXT');
+  db.exec('CREATE INDEX IF NOT EXISTS posts_topic ON posts(topic, id) WHERE topic IS NOT NULL');
   if (!hasColumn('posts', 'link_title')) {
     db.exec('ALTER TABLE posts ADD COLUMN link_title TEXT');
     db.exec('ALTER TABLE posts ADD COLUMN link_description TEXT');
