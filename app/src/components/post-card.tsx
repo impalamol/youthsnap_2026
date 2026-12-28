@@ -2,7 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Alert, Linking, Pressable, Share, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import { Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
@@ -112,8 +112,7 @@ export function PostCard({
     }
   };
 
-  const share = () =>
-    Share.share({ message: `${displayName(post.author)} on YouthSnap: ${post.title ?? post.body}`.slice(0, 280) }).catch(() => {});
+  const share = () => router.push({ pathname: '/share/[id]', params: { id: post.id } });
 
   const open = () => !detail && router.push({ pathname: '/post/[id]', params: { id: post.id } });
 

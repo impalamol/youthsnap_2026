@@ -1,12 +1,14 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
-import { AppText, Avatar, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
+import { AppText, Avatar, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
-import { get, post } from '@/lib/api';
+import { get, mediaUri, post, uploadMedia } from '@/lib/api';
 import { activity, displayName, parseServerDate } from '@/lib/format';
 import type { Author, ChatMessage } from '@/lib/types';
 
@@ -16,12 +18,13 @@ const POLL_MS = 3000;
 interface ChatState {
   with: Author;
   canSend: boolean;
+  canSendPhotos: boolean;
   seenUpTo: number;
   messages: ChatMessage[];
 }
 
 interface ChatResponse {
-  conversation: { with: Author; canSend: boolean; seenUpTo: number };
+  conversation: { with: Author; canSend: boolean; canSendPhotos: boolean; seenUpTo: number };
   messages: ChatMessage[];
 }
 
@@ -35,6 +38,8 @@ export default function ChatScreen() {
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const lastId = useRef(0);
 
   // Initial load, then poll for newer messages.
@@ -64,24 +69,44 @@ export default function ChatScreen() {
   if (loadError) return <EmptyState icon="chatbubble-ellipses-outline" title="Chat unavailable" message={loadError} />;
   if (!chat) return <Loading />;
 
-  const send = async () => {
-    const body = text.trim();
-    if (!body) return;
+  const deliver = async (message: { body?: string; mediaUrl?: string }) => {
+    const res = await post<{ message: ChatMessage }>(`/messages/${id}`, message);
+    setChat((cur) => {
+      if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
+      lastId.current = Math.max(lastId.current, res.message.id);
+      return { ...cur, messages: [...cur.messages, res.message] };
+    });
+  };
+
+  const attempt = async (work: () => Promise<void>) => {
     setSending(true);
     setError(null);
     try {
-      const res = await post<{ message: ChatMessage }>(`/messages/${id}`, { body });
-      setText('');
-      setChat((cur) => {
-        if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
-        lastId.current = Math.max(lastId.current, res.message.id);
-        return { ...cur, messages: [...cur.messages, res.message] };
-      });
+      await work();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Message not sent.');
     } finally {
       setSending(false);
+      setProgress(null);
     }
+  };
+
+  const send = () => {
+    const body = text.trim();
+    if (!body || sending) return;
+    attempt(async () => {
+      await deliver({ body });
+      setText('');
+    });
+  };
+
+  const sendPhoto = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+    if (res.canceled) return;
+    attempt(async () => {
+      setProgress(0);
+      await deliver({ mediaUrl: (await uploadMedia(res.assets[0], setProgress)).url });
+    });
   };
 
   const lastMine = [...chat.messages].reverse().find((m) => m.isMine);
@@ -125,15 +150,23 @@ export default function ChatScreen() {
           renderItem={({ item: m }) => (
             <View style={[styles.bubbleRow, { justifyContent: m.isMine ? 'flex-end' : 'flex-start' }]}>
               <View style={{ maxWidth: '80%', alignItems: m.isMine ? 'flex-end' : 'flex-start', gap: 2 }}>
-                <View
-                  style={[
-                    styles.bubble,
-                    m.isMine
-                      ? { backgroundColor: t.primary, borderBottomRightRadius: 4 }
-                      : { backgroundColor: t.surfaceStrong, borderBottomLeftRadius: 4 },
-                  ]}>
-                  <AppText style={{ color: m.isMine ? t.primaryText : t.text }}>{m.body}</AppText>
-                </View>
+                {m.mediaUrl && (
+                  <Pressable onPress={() => setViewing(m.mediaUrl)} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
+                    <Image source={{ uri: mediaUri(m.mediaUrl) }} style={[styles.photo, { backgroundColor: t.surface }]} contentFit="cover" transition={150} />
+                  </Pressable>
+                )}
+                {m.kind === 'post' && <SharedPost post={m.post} />}
+                {m.body ? (
+                  <View
+                    style={[
+                      styles.bubble,
+                      m.isMine
+                        ? { backgroundColor: t.primary, borderBottomRightRadius: 4 }
+                        : { backgroundColor: t.surfaceStrong, borderBottomLeftRadius: 4 },
+                    ]}>
+                    <AppText style={{ color: m.isMine ? t.primaryText : t.text }}>{m.body}</AppText>
+                  </View>
+                ) : null}
                 <AppText variant="caption">
                   {time(m.createdAt)}
                   {m.id === lastMine?.id ? (chat.seenUpTo >= m.id ? ' · Seen' : ' · Sent') : ''}
@@ -145,8 +178,14 @@ export default function ChatScreen() {
 
         <Column style={[styles.composer, { borderTopColor: t.border }]}>
           <ErrorBanner message={error} />
+          <UploadProgress value={progress} />
           {chat.canSend ? (
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
+              {chat.canSendPhotos && (
+                <Pressable onPress={sendPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Send a photo">
+                  <Ionicons name="image-outline" size={24} color={sending ? t.textSecondary : t.primary} />
+                </Pressable>
+              )}
               <TextInput
                 value={text}
                 onChangeText={setText}
@@ -169,7 +208,43 @@ export default function ChatScreen() {
             </AppText>
           )}
         </Column>
+
+      <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
+        <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityLabel="Close photo">
+          {viewing && <Image source={{ uri: mediaUri(viewing) }} style={StyleSheet.absoluteFill} contentFit="contain" />}
+        </Pressable>
+      </Modal>
     </KeyboardScreen>
+  );
+}
+
+/** Preview of a post shared in the chat. */
+function SharedPost({ post: shared }: { post: ChatMessage['post'] }) {
+  const t = useTheme();
+  if (!shared) {
+    return (
+      <View style={[styles.shared, styles.unavailable, { borderColor: t.border }]}>
+        <AppText variant="small" color="textSecondary">
+          This post isn’t available to you.
+        </AppText>
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      onPress={() => router.push({ pathname: '/post/[id]', params: { id: shared.id } })}
+      style={[styles.shared, { borderColor: t.border, backgroundColor: t.surface }]}
+      accessibilityRole="link">
+      {shared.coverUrl && <Image source={{ uri: mediaUri(shared.coverUrl) }} style={styles.sharedCover} contentFit="cover" />}
+      <View style={{ padding: Spacing.two + 2, gap: 2 }}>
+        <AppText variant="caption">
+          {shared.kind === 'video' ? '🎬 ' : ''}@{shared.author.snapname}
+        </AppText>
+        <AppText variant="small" numberOfLines={3}>
+          {shared.title || shared.body || 'Open post'}
+        </AppText>
+      </View>
+    </Pressable>
   );
 }
 
@@ -179,6 +254,11 @@ const styles = StyleSheet.create({
   empty: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.six },
   bubbleRow: { flexDirection: 'row' },
   bubble: { paddingHorizontal: 14, paddingVertical: 9, borderRadius: Radius.lg },
+  photo: { width: 220, height: 260, borderRadius: Radius.lg },
+  shared: { width: 220, borderRadius: Radius.lg, borderWidth: 1, overflow: 'hidden' },
+  sharedCover: { width: '100%', height: 200 },
+  unavailable: { padding: Spacing.three, borderStyle: 'dashed' },
+  viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.95)' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },
   input: { flex: 1, minHeight: 44, maxHeight: 120, paddingVertical: 10, fontSize: 15 },

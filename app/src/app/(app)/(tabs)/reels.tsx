@@ -3,7 +3,7 @@ import { router, useIsFocused } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Share, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { RichText } from '@/components/post-card';
@@ -162,7 +162,7 @@ function Reel({
             <Action
               icon="paper-plane-outline"
               label="Share"
-              onPress={() => Share.share({ message: `${displayName(post.author)} on YouthSnap: ${post.body}`.slice(0, 280) }).catch(() => {})}
+              onPress={() => router.push({ pathname: '/share/[id]', params: { id: post.id } })}
               accessibilityLabel="Share"
             />
           )}
