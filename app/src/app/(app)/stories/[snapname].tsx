@@ -23,8 +23,9 @@ interface Activity {
 }
 
 export default function StoryViewer() {
-  const { snapname, queue } = useLocalSearchParams<{ snapname: string; queue?: string }>();
-  const [data, setData] = useState<{ user: Author; stories: Story[] } | null>(null);
+  // `highlight` shows one of the person's highlights instead of their current stories.
+  const { snapname, queue, highlight } = useLocalSearchParams<{ snapname: string; queue?: string; highlight?: string }>();
+  const [data, setData] = useState<{ user: Author; stories: Story[]; title?: string } | null>(null);
   const [progress, setProgress] = useState({ index: 0, elapsed: 0 });
   const [held, setHeld] = useState(false);
   const [muted, setMuted] = useState(START_MUTED);
@@ -36,19 +37,19 @@ export default function StoryViewer() {
 
   useEffect(() => {
     let cancelled = false;
-    get<{ user: Author; stories: Story[] }>(`/stories/user/${snapname}`)
+    get<{ user: Author; stories: Story[]; title?: string }>(highlight ? `/stories/highlights/${highlight}` : `/stories/user/${snapname}`)
       .then((res) => {
         if (cancelled) return;
         setData(res);
         // Start at the first story you haven't seen yet.
-        const firstUnseen = res.stories.findIndex((s) => !s.seen);
+        const firstUnseen = highlight ? 0 : res.stories.findIndex((s) => !s.seen);
         setProgress({ index: firstUnseen > 0 ? firstUnseen : 0, elapsed: 0 });
       })
       .catch(() => !cancelled && setData({ user: { snapname, name: snapname } as Author, stories: [] }));
     return () => {
       cancelled = true;
     };
-  }, [snapname]);
+  }, [snapname, highlight]);
 
   const stories = data?.stories ?? [];
   const story = stories[progress.index] as Story | undefined;
@@ -179,6 +180,7 @@ export default function StoryViewer() {
                 {displayName(data.user)}
               </AppText>
               <AppText style={styles.dim} variant="small">
+                {data.title ? `${data.title} · ` : ''}
                 {timeAgo(story.createdAt)}
               </AppText>
             </Pressable>
@@ -187,7 +189,12 @@ export default function StoryViewer() {
                 <Ionicons name={muted ? 'volume-mute' : 'volume-high'} size={24} color="#fff" />
               </Pressable>
             )}
-            {story.isAuthor && (
+            {story.isAuthor && highlight && (
+              <Pressable onPress={() => router.replace({ pathname: '/highlight-edit', params: { id: highlight } })} hitSlop={10} accessibilityLabel="Edit highlight">
+                <Ionicons name="create-outline" size={22} color="#fff" />
+              </Pressable>
+            )}
+            {story.isAuthor && !highlight && (
               <Pressable onPress={remove} hitSlop={10} accessibilityLabel="Delete story">
                 <Ionicons name="trash-outline" size={22} color="#fff" />
               </Pressable>

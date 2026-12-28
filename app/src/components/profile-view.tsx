@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { HighlightsRow } from '@/components/highlights-row';
 import { PostGrid } from '@/components/post-grid';
 import { PostList } from '@/components/post-list';
 import { Sheet } from '@/components/sheet';
@@ -93,6 +94,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           )}
         </View>
       </View>
+      {profile.canSeePosts && <HighlightsRow snapname={snapname} isMe={profile.isMe} />}
       {profile.canSeePosts && (
         <View style={[styles.tabs, { borderColor: t.border }]}>
           {TABS.map(({ key, icon, label }) => (

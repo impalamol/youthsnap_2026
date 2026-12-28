@@ -1,8 +1,8 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
-import type { DB } from '../db.ts';
+import { tx, type DB } from '../db.ts';
 import { UPLOAD_PATH, HttpError, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
-import { authorView, type UserRow } from '../views.ts';
+import { authorView, canSeeAccount, type UserRow } from '../views.ts';
 
 /** Spec: each photo shows for 10 seconds; a video story can be at most 45 seconds. */
 export const STORY_PHOTO_MS = 10_000;
@@ -28,6 +28,23 @@ const VISIBLE_AUTHOR = `(s.author_id = ?1 OR (
   s.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
   AND s.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))`;
 
+/**
+ * Opening one story (viewer ?1): your own always, an active one from someone you follow, or one
+ * kept in a highlight by an account whose profile you can see.
+ */
+const CAN_OPEN_STORY = `(s.author_id = ?1 OR (${ACTIVE} AND ${VISIBLE_AUTHOR}) OR (
+  s.id IN (SELECT story_id FROM highlight_stories)
+  AND s.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+  AND (s.author_id NOT IN (SELECT id FROM users WHERE is_private = 1)
+    OR s.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))))`;
+
+const MAX_HIGHLIGHTS = 50;
+
+const highlightSchema = z.object({
+  title: z.string().trim().min(1, 'Give the highlight a name.').max(30),
+  storyIds: z.array(z.number().int()).min(1, 'Choose at least one story.').max(100),
+});
+
 const createSchema = z
   .object({
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.'),
@@ -49,7 +66,7 @@ export function storyRoutes(db: DB) {
 
   const getStory = (req: Request) => {
     const row = db
-      .prepare(`SELECT s.* FROM stories s WHERE s.id = ?2 AND ${ACTIVE} AND ${VISIBLE_AUTHOR}`)
+      .prepare(`SELECT s.* FROM stories s WHERE s.id = ?2 AND ${CAN_OPEN_STORY}`)
       .get(me(req), Number(req.params.id)) as StoryRow | undefined;
     if (!row) throw new HttpError(404, 'This story is no longer available.');
     return row;
@@ -107,6 +124,89 @@ export function storyRoutes(db: DB) {
       .prepare(`SELECT s.* FROM stories s WHERE s.author_id = ?2 AND ${ACTIVE} AND ${VISIBLE_AUTHOR} ORDER BY s.id`)
       .all(me(req), user.id) as unknown as StoryRow[];
     res.json({ user: authorView(user), stories: stories.map((s) => storyView(s, me(req))) });
+  });
+
+  /** The signed-in user's stories, including expired ones, to choose highlights from. */
+  r.get('/archive', (req, res) => {
+    const stories = db.prepare('SELECT * FROM stories WHERE author_id = ? ORDER BY id DESC LIMIT 200').all(me(req)) as unknown as StoryRow[];
+    res.json({ stories: stories.map((s) => storyView(s, me(req))) });
+  });
+
+  const highlightStories = (highlightId: number) =>
+    db
+      .prepare('SELECT s.* FROM highlight_stories h JOIN stories s ON s.id = h.story_id WHERE h.highlight_id = ? ORDER BY s.id')
+      .all(highlightId) as unknown as StoryRow[];
+
+  const highlightView = (h: { id: number; title: string }) => {
+    const stories = highlightStories(h.id);
+    return { id: h.id, title: h.title, count: stories.length, coverUrl: stories.find((s) => s.media_type === 'image')?.media_url ?? null };
+  };
+
+  /** The account's highlights, or an empty list for a private account the viewer doesn't follow. */
+  r.get('/highlights/user/:snapname', (req, res) => {
+    const user = db.prepare('SELECT * FROM users WHERE snapname = ?').get(String(req.params.snapname)) as UserRow | undefined;
+    if (!user || isBlockedBetween(db, me(req), user.id)) throw new HttpError(404, 'User not found.');
+    const rows = canSeeAccount(db, me(req), user)
+      ? (db
+          .prepare(
+            `SELECT h.id, h.title FROM highlights h WHERE h.author_id = ?
+               AND EXISTS (SELECT 1 FROM highlight_stories x WHERE x.highlight_id = h.id) ORDER BY h.id DESC`,
+          )
+          .all(user.id) as { id: number; title: string }[])
+      : [];
+    res.json({ highlights: rows.map(highlightView) });
+  });
+
+  r.get('/highlights/:highlightId', (req, res) => {
+    const row = db
+      .prepare('SELECT h.id highlight_id, h.title, u.* FROM highlights h JOIN users u ON u.id = h.author_id WHERE h.id = ?')
+      .get(Number(req.params.highlightId)) as unknown as (UserRow & { highlight_id: number; title: string }) | undefined;
+    if (!row || isBlockedBetween(db, me(req), row.id) || !canSeeAccount(db, me(req), row)) throw new HttpError(404, 'Highlight not found.');
+    res.json({ title: row.title, user: authorView(row), stories: highlightStories(row.highlight_id).map((s) => storyView(s, me(req))) });
+  });
+
+  const ownHighlight = (req: Request) => {
+    const id = Number(req.params.highlightId);
+    if (!db.prepare('SELECT 1 FROM highlights WHERE id = ? AND author_id = ?').get(id, me(req))) throw new HttpError(404, 'Highlight not found.');
+    return id;
+  };
+
+  /** Replaces the highlight's stories. Only the author's own stories count. */
+  const setStories = (highlightId: number, authorId: number, storyIds: number[]) => {
+    db.prepare('DELETE FROM highlight_stories WHERE highlight_id = ?').run(highlightId);
+    const add = db.prepare(
+      'INSERT OR IGNORE INTO highlight_stories (highlight_id, story_id) SELECT ?, id FROM stories WHERE id = ? AND author_id = ?',
+    );
+    let added = 0;
+    for (const storyId of storyIds) added += Number(add.run(highlightId, storyId, authorId).changes);
+    if (!added) throw new HttpError(400, 'Choose at least one of your stories.');
+  };
+
+  r.post('/highlights', (req, res) => {
+    const input = highlightSchema.parse(req.body);
+    const { n } = db.prepare('SELECT COUNT(*) n FROM highlights WHERE author_id = ?').get(me(req)) as { n: number };
+    if (n >= MAX_HIGHLIGHTS) throw new HttpError(400, `You can have up to ${MAX_HIGHLIGHTS} highlights.`);
+    const id = tx(db, () => {
+      const { lastInsertRowid } = db.prepare('INSERT INTO highlights (author_id, title) VALUES (?, ?)').run(me(req), input.title);
+      setStories(Number(lastInsertRowid), me(req), input.storyIds);
+      return Number(lastInsertRowid);
+    });
+    res.status(201).json({ highlight: highlightView({ id, title: input.title }) });
+  });
+
+  r.put('/highlights/:highlightId', (req, res) => {
+    const id = ownHighlight(req);
+    const input = highlightSchema.parse(req.body);
+    tx(db, () => {
+      db.prepare('UPDATE highlights SET title = ? WHERE id = ?').run(input.title, id);
+      setStories(id, me(req), input.storyIds);
+    });
+    res.json({ highlight: highlightView({ id, title: input.title }) });
+  });
+
+  r.delete('/highlights/:highlightId', (req, res) => {
+    db.prepare('DELETE FROM highlights WHERE id = ?').run(ownHighlight(req));
+    res.status(204).end();
   });
 
   r.post('/', (req, res) => {

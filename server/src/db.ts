@@ -215,6 +215,21 @@ CREATE TABLE IF NOT EXISTS stories (
 );
 CREATE INDEX IF NOT EXISTS stories_author ON stories(author_id, expires_at);
 
+-- Story highlights: stories an author keeps on their profile after the 24 hours.
+CREATE TABLE IF NOT EXISTS highlights (
+  id         INTEGER PRIMARY KEY,
+  author_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  title      TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS highlight_stories (
+  highlight_id INTEGER NOT NULL REFERENCES highlights(id) ON DELETE CASCADE,
+  story_id     INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  PRIMARY KEY (highlight_id, story_id)
+);
+CREATE INDEX IF NOT EXISTS highlight_stories_story ON highlight_stories(story_id);
+
 CREATE TABLE IF NOT EXISTS story_views (
   story_id   INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
   viewer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
