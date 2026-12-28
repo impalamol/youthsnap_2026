@@ -16,6 +16,7 @@ export default function AppLayout() {
         <Stack.Screen name="share/[id]" options={{ title: 'Share' }} />
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
+        <Stack.Screen name="tag-groups" options={{ title: 'Tag groups' }} />
         <Stack.Screen name="blocked" options={{ title: 'Blocked people' }} />
         <Stack.Screen name="hidden-words" options={{ title: 'Hidden words' }} />
         <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />

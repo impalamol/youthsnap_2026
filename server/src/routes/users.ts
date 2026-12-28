@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
 import { Limiter } from '../limits.ts';
+import { TAG_PERMISSIONS } from '../tags.ts';
 import { messagingBlockReason } from './messages.ts';
 import { ACTIVITY_STATUSES, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
 
@@ -15,6 +16,7 @@ const updateSchema = z.object({
   avatarUrl: z.string().max(500).regex(UPLOAD_PATH).nullable().optional(),
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
   isPrivate: z.boolean().optional(),
+  tagPermission: z.enum(TAG_PERMISSIONS).optional(),
   hiddenWords: z.array(z.string().trim().min(1).max(40)).max(100, 'You can hide up to 100 words.').optional(),
 });
 
@@ -80,6 +82,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       bio: input.bio,
       avatar_url: input.avatarUrl,
       activity_status: input.activityStatus,
+      tag_permission: input.tagPermission,
     };
     const entries = Object.entries(columns).filter(([, v]) => v !== undefined) as [string, string | null][];
     if (entries.length) {
@@ -168,6 +171,11 @@ export function userRoutes(db: DB, uploadDir: string) {
   r.get('/:snapname/posts', (req, res) => {
     const user = findUser(req);
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    // ?media=tagged → posts by others where this person is publicly tagged.
+    if (req.query.media === 'tagged') {
+      const where = `p.id IN (SELECT post_id FROM post_tags WHERE user_id = ?2 AND is_private = 0) AND p.id < ?3 AND ${CAN_SEE_POST}`;
+      return void res.json({ posts: canSeeAccount(db, me(req), user) ? loadPosts(db, me(req), where, [user.id, before], 30) : [] });
+    }
     // ?media=all → photos and videos (profile grid), ?media=video → videos only.
     const media =
       req.query.media === 'all' ? "p.kind IN ('photo', 'video')" : req.query.media === 'video' ? "p.kind = 'video'" : '1';

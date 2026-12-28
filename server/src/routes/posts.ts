@@ -2,6 +2,7 @@ import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
 import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
+import { setPostTags, tagsSchema } from '../tags.ts';
 import {
   CAN_OPEN_POST,
   CAN_SEE_POST,
@@ -44,6 +45,7 @@ const createSchema = z
     format: z.enum(['two_minute']).optional(), // TwoMinuteStory; plain videos are reels
     challengeId: z.number().int().optional(), // enter this post in a challenge
     controls: controlsSchema.default({}),
+    tags: tagsSchema.default([]),
   })
   .superRefine((p, ctx) => {
     const need = (ok: boolean, message: string) => ok || ctx.addIssue({ code: 'custom', message });
@@ -76,6 +78,7 @@ const commentSchema = z.object({
 export function postRoutes(db: DB) {
   const r = Router();
   r.use(requireAuth);
+  const getUser = (id: number) => db.prepare('SELECT * FROM users WHERE id = ?').get(id) as unknown as UserRow;
 
   const getRow = (req: Request) => {
     const row = db.prepare(`SELECT p.* FROM posts p WHERE p.id = ?2 AND ${CAN_OPEN_POST}`).get(me(req), Number(req.params.id)) as
@@ -190,6 +193,7 @@ export function postRoutes(db: DB) {
       for (const tag of tags) insertTag.run(lastInsertRowid, tag);
       const insertPhoto = db.prepare('INSERT INTO post_photos (post_id, position, url, aspect) VALUES (?, ?, ?, ?)');
       photos.forEach((photo, i) => insertPhoto.run(lastInsertRowid, i, photo.url, photo.aspect));
+      if (input.tags.length) setPostTags(db, Number(lastInsertRowid), getUser(me(req)), input.tags);
       if (challenge) notify(db, challenge.author_id, me(req), 'challenge_entry', challenge.id);
       return Number(lastInsertRowid);
     });
@@ -244,6 +248,22 @@ export function postRoutes(db: DB) {
         for (const tag of tags) insertTag.run(row.id, tag);
       });
     }
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  /** Replaces the people tagged in the post. */
+  r.put('/:id/tags', (req, res) => {
+    const row = getOwnRow(req);
+    const { tags } = z.object({ tags: tagsSchema }).parse(req.body);
+    tx(db, () => setPostTags(db, row.id, getUser(me(req)), tags));
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  /** Lets a tagged person take their own name off a post. */
+  r.delete('/:id/tags/me', (req, res) => {
+    const row = getRow(req);
+    db.prepare('DELETE FROM post_tags WHERE post_id = ? AND user_id = ?').run(row.id, me(req));
+    db.prepare("DELETE FROM notifications WHERE type = 'tag' AND user_id = ? AND entity_id = ?").run(me(req), row.id);
     res.json({ post: loadPost(db, me(req), row.id) });
   });
 

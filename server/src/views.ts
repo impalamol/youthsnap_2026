@@ -1,5 +1,6 @@
 import type { DB } from './db.ts';
 import { MIN_AGE, ageGroupOf, ageOn } from './lib.ts';
+import { tagPermission } from './tags.ts';
 
 export interface UserRow {
   id: number;
@@ -19,6 +20,7 @@ export interface UserRow {
   is_admin: number;
   is_private: number;
   hidden_words: string;
+  tag_permission: 'everyone' | 'following' | 'nobody';
   created_at: string;
 }
 
@@ -91,6 +93,7 @@ export function selfView(u: UserRow) {
     isAdmin: !!u.is_admin,
     isPrivate: !!u.is_private,
     hiddenWords: JSON.parse(u.hidden_words) as string[],
+    tagPermission: tagPermission(u),
     minAge: MIN_AGE,
   };
 }
@@ -201,6 +204,16 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
   // Posts from before multi-photo support only have media_url.
   if (p.kind === 'photo' && p.media_url && photos.length === 0) photos.push({ url: p.media_url, aspect: 1 });
 
+  // Private tags only for the author and the person tagged; nobody across a block with the viewer.
+  const tags = db
+    .prepare(
+      `SELECT u.*, t.is_private tag_private FROM post_tags t JOIN users u ON u.id = t.user_id
+       WHERE t.post_id = ?2 AND (t.is_private = 0 OR ?1 IN (t.user_id, ?3))
+         AND t.user_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+       ORDER BY t.rowid`,
+    )
+    .all(viewerId, p.id, p.author_id) as unknown as (UserRow & { tag_private: number })[];
+
   // Entries are public posts, but a private challenge's title is only shown to people who can open it.
   const challenge = p.challenge_id
     ? (db
@@ -216,6 +229,7 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
     mediaUrl: p.media_url,
     photos: photos.map((x) => ({ url: x.url, aspect: x.aspect })),
     linkUrl: p.link_url,
+    tags: tags.map((u) => ({ user: authorView(u), isPrivate: !!u.tag_private, isMe: u.id === viewerId })),
     durationMs: p.duration_ms,
     format: p.format,
     challenge: challenge ? { id: challenge.id, title: challenge.title } : null,

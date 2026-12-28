@@ -215,6 +215,27 @@ CREATE TABLE IF NOT EXISTS stories (
 );
 CREATE INDEX IF NOT EXISTS stories_author ON stories(author_id, expires_at);
 
+-- People tagged in a post. A private tag is seen only by the author and the tagged person.
+CREATE TABLE IF NOT EXISTS post_tags (
+  post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  is_private INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (post_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS post_tags_user ON post_tags(user_id, post_id);
+
+CREATE TABLE IF NOT EXISTS tag_groups (
+  id       INTEGER PRIMARY KEY,
+  owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS tag_group_members (
+  group_id INTEGER NOT NULL REFERENCES tag_groups(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (group_id, user_id)
+);
+
 -- Story highlights: stories an author keeps on their profile after the 24 hours.
 CREATE TABLE IF NOT EXISTS highlights (
   id         INTEGER PRIMARY KEY,
@@ -310,6 +331,8 @@ function migrate(db: DB) {
   // Words the author doesn't want in comments on their posts (JSON list), and the comments they hide.
   if (!hasColumn('users', 'hidden_words')) db.exec("ALTER TABLE users ADD COLUMN hidden_words TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn('comments', 'hidden')) db.exec('ALTER TABLE comments ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+  // everyone | following (people they follow) | nobody
+  if (!hasColumn('users', 'tag_permission')) db.exec("ALTER TABLE users ADD COLUMN tag_permission TEXT NOT NULL DEFAULT 'everyone'");
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_private')) {
     db.exec('ALTER TABLE users ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0');

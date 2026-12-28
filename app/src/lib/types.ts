@@ -19,6 +19,7 @@ export interface Me extends Author {
   isAdmin: boolean;
   isPrivate: boolean;
   hiddenWords: string[];
+  tagPermission: 'everyone' | 'following' | 'nobody';
 }
 
 export interface Profile extends Author {
@@ -53,6 +54,19 @@ export interface PostPhoto {
   aspect: number;
 }
 
+export interface PostTag {
+  user: Author;
+  /** Seen only by the post's author and the tagged person. */
+  isPrivate: boolean;
+  isMe?: boolean;
+}
+
+export interface TagGroup {
+  id: number;
+  name: string;
+  members: Author[];
+}
+
 export interface Post {
   id: number;
   kind: 'text' | 'photo' | 'video' | 'link' | 'dare';
@@ -62,6 +76,7 @@ export interface Post {
   mediaUrl: string | null;
   photos: PostPhoto[];
   linkUrl: string | null;
+  tags: PostTag[];
   /** Video length for reels. */
   durationMs: number | null;
   format: 'two_minute' | null;

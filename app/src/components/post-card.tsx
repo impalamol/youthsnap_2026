@@ -10,7 +10,7 @@ import { AppText, Avatar } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
 import { activity, compact, displayName, timeAgo, tokenize } from '@/lib/format';
-import type { Author, Post } from '@/lib/types';
+import type { Author, Post, PostTag } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
 
 /** Text with tappable #hashtags and @mentions. */
@@ -112,6 +112,14 @@ export function PostCard({
     }
   };
 
+  const removeMyTag = async () => {
+    try {
+      onChange((await api<{ post: Post }>('DELETE', `/posts/${post.id}/tags/me`)).post);
+    } catch (e) {
+      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
+
   const share = () => router.push({ pathname: '/share/[id]', params: { id: post.id } });
 
   const open = () => !detail && router.push({ pathname: '/post/[id]', params: { id: post.id } });
@@ -147,6 +155,7 @@ export function PostCard({
         )}
         {post.title ? <AppText variant="heading">{post.title}</AppText> : null}
         {post.body ? <RichText text={post.body} numberOfLines={detail ? undefined : 6} /> : null}
+        {post.tags.length > 0 && <TagLine tags={post.tags} />}
         {post.photos.length > 0 && (
           <View style={styles.photos}>
             <PhotoCarousel photos={post.photos} label={post.title ?? 'Photo'} onDoubleTap={() => post.myReaction !== 1 && react(1)} />
@@ -214,6 +223,7 @@ export function PostCard({
         actions={[
           { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark-outline', onPress: toggleSave },
           { label: `View @${post.author.snapname}`, icon: 'person-outline', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
+          ...(post.tags.some((x) => x.isMe) ? [{ label: 'Remove my tag', icon: 'pricetag-outline' as const, onPress: removeMyTag }] : []),
           ...(post.isAuthor
             ? [
                 { label: 'Edit', icon: 'create-outline' as const, onPress: () => router.push({ pathname: '/edit-post/[id]', params: { id: post.id } }) },
@@ -232,6 +242,28 @@ export function PostCard({
         ]}
       />
     </View>
+  );
+}
+
+/** "With ★ @someone": the people tagged in a post. */
+export function TagLine({ tags }: { tags: PostTag[] }) {
+  const t = useTheme();
+  return (
+    <AppText variant="small" color="textSecondary">
+      With{' '}
+      {tags.map(({ user, isPrivate }, i) => (
+        <Text key={user.snapname}>
+          {i > 0 ? ', ' : ''}
+          <Text
+            style={{ color: t.primary, fontWeight: '600' }}
+            onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: user.snapname } })}
+            accessibilityRole="link">
+            ★ @{user.snapname}
+          </Text>
+          {isPrivate ? ' 🔒' : ''}
+        </Text>
+      ))}
+    </AppText>
   );
 }
 

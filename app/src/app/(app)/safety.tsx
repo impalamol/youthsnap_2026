@@ -3,12 +3,16 @@ import { router } from 'expo-router';
 import { useState, type ComponentProps } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Column, ErrorBanner } from '@/components/ui';
+import { AppText, Chip, Column, ErrorBanner } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
-import { post } from '@/lib/api';
+import { api, post } from '@/lib/api';
+import { useMe, useSession } from '@/lib/session';
+import type { Me } from '@/lib/types';
 
 export default function SafetyScreen() {
   const t = useTheme();
+  const me = useMe();
+  const { setUser } = useSession();
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -22,6 +26,15 @@ export default function SafetyScreen() {
     }
   };
 
+  const setTagPermission = async (tagPermission: Me['tagPermission']) => {
+    setError(null);
+    try {
+      setUser((await api<{ user: Me }>('PATCH', '/users/me', { tagPermission })).user);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not save.');
+    }
+  };
+
   return (
     <ScrollView style={{ backgroundColor: t.background }}>
       <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
@@ -29,6 +42,19 @@ export default function SafetyScreen() {
         <View style={[styles.group, { backgroundColor: t.surface }]}>
           <Row icon="ban-outline" title="Blocked people" detail="See who you blocked, and unblock them" onPress={() => router.push('/blocked')} />
           <Row icon="eye-off-outline" title="Hidden words" detail="Hide comments with words you don’t want to see" onPress={() => router.push('/hidden-words')} />
+        </View>
+        <View style={[styles.group, styles.tags, { backgroundColor: t.surface }]}>
+          <AppText variant="label">Who can tag you in posts</AppText>
+          <View style={styles.chips}>
+            {/* Teens can only be tagged by people they follow, so "Everyone" isn't offered. */}
+            {!me.isMinor && <Chip label="Everyone" selected={me.tagPermission === 'everyone'} onPress={() => setTagPermission('everyone')} />}
+            <Chip label="People I follow" selected={me.tagPermission === 'following'} onPress={() => setTagPermission('following')} />
+            <Chip label="Nobody" selected={me.tagPermission === 'nobody'} onPress={() => setTagPermission('nobody')} />
+          </View>
+          <AppText variant="caption">You can always remove your tag from a post’s menu.</AppText>
+        </View>
+        <View style={[styles.group, { backgroundColor: t.surface }]}>
+          <Row icon="people-outline" title="Tag groups" detail="Tag the same friends together" onPress={() => router.push('/tag-groups')} />
         </View>
         <View style={[styles.group, { backgroundColor: t.surface }]}>
           <Row icon="phone-portrait-outline" title="Log out other devices" detail={message ?? 'Stay logged in only on this phone'} onPress={signOutOthers} />
@@ -57,5 +83,7 @@ function Row({ icon, title, detail, onPress, danger }: { icon: ComponentProps<ty
 
 const styles = StyleSheet.create({
   group: { borderRadius: Radius.md, paddingHorizontal: Spacing.three },
+  tags: { paddingVertical: Spacing.three, gap: Spacing.two },
+  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three, minHeight: 64, paddingVertical: Spacing.two },
 });

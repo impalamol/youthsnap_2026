@@ -16,6 +16,7 @@ const MESSAGES: Record<string, string> = {
   comment: 'commented on your post',
   reply: 'replied to your comment',
   discussion_reply: 'replied in your discussion',
+  tag: 'tagged you in a post',
   challenge: 'challenged you! 🏆 Will you accept?',
   challenge_entry: 'entered your challenge',
 };

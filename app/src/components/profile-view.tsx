@@ -14,12 +14,13 @@ import { activity, compact, displayName } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
-type ProfileTab = 'grid' | 'reels' | 'all';
-const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '' };
+type ProfileTab = 'grid' | 'reels' | 'all' | 'tagged';
+const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '', tagged: '?media=tagged' };
 const TABS: { key: ProfileTab; icon: ComponentProps<typeof Ionicons>['name']; label: string }[] = [
   { key: 'grid', icon: 'grid', label: 'Photos and videos' },
   { key: 'reels', icon: 'film', label: 'Reels' },
   { key: 'all', icon: 'list', label: 'All posts' },
+  { key: 'tagged', icon: 'pricetag', label: 'Tagged posts' },
 ];
 
 export function ProfileView({ snapname, actions }: { snapname: string; actions?: ReactNode }) {
@@ -130,8 +131,8 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             />
           </Column>
         </ScrollView>
-      ) : tab === 'all' ? (
-        <PostList feed={feed} header={header} empty={<EmptyState icon="chatbox-outline" title="No posts yet" />} />
+      ) : tab === 'all' || tab === 'tagged' ? (
+        <PostList feed={feed} header={header} empty={<EmptyState icon={tab === 'all' ? 'chatbox-outline' : 'pricetag-outline'} title={tab === 'all' ? 'No posts yet' : 'No tagged posts yet'} />} />
       ) : (
         <PostGrid
           feed={feed}

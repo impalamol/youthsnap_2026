@@ -7,12 +7,13 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { TagPeople } from '@/components/tag-picker';
 import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
 import { recordVideo, takePhoto } from '@/lib/camera';
 import { useMe } from '@/lib/session';
-import type { PostControls, PostPhoto } from '@/lib/types';
+import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
 type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare';
@@ -54,6 +55,7 @@ export default function ComposeScreen() {
   const [linkUrl, setLinkUrl] = useState('');
   const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [controls, setControls] = useState(DEFAULT_CONTROLS);
+  const [tags, setTags] = useState<PostTag[]>([]);
   const [showControls, setShowControls] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -126,6 +128,7 @@ export default function ComposeScreen() {
         format: kind === 'video' && twoMinute ? 'two_minute' : undefined,
         challengeId: params.challengeId ? Number(params.challengeId) : undefined,
         controls,
+        tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
       });
       router.back();
     } catch (e) {
@@ -272,6 +275,8 @@ export default function ComposeScreen() {
             hint={`${body.length}/${bodyLimit}${hashtagCount ? ` · ${hashtagCount}/30 hashtags` : ''}`}
             error={hashtagCount > 30 ? 'Use at most 30 hashtags.' : null}
           />
+
+          <TagPeople tags={tags} onChange={setTags} />
 
           <Pressable onPress={() => setShowControls((s) => !s)} style={styles.controlsHeader} accessibilityRole="button">
             <Ionicons name="options-outline" size={20} color={t.text} />

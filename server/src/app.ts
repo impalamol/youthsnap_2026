@@ -11,6 +11,7 @@ import { messageRoutes } from './routes/messages.ts';
 import { postRoutes, searchRoutes } from './routes/posts.ts';
 import { storyRoutes } from './routes/stories.ts';
 import { discussionRoutes, notificationRoutes, reportRoutes, uploadRoutes } from './routes/social.ts';
+import { tagRoutes } from './routes/tags.ts';
 import { userRoutes } from './routes/users.ts';
 
 export interface AppOptions {
@@ -41,6 +42,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/messages', messageRoutes(db));
   app.use('/stories', storyRoutes(db));
   app.use('/challenges', challengeRoutes(db));
+  app.use('/tags', tagRoutes(db));
   app.use('/reports', reportRoutes(db));
   app.use('/uploads', uploadRoutes(opts.uploadDir));
 

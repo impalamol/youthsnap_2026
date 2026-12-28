@@ -3,16 +3,18 @@ import { useEffect, useState } from 'react';
 import { ScrollView } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { TagPeople } from '@/components/tag-picker';
 import { Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Spacing } from '@/constants/theme';
 import { api, get } from '@/lib/api';
-import type { Post } from '@/lib/types';
+import type { Post, PostTag } from '@/lib/types';
 
 export default function EditPostScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [post, setPost] = useState<Post | null>(null);
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
+  const [tags, setTags] = useState<PostTag[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -22,6 +24,7 @@ export default function EditPostScreen() {
         setPost(r.post);
         setTitle(r.post.title ?? '');
         setBody(r.post.body);
+        setTags(r.post.tags);
       })
       .catch((e: Error) => setError(e.message));
   }, [id]);
@@ -36,6 +39,7 @@ export default function EditPostScreen() {
     setError(null);
     try {
       await api('PATCH', `/posts/${id}`, { title, body });
+      if (tags !== post.tags) await api('PUT', `/posts/${id}/tags`, { tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })) });
       router.back();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not save.');
@@ -56,6 +60,7 @@ export default function EditPostScreen() {
             maxLength={max}
             hint={`${body.length}/${max}`}
           />
+          <TagPeople tags={tags} onChange={setTags} />
           <ErrorBanner message={error} />
           <Button title="Save" onPress={save} loading={saving} disabled={needsText && !body.trim()} />
         </Column>
