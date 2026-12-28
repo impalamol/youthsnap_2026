@@ -177,6 +177,11 @@ export function extractHashtags(text: string): string[] {
   return [...tags];
 }
 
+/** Snapnames written as @name, without a full stop that ends the sentence. */
+export function extractMentions(text: string): string[] {
+  return [...new Set([...text.matchAll(/@([A-Za-z0-9_.]+)/g)].map((m) => m[1].replace(/\.+$/, '').toLowerCase()))].filter(Boolean);
+}
+
 /** Whether the text has one of these words or phrases in it, as whole words, in any script. */
 export function containsWord(text: string, words: string[]): boolean {
   if (!words.length) return false;
@@ -208,7 +213,7 @@ export const NOTIFICATION_GROUPS = {
   likes: ['like', 'comment_like', 'story_like'],
   comments: ['comment', 'reply', 'story_reply', 'discussion_reply'],
   follows: ['follow', 'follow_accepted'],
-  tags: ['tag'],
+  tags: ['tag', 'mention'],
   invites: ['challenge', 'discussion_invite', 'meeting'],
   challenges: ['challenge_entry'],
   photos: ['photo_update'],

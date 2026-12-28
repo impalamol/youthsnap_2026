@@ -44,6 +44,8 @@ export default function MyProfileScreen() {
           ...(me.isPrivate
             ? [{ label: 'Follow requests', icon: 'user-plus' as const, onPress: () => router.push('/follow-requests') }]
             : []),
+          ...(me.professional ? [{ label: 'Professional dashboard', icon: 'chart-bar' as const, onPress: () => router.push('/dashboard') }] : []),
+          { label: 'Account type', icon: 'user', onPress: () => router.push('/account-type') },
           { label: 'Achievements', icon: 'trophy', onPress: () => router.push('/achievements') },
           { label: 'SnapStatistics', icon: 'chart-bar', onPress: () => router.push('/statistics') },
           { label: 'Reminders', icon: 'alarm', onPress: () => router.push('/reminders') },

@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { PersonName } from '@/components/person-name';
 import { Icon } from '@/components/icon';
@@ -14,7 +14,7 @@ import { Spacing, useTheme } from '@/constants/theme';
 import { api, get, post } from '@/lib/api';
 import { activity, compact } from '@/lib/format';
 import { useHearts } from '@/lib/hearts';
-import type { Profile } from '@/lib/types';
+import type { Professional, Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
 type ProfileTab = 'grid' | 'reels' | 'all' | 'tagged';
@@ -99,7 +99,11 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
             {status.emoji} {status.label}
           </AppText>
         </View>
+        {profile.professional && (
+          <AppText variant="small" color="textSecondary">{profile.professional.category}</AppText>
+        )}
         {profile.bio && <AppText>{profile.bio}</AppText>}
+        {profile.professional && <Contacts of={profile.professional} />}
         <View style={styles.actions}>
           {profile.isMe ? (
             actions
@@ -188,6 +192,24 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         ]}
       />
     </>
+  );
+}
+
+/** Email, call and website buttons of a professional account. */
+function Contacts({ of }: { of: Professional }) {
+  const open = (url: string) => Linking.openURL(url).catch(() => Alert.alert('No app on this phone can open that.'));
+  const buttons = [
+    of.email && { title: 'Email', url: `mailto:${of.email}` },
+    of.phone && { title: 'Call', url: `tel:${of.phone.replace(/[^+0-9]/g, '')}` },
+    of.website && { title: 'Website', url: of.website },
+  ].filter((x) => !!x);
+  if (!buttons.length) return null;
+  return (
+    <View style={styles.actions}>
+      {buttons.map((x) => (
+        <Button key={x.title} small title={x.title} variant="secondary" onPress={() => open(x.url)} style={{ flex: 1 }} />
+      ))}
+    </View>
   );
 }
 

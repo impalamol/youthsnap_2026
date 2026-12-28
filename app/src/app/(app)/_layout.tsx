@@ -42,6 +42,8 @@ export default function AppLayout() {
         <Stack.Screen name="hidden-words" options={{ title: 'Hidden words' }} />
         <Stack.Screen name="delete-account" options={{ title: 'Delete account' }} />
         <Stack.Screen name="follow-requests" options={{ title: 'Follow requests' }} />
+        <Stack.Screen name="account-type" options={{ title: 'Account type' }} />
+        <Stack.Screen name="dashboard" options={{ title: 'Professional dashboard' }} />
         <Stack.Screen name="likes/[id]" options={{ title: 'Likes' }} />
         <Stack.Screen name="people/[snapname]" options={{ title: '' }} />
         <Stack.Screen name="hashtag/[tag]" options={{ title: '' }} />

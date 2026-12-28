@@ -9,7 +9,17 @@ export interface Author {
 
 export type Gender = 'female' | 'male';
 
+/** Creator and business accounts. Empty contact fields are not shown. */
+export interface Professional {
+  type: 'creator' | 'business';
+  category: string;
+  email: string;
+  phone: string;
+  website: string;
+}
+
 export interface Me extends Author {
+  professional: Professional | null;
   id: number;
   gender: Gender | null;
   firstName: string;
@@ -51,6 +61,7 @@ export interface Profile extends Author {
   /** False for a private account the viewer doesn't follow. */
   canSeePosts: boolean;
   followRequested: boolean;
+  professional: Professional | null;
   /** B-Buddy state: `received` means they asked and are waiting for your answer. */
   buddy: 'none' | 'sent' | 'received' | 'buddies';
 }

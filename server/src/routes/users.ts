@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { NOTIFICATION_GROUP_NAMES, HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
+import { ageOn, NOTIFICATION_GROUP_NAMES, HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
 import { Limiter } from '../limits.ts';
 import { TAG_PERMISSIONS } from '../tags.ts';
 import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
@@ -27,6 +27,15 @@ const updateSchema = z.object({
   /** Groups of notifications to stop. */
   muted: z.array(z.enum(NOTIFICATION_GROUP_NAMES)).max(NOTIFICATION_GROUP_NAMES.length).optional(),
   hiddenWords: z.array(z.string().trim().min(1).max(40)).max(100, 'You can hide up to 100 words.').optional(),
+});
+
+const optional = <T extends z.ZodType>(schema: T) => z.union([z.literal(''), schema]).default('');
+const professionalSchema = z.object({
+  type: z.enum(['creator', 'business']),
+  category: z.string().trim().min(2, 'Say what you do.').max(40),
+  email: optional(z.email('Enter a valid email address.').max(200)),
+  phone: optional(z.string().trim().regex(/^\+?[0-9 -]{8,16}$/, 'Enter a valid phone number.')),
+  website: optional(z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(300)),
 });
 
 /** Every column that holds an uploaded file: table, column, and the owner's id column (or a way to reach it). */
@@ -84,9 +93,25 @@ export function userRoutes(db: DB, uploadDir: string) {
 
   r.get('/me', (req, res) => res.json({ user: selfView(getMe(req)) }));
 
+  r.put('/me/professional', (req, res) => {
+    const input = professionalSchema.parse(req.body);
+    const user = getMe(req);
+    if (ageOn(user.dob) < 18) throw new HttpError(403, 'Professional accounts are for people aged 18 and over.');
+    if (user.is_private) throw new HttpError(400, 'Professional accounts are public. Turn off the private account first.');
+    db.prepare('UPDATE users SET professional = ? WHERE id = ?').run(JSON.stringify(input), user.id);
+    res.json({ user: selfView(getMe(req)) });
+  });
+
+  /** Back to a personal account; the contact details are removed. */
+  r.delete('/me/professional', (req, res) => {
+    db.prepare('UPDATE users SET professional = NULL WHERE id = ?').run(me(req));
+    res.json({ user: selfView(getMe(req)) });
+  });
+
   r.patch('/me', (req, res) => {
     const input = updateSchema.parse(req.body);
     const before = getMe(req);
+    if (input.isPrivate && before.professional) throw new HttpError(400, 'Professional accounts are public. Switch to a personal account first.');
     const columns: Record<string, string | null | undefined> = {
       nickname: input.nickname,
       native_name: input.nativeName,

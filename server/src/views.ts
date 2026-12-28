@@ -24,6 +24,7 @@ export interface UserRow {
   hidden_words: string;
   cover_urls: string;
   nickname_asked: number;
+  professional: string | null;
   muted: string;
   tag_permission: 'everyone' | 'following' | 'nobody';
   created_at: string;
@@ -86,6 +87,16 @@ export function authorView(u: Pick<UserRow, 'snapname' | 'first_name' | 'last_na
 }
 
 /** Everything the signed-in user may see about themselves. */
+export interface Professional {
+  type: 'creator' | 'business';
+  category: string;
+  /** Shown on the profile as buttons, so people only give what they want everyone to see. */
+  email: string;
+  phone: string;
+  website: string;
+}
+const professionalView = (u: UserRow) => (u.professional ? (JSON.parse(u.professional) as Professional) : null);
+
 export function selfView(u: UserRow) {
   return {
     id: u.id,
@@ -101,6 +112,7 @@ export function selfView(u: UserRow) {
     isMinor: ageOn(u.dob) < 18,
     isAdmin: !!u.is_admin,
     isPrivate: !!u.is_private,
+    professional: professionalView(u),
     hiddenWords: JSON.parse(u.hidden_words) as string[],
     tagPermission: tagPermission(u),
     /** Groups of notifications turned off. */
@@ -134,6 +146,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
       viewerId && db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?').get(viewerId, u.id)
     ),
     isPrivate: !!u.is_private,
+    professional: professionalView(u),
     canSeePosts: canSeeAccount(db, viewerId, u),
     /** The viewer asked to follow this private account and is waiting for an answer. */
     followRequested: !!(

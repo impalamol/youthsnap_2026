@@ -444,6 +444,8 @@ function migrate(db: DB) {
   for (const column of ['edited_at', 'pinned_at', 'archived_at']) {
     if (!hasColumn('posts', column)) db.exec(`ALTER TABLE posts ADD COLUMN ${column} TEXT`);
   }
+  // Professional accounts: JSON, see professionalSchema in routes/users.ts. Null for a personal account.
+  if (!hasColumn('users', 'professional')) db.exec('ALTER TABLE users ADD COLUMN professional TEXT');
   if (!hasColumn('messages', 'kind')) {
     db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); // text | photo | post | voice
     db.exec('ALTER TABLE messages ADD COLUMN media_url TEXT');

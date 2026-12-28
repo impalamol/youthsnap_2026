@@ -3,10 +3,10 @@ import { z } from 'zod';
 import { AWARD_KINDS, REACH, sqlTime } from '../awards.ts';
 import { TOPIC_GROUPS, TOPICS } from '../topics.ts';
 import { tx, type DB } from '../db.ts';
-import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, VOICE_MAX_MS, VOICE_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
+import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, VOICE_MAX_MS, VOICE_PATH, extractHashtags, extractMentions, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
 import type { LinkPreviewer } from '../link-preview.ts';
 import { Limiter } from '../limits.ts';
-import { setPostTags, tagsSchema } from '../tags.ts';
+import { setPostTags, tagsSchema, tagPermission } from '../tags.ts';
 import {
   CAN_OPEN_POST,
   CAN_SEE_POST,
@@ -106,6 +106,7 @@ const editSchema = z.object({
 
 const MAX_PINNED = 3;
 const HISTORY_SIZE = 50;
+const MAX_MENTIONS = 20;
 
 const commentSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -136,6 +137,19 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       | undefined;
     if (!row) throw new HttpError(404, 'Post not found.');
     return row;
+  };
+
+  /** Tells people written as @name, if they let this person tag them and can see the post. `skip`: people told already. */
+  const notifyMentions = (postId: number, actorId: number, text: string, skip: number[] = []) => {
+    for (const snapname of extractMentions(text).slice(0, MAX_MENTIONS)) {
+      const user = db.prepare('SELECT * FROM users WHERE snapname = ? COLLATE NOCASE AND verified = 1').get(snapname) as UserRow | undefined;
+      if (!user || user.id === actorId || skip.includes(user.id) || isBlockedBetween(db, actorId, user.id)) continue;
+      const allowed = tagPermission(user);
+      if (allowed === 'nobody') continue;
+      if (allowed === 'following' && !db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?').get(user.id, actorId)) continue;
+      if (!db.prepare(`SELECT 1 FROM posts p WHERE p.id = ?2 AND ${CAN_SEE_POST}`).get(user.id, postId)) continue;
+      notify(db, user.id, actorId, 'mention', postId);
+    }
   };
 
   /** `following` = me + people I follow; `discover` = everyone. Paginate with ?before=<post id>. */
@@ -291,6 +305,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       if (challenge) notify(db, challenge.author_id, me(req), 'challenge_entry', challenge.id);
       return Number(lastInsertRowid);
     });
+    const tagged = db.prepare('SELECT user_id FROM post_tags WHERE post_id = ?').all(id) as { user_id: number }[];
+    notifyMentions(id, me(req), `${input.title ?? ''} ${input.body}`, tagged.map((x) => x.user_id));
     if (input.kind === 'link') void addPreview(id, me(req), input.linkUrl!);
     res.status(201).json({ post: loadPost(db, me(req), id) });
   });
@@ -361,6 +377,10 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
         const insertTag = db.prepare('INSERT INTO post_hashtags (post_id, tag) VALUES (?, ?)');
         for (const tag of tags) insertTag.run(row.id, tag);
       });
+      // Only names that are new in the text, so an edit doesn't tell the same people again.
+      const old = new Set(extractMentions(`${row.title ?? ''} ${row.body}`));
+      const added = extractMentions(`${title ?? ''} ${input.body}`).filter((x) => !old.has(x));
+      notifyMentions(row.id, me(req), added.map((x) => `@${x}`).join(' '));
     }
     res.json({ post: loadPost(db, me(req), row.id) });
   });
@@ -552,6 +572,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       .run(row.id, me(req), input.parentId ?? null, input.body, input.isPrivate ? 1 : 0, hidden ? 1 : 0);
     if (!hidden) notify(db, row.author_id, me(req), 'comment', row.id);
     if (!hidden && parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
+    if (!hidden && !input.isPrivate) notifyMentions(row.id, me(req), input.body, [row.author_id, parentAuthor ?? 0]);
     res.status(201).json({ id: Number(lastInsertRowid) });
   });
 
