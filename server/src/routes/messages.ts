@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { HttpError, UPLOAD_PATH, ageOn, isBlockedBetween, me, requireAuth } from '../lib.ts';
+import { HttpError, UPLOAD_PATH, VOICE_MAX_MS, VOICE_PATH, ageOn, isBlockedBetween, me, requireAuth } from '../lib.ts';
 import { authorView, loadPost, type UserRow } from '../views.ts';
 
 const isMinor = (u: Pick<UserRow, 'dob'>) => ageOn(u.dob) < 18;
@@ -20,26 +20,30 @@ export function messagingBlockReason(db: DB, a: UserRow, b: UserRow): string | n
   return null;
 }
 
-/** Photos can't be sent between a teen and an adult, even when they may chat. */
-const canSendPhotos = (a: UserRow, b: UserRow) => isMinor(a) === isMinor(b);
+/** Photos and voice messages can't be sent between a teen and an adult, even when they may chat. */
+const canSendMedia = (a: UserRow, b: UserRow) => isMinor(a) === isMinor(b);
 
 const sendSchema = z
   .object({
     body: z.string().trim().max(2000).default(''),
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo first.').optional(),
     postId: z.number().int().optional(),
+    /** Length of a voice message; `mediaUrl` is then the recording. */
+    voiceMs: z.number().int().min(1).max(VOICE_MAX_MS + 1000, 'Voice messages can be up to 2 minutes.').optional(),
   })
   .refine((m) => m.body || m.mediaUrl || m.postId, 'Write a message first.')
-  .refine((m) => !(m.mediaUrl && m.postId), 'Send the photo and the post separately.');
+  .refine((m) => !(m.mediaUrl && m.postId), 'Send the photo and the post separately.')
+  .refine((m) => (m.voiceMs !== undefined) === VOICE_PATH.test(m.mediaUrl ?? ''), 'That recording can’t be sent.');
 
 /** What the inbox shows for a message without text. */
-const PREVIEW: Record<string, string> = { photo: '📷 Photo', post: '↗️ Shared a post' };
+const PREVIEW: Record<string, string> = { photo: '📷 Photo', voice: '🎤 Voice message', post: '↗️ Shared a post' };
 
 interface MessageRow {
   id: number;
   sender_id: number;
-  kind: 'text' | 'photo' | 'post';
+  kind: 'text' | 'photo' | 'post' | 'voice';
   media_url: string | null;
+  duration_ms: number | null;
   post_id: number | null;
   body: string;
   created_at: string;
@@ -53,6 +57,7 @@ const messageView = (db: DB, m: MessageRow, viewerId: number) => {
     kind: m.kind,
     body: m.body,
     mediaUrl: m.media_url,
+    durationMs: m.duration_ms,
     post: shared
       ? { id: shared.id, kind: shared.kind, title: shared.title, body: shared.body, coverUrl: shared.photos[0]?.url ?? null, author: shared.author }
       : null,
@@ -185,7 +190,7 @@ export function messageRoutes(db: DB) {
         id: c.id,
         with: authorView(c.other),
         canSend: messagingBlockReason(db, getUser(me(req)), c.other) === null,
-        canSendPhotos: canSendPhotos(getUser(me(req)), c.other),
+        canSendMedia: canSendMedia(getUser(me(req)), c.other),
         // Spec: Telepathy shows when the other person has seen your message.
         seenUpTo: otherRead.last_read_id,
       },
@@ -195,22 +200,22 @@ export function messageRoutes(db: DB) {
 
   r.post('/:id', (req, res) => {
     const c = getConversation(req);
-    const { body, mediaUrl, postId } = sendSchema.parse(req.body);
+    const { body, mediaUrl, postId, voiceMs } = sendSchema.parse(req.body);
     const reason = messagingBlockReason(db, getUser(me(req)), c.other);
     if (reason) throw new HttpError(403, reason);
-    if (mediaUrl && !canSendPhotos(getUser(me(req)), c.other)) {
-      throw new HttpError(403, 'Photos can’t be sent between teen and adult accounts.');
+    if (mediaUrl && !canSendMedia(getUser(me(req)), c.other)) {
+      throw new HttpError(403, 'Photos and voice messages can’t be sent between teen and adult accounts.');
     }
     if (postId) {
       const shared = loadPost(db, me(req), postId);
       if (!shared) throw new HttpError(404, 'Post not found.');
       if (!shared.controls.share && !shared.isAuthor) throw new HttpError(400, 'Sharing is turned off for this post.');
     }
-    const kind = postId ? 'post' : mediaUrl ? 'photo' : 'text';
+    const kind = postId ? 'post' : voiceMs ? 'voice' : mediaUrl ? 'photo' : 'text';
     const message = tx(db, () => {
       const { lastInsertRowid } = db
-        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id) VALUES (?, ?, ?, ?, ?, ?)')
-        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null);
+        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
+        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null);
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(lastInsertRowid) as unknown as MessageRow;
       db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(row.created_at, c.id);
       // Your own message counts as read by you.

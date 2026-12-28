@@ -27,7 +27,7 @@ test('photos never pass between a teen and an adult', async () => {
   assert.equal((await send(id, adult, { body: 'hello' })).status, 201);
   assert.equal((await send(id, adult, { mediaUrl: '/uploads/p.jpg' })).status, 403);
   assert.equal((await send(id, teen, { mediaUrl: '/uploads/p.jpg' })).status, 403);
-  assert.equal((await call('GET', `/messages/${id}`, undefined, teen.token)).body.conversation.canSendPhotos, false);
+  assert.equal((await call('GET', `/messages/${id}`, undefined, teen.token)).body.conversation.canSendMedia, false);
   // Two teens (both private, following each other) can.
   for (const [x, y] of [[teen, friend], [friend, teen]] as const) {
     await call('POST', `/users/${y.snapname}/follow`, {}, x.token);

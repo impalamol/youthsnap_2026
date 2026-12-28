@@ -7,6 +7,7 @@ import { FlatList, Modal, Pressable, StyleSheet, TextInput, View } from 'react-n
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Avatar, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
+import { VoiceBubble, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, mediaUri, post, uploadMedia } from '@/lib/api';
 import { takePhoto } from '@/lib/camera';
@@ -19,13 +20,13 @@ const POLL_MS = 3000;
 interface ChatState {
   with: Author;
   canSend: boolean;
-  canSendPhotos: boolean;
+  canSendMedia: boolean;
   seenUpTo: number;
   messages: ChatMessage[];
 }
 
 interface ChatResponse {
-  conversation: { with: Author; canSend: boolean; canSendPhotos: boolean; seenUpTo: number };
+  conversation: { with: Author; canSend: boolean; canSendMedia: boolean; seenUpTo: number };
   messages: ChatMessage[];
 }
 
@@ -41,6 +42,8 @@ export default function ChatScreen() {
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<number | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [playingId, setPlayingId] = useState<number | null>(null);
   const lastId = useRef(0);
 
   // Initial load, then poll for newer messages.
@@ -70,7 +73,7 @@ export default function ChatScreen() {
   if (loadError) return <EmptyState icon="chatbubble-ellipses-outline" title="Chat unavailable" message={loadError} />;
   if (!chat) return <Loading />;
 
-  const deliver = async (message: { body?: string; mediaUrl?: string }) => {
+  const deliver = async (message: { body?: string; mediaUrl?: string; voiceMs?: number }) => {
     const res = await post<{ message: ChatMessage }>(`/messages/${id}`, message);
     setChat((cur) => {
       if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
@@ -119,6 +122,15 @@ export default function ChatScreen() {
     await deliver({ mediaUrl: (await uploadMedia(asset, setProgress)).url });
   };
 
+  const sendVoice = (clip: VoiceClip) => {
+    setRecording(false);
+    attempt(async () => {
+      setProgress(0);
+      const { url } = await uploadMedia(clip, setProgress);
+      await deliver({ mediaUrl: url, voiceMs: clip.durationMs });
+    });
+  };
+
   const lastMine = [...chat.messages].reverse().find((m) => m.isMine);
   const status = activity(chat.with.activityStatus);
   const reversed = [...chat.messages].reverse();
@@ -160,7 +172,17 @@ export default function ChatScreen() {
           renderItem={({ item: m }) => (
             <View style={[styles.bubbleRow, { justifyContent: m.isMine ? 'flex-end' : 'flex-start' }]}>
               <View style={{ maxWidth: '80%', alignItems: m.isMine ? 'flex-end' : 'flex-start', gap: 2 }}>
-                {m.mediaUrl && (
+                {m.kind === 'voice' && m.mediaUrl && (
+                  <VoiceBubble
+                    url={m.mediaUrl}
+                    durationMs={m.durationMs ?? 1}
+                    isMine={m.isMine}
+                    active={playingId === m.id}
+                    onStart={() => setPlayingId(m.id)}
+                    onEnd={() => setPlayingId((cur) => (cur === m.id ? null : cur))}
+                  />
+                )}
+                {m.kind === 'photo' && m.mediaUrl && (
                   <Pressable onPress={() => setViewing(m.mediaUrl)} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
                     <Image source={{ uri: mediaUri(m.mediaUrl) }} style={[styles.photo, { backgroundColor: t.surface }]} contentFit="cover" transition={150} />
                   </Pressable>
@@ -189,14 +211,23 @@ export default function ChatScreen() {
         <Column style={[styles.composer, { borderTopColor: t.border }]}>
           <ErrorBanner message={error} />
           <UploadProgress value={progress} />
-          {chat.canSend ? (
+          {chat.canSend && recording ? (
+            <VoiceRecorder
+              onSend={sendVoice}
+              onCancel={() => setRecording(false)}
+              onError={(message) => {
+                setRecording(false);
+                setError(message);
+              }}
+            />
+          ) : chat.canSend ? (
             <View style={[styles.inputRow, { backgroundColor: t.surface }]}>
-              {chat.canSendPhotos && (
+              {chat.canSendMedia && (
                 <Pressable onPress={shootPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Take a photo">
                   <Ionicons name="camera-outline" size={25} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
               )}
-              {chat.canSendPhotos && (
+              {chat.canSendMedia && (
                 <Pressable onPress={sendPhoto} disabled={sending} hitSlop={8} accessibilityLabel="Send a photo">
                   <Ionicons name="image-outline" size={24} color={sending ? t.textSecondary : t.primary} />
                 </Pressable>
@@ -213,9 +244,23 @@ export default function ChatScreen() {
                 onSubmitEditing={send}
                 submitBehavior="submit"
               />
-              <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
-                <Ionicons name="send" size={22} color={text.trim() ? t.primary : t.textSecondary} />
-              </Pressable>
+              {chat.canSendMedia && !text.trim() ? (
+                <Pressable
+                  onPress={() => {
+                    setError(null);
+                    setPlayingId(null);
+                    setRecording(true);
+                  }}
+                  disabled={sending}
+                  hitSlop={8}
+                  accessibilityLabel="Record a voice message">
+                  <Ionicons name="mic-outline" size={25} color={sending ? t.textSecondary : t.primary} />
+                </Pressable>
+              ) : (
+                <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send message">
+                  <Ionicons name="send" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+                </Pressable>
+              )}
             </View>
           ) : (
             <AppText color="textSecondary" style={{ textAlign: 'center' }}>

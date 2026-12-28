@@ -300,10 +300,11 @@ function migrate(db: DB) {
     if (!hasColumn('posts', column)) db.exec(`ALTER TABLE posts ADD COLUMN ${column} TEXT`);
   }
   if (!hasColumn('messages', 'kind')) {
-    db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); // text | photo | post
+    db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); // text | photo | post | voice
     db.exec('ALTER TABLE messages ADD COLUMN media_url TEXT');
     db.exec('ALTER TABLE messages ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL');
   }
+  if (!hasColumn('messages', 'duration_ms')) db.exec('ALTER TABLE messages ADD COLUMN duration_ms INTEGER'); // voice messages
   // Text and stickers placed on the story: a JSON list, see overlaySchema in routes/stories.ts.
   if (!hasColumn('stories', 'overlays')) db.exec("ALTER TABLE stories ADD COLUMN overlays TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');

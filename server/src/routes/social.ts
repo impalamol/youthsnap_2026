@@ -214,6 +214,10 @@ const MEDIA_TYPES: Record<string, string> = {
   'video/quicktime': '.mov',
   'video/webm': '.webm',
   'video/3gpp': '.3gp', // some Android cameras
+  // Voice messages. The extensions must match VOICE_PATH in lib.ts.
+  'audio/mp4': '.m4a',
+  'audio/x-m4a': '.m4a',
+  'audio/webm': '.weba',
 };
 
 /** Local-disk uploads for development. Swap for S3 / Cloudflare R2 with signed URLs in production. */
@@ -231,7 +235,7 @@ export function uploadRoutes(uploadDir: string) {
   const r = Router();
   r.use(requireAuth);
   r.post('/', upload.single('file'), (req, res) => {
-    if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4, MOV, WebM or 3GP file.');
+    if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4, MOV, WebM, 3GP or M4A file.');
     res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
   });
   return r;

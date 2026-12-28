@@ -150,9 +150,11 @@ export interface Notification {
 
 export interface ChatMessage {
   id: number;
-  kind: 'text' | 'photo' | 'post';
+  kind: 'text' | 'photo' | 'post' | 'voice';
   body: string;
   mediaUrl: string | null;
+  /** Voice messages only. */
+  durationMs: number | null;
   /** The shared post; null when it was removed or the viewer may not see it. */
   post: { id: number; kind: Post['kind']; title: string | null; body: string; coverUrl: string | null; author: Author } | null;
   createdAt: string;

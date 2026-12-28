@@ -11,6 +11,8 @@ export const TWO_MINUTE_STORY_MAX_MS = 120_000;
 
 /** Media must be something uploaded here: outside URLs would let an author log viewers' IP addresses. */
 export const UPLOAD_PATH = /^\/uploads\/[A-Za-z0-9._-]+$/;
+export const VOICE_PATH = /^\/uploads\/[A-Za-z0-9_-]+\.(m4a|weba)$/;
+export const VOICE_MAX_MS = 120_000;
 
 export class HttpError extends Error {
   status: number;
