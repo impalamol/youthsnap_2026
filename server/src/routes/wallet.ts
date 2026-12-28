@@ -8,6 +8,8 @@ import { authorView, type UserRow } from '../views.ts';
 import { FEE_PERCENT, GST_PERCENT, MAX_REWARD, MAX_WITHDRAWAL, MIN_WITHDRAWAL, addEntry, balanceOf, masked, split, tellWallet, type Destination, type NewEntry } from '../wallet.ts';
 
 const PAGE = 30;
+/** After this long another admin may take over a withdrawal that somebody started paying. */
+const CLAIM_MS = 24 * 60 * 60_000;
 const PEOPLE = 5;
 const rupees = (paise: number) => `₹${(paise / 100).toLocaleString('en-IN')}`;
 const destination = z.discriminatedUnion('method', [
@@ -38,6 +40,8 @@ interface WithdrawalRow {
   destination: string; // JSON of a Destination; only its masked text once it is settled
   status: 'pending' | 'paid' | 'returned';
   created_at: string;
+  claimed_by: number | null;
+  claimed_at: number | null;
 }
 
 interface RequestRow {
@@ -172,20 +176,60 @@ export function walletAdminRoutes(db: DB): Router {
     const user = db.prepare('SELECT id FROM users WHERE snapname = ?').get(input.snapname) as { id: number } | undefined;
     if (!user) throw new HttpError(404, 'Nobody has that SnapName.');
     if (user.id === me(req)) throw new HttpError(403, 'You can’t reward yourself.');
+    const ref = `reward:${me(req)}:${input.key}`;
     tx(db, () => {
-      if (addEntry(db, { userId: user.id, kind: 'reward', amount: input.amount, fromId: me(req), note: input.note, ref: `reward:${me(req)}:${input.key}` })) tellWallet(db, user.id, 'reward');
+      if (addEntry(db, { userId: user.id, kind: 'reward', amount: input.amount, fromId: me(req), note: input.note, ref })) return tellWallet(db, user.id, 'reward');
+      // Sent before. Fine if it is the same reward again; a different one must not look as if it was given.
+      const before = db.prepare('SELECT user_id, amount, note FROM wallet_entries WHERE ref = ?').get(ref) as { user_id: number | null; amount: number; note: string };
+      if (before.user_id !== user.id || before.amount !== input.amount || before.note !== input.note) {
+        throw new HttpError(409, `Your reward before this one (${rupees(before.amount)}, ${before.note}) did go through. This one was not given. Press again to give it too.`);
+      }
     });
     res.status(201).json({ ok: true });
   });
 
-  r.get('/withdrawals', (_req, res) => {
+  r.get('/withdrawals', (req, res) => {
     const rows = db.prepare("SELECT * FROM withdrawals WHERE status = 'pending' ORDER BY id LIMIT 100").all() as unknown as WithdrawalRow[];
     res.json({
       withdrawals: rows.map((w) => {
         const user = db.prepare('SELECT * FROM users WHERE id = ?').get(w.user_id) as unknown as UserRow;
-        return { id: w.id, amount: w.amount, fee: w.fee, gst: w.gst, payout: w.payout, to: JSON.parse(w.destination) as Destination, createdAt: w.created_at, author: authorView(user) };
+        const to = JSON.parse(w.destination) as Destination;
+        const mine = w.claimed_by === me(req);
+        const admin = w.claimed_by && !mine ? (db.prepare('SELECT snapname FROM users WHERE id = ?').get(w.claimed_by) as { snapname: string }).snapname : null;
+        return {
+          id: w.id,
+          amount: w.amount,
+          fee: w.fee,
+          gst: w.gst,
+          payout: w.payout,
+          // Where to send it is only for the one admin who is paying it.
+          to: mine ? to : null,
+          masked: masked(to),
+          paying: mine ? { me: true } : admin ? { me: false, snapname: admin, canTakeOver: Date.now() - (w.claimed_at ?? 0) > CLAIM_MS } : null,
+          createdAt: w.created_at,
+          author: authorView(user),
+        };
       }),
     });
+  });
+
+  /** Before paying: "I am paying this one". Nobody else gets the account number from then on. */
+  r.post('/withdrawals/:id/claim', (req, res) => {
+    const id = Number(req.params.id);
+    const w = db.prepare("SELECT user_id FROM withdrawals WHERE id = ? AND status = 'pending'").get(id) as { user_id: number } | undefined;
+    if (!w) throw new HttpError(404, 'This withdrawal is settled already.');
+    if (w.user_id === me(req)) throw new HttpError(403, 'Someone else has to settle your own withdrawal.');
+    const { changes } = db
+      .prepare("UPDATE withdrawals SET claimed_by = ?1, claimed_at = ?2 WHERE id = ?3 AND status = 'pending' AND (claimed_by IS NULL OR claimed_by = ?1 OR claimed_at < ?4)")
+      .run(me(req), Date.now(), id, Date.now() - CLAIM_MS);
+    if (!changes) throw new HttpError(409, 'Another admin is paying this one.');
+    res.json({ ok: true });
+  });
+
+  /** Not paid after all: others can take it. */
+  r.delete('/withdrawals/:id/claim', (req, res) => {
+    db.prepare("UPDATE withdrawals SET claimed_by = NULL, claimed_at = NULL WHERE id = ? AND status = 'pending' AND claimed_by = ?").run(Number(req.params.id), me(req));
+    res.json({ ok: true });
   });
 
   /** Paid (with the bank's reference), or returned to the person's balance (with the reason). */
@@ -195,6 +239,10 @@ export function walletAdminRoutes(db: DB): Router {
       const w = db.prepare("SELECT * FROM withdrawals WHERE id = ? AND status = 'pending'").get(Number(req.params.id)) as WithdrawalRow | undefined;
       if (!w?.user_id) throw new HttpError(404, 'This withdrawal is settled already.');
       if (w.user_id === me(req)) throw new HttpError(403, 'Someone else has to settle your own withdrawal.');
+      if (w.claimed_by !== me(req)) throw new HttpError(409, w.claimed_by ? 'Another admin is paying this one.' : 'Press “I will pay this” first.');
+      if (status === 'paid' && db.prepare("SELECT 1 FROM withdrawals WHERE status = 'paid' AND note = ? COLLATE NOCASE").get(note)) {
+        throw new HttpError(409, 'That payment reference was used for another withdrawal. Check it with the bank.');
+      }
       // The full account number isn't needed any more, so it isn't kept.
       db.prepare("UPDATE withdrawals SET status = ?, note = ?, destination = ?, settled_by = ?, settled_at = datetime('now') WHERE id = ?").run(
         status,

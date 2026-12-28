@@ -72,7 +72,9 @@ test('a withdrawal leaves the balance at once and is paid or returned one time',
 
   assert.equal((await call('GET', '/admin/wallet/withdrawals', undefined, asha.token)).status, 404);
   const [open] = (await call('GET', '/admin/wallet/withdrawals', undefined, boss.token)).body.withdrawals;
-  assert.deepEqual([open.payout, open.to.upi, open.author.snapname], [585_84, 'asha.p@okbank', asha.snapname]);
+  assert.deepEqual([open.payout, open.to, open.masked, open.author.snapname], [585_84, null, 'as•••@okbank', asha.snapname]);
+  assert.equal((await call('POST', `/admin/wallet/withdrawals/${open.id}`, { status: 'paid', note: 'UTR 1' }, boss.token)).status, 409); // not claimed
+  assert.equal((await call('POST', `/admin/wallet/withdrawals/${open.id}/claim`, {}, boss.token)).status, 200);
   const settle = (status: string) => call('POST', `/admin/wallet/withdrawals/${open.id}`, { status, note: 'UPI ID not found' }, boss.token);
   assert.deepEqual([(await settle('returned')).status, (await settle('returned')).status, (await settle('paid')).status], [200, 404, 404]);
   w = await wallet(asha);
@@ -80,6 +82,8 @@ test('a withdrawal leaves the balance at once and is paid or returned one time',
 
   assert.equal((await withdraw(asha, 1000_00, { to: BANK, via: 'email' })).status, 201);
   assert.equal((await wallet(asha)).waiting.to, 'account •••9012');
+  const [{ id: next }] = (await call('GET', '/admin/wallet/withdrawals', undefined, boss.token)).body.withdrawals;
+  await call('POST', `/admin/wallet/withdrawals/${next}/claim`, {}, boss.token);
   const [again] = (await call('GET', '/admin/wallet/withdrawals', undefined, boss.token)).body.withdrawals;
   assert.deepEqual(again.to, { ...BANK, ifsc: 'SBIN0001234' });
   await call('POST', `/admin/wallet/withdrawals/${again.id}`, { status: 'paid', note: 'UTR 123456' }, boss.token);
@@ -122,4 +126,51 @@ test('the code counts for one amount and account, for a few tries and a few minu
   assert.equal((await wallet(asha)).balance, 1000_00);
   assert.equal((await withdraw(asha, 200_00)).status, 201);
   assert.equal((await wallet(asha)).balance, 800_00);
+});
+
+test('only one admin at a time pays a withdrawal, and each bank reference counts once', async () => {
+  const [one, two, asha, bina] = [await admin(), await admin(), await register('Asha'), await register('Bina')];
+  for (const u of [asha, bina]) {
+    addEntry(db, { userId: idOf(u), kind: 'reward', amount: 500_00, ref: `claim${u.snapname}` });
+    assert.equal((await withdraw(u, 500_00)).status, 201);
+  }
+  const list = async (u: User) => (await call('GET', '/admin/wallet/withdrawals', undefined, u.token)).body.withdrawals as { id: number; to: unknown; paying: unknown; author: { snapname: string } }[];
+  const of = async (u: User, who: User) => (await list(u)).find((w) => w.author.snapname === who.snapname)!;
+  const [a, b] = [(await of(one, asha)).id, (await of(one, bina)).id];
+  const claim = async (u: User, id: number, method = 'POST') => (await call(method, `/admin/wallet/withdrawals/${id}/claim`, {}, u.token)).status;
+  const paid = async (u: User, id: number, note: string) => (await call('POST', `/admin/wallet/withdrawals/${id}`, { status: 'paid', note }, u.token)).status;
+
+  assert.deepEqual((await Promise.all([claim(one, a), claim(two, a)])).sort(), [200, 409]);
+  const [mine, other] = (await of(one, asha)).to ? [one, two] : [two, one];
+  assert.deepEqual([(await of(mine, asha)).to, (await of(other, asha)).to], [UPI, null]);
+  assert.deepEqual((await of(other, asha)).paying, { me: false, snapname: mine.snapname, canTakeOver: false });
+  assert.equal(await paid(other, a, 'UTR 900'), 409);
+  await claim(other, a, 'DELETE'); // not theirs to let go
+  assert.equal(await claim(other, a), 409);
+  await claim(mine, a, 'DELETE');
+  assert.equal(await claim(other, a), 200);
+  db.prepare('UPDATE withdrawals SET claimed_at = claimed_at - 90000000 WHERE id = ?').run(a); // 25 hours ago
+  assert.equal(await claim(mine, a), 200);
+  assert.equal(await paid(mine, a, 'UTR 900'), 200);
+  assert.equal(await claim(other, a), 404);
+
+  assert.equal(await claim(other, b), 200);
+  assert.equal(await paid(other, b, 'utr 900'), 409);
+  assert.equal(await paid(other, b, 'UTR 901'), 200);
+});
+
+test('a reward that was not given never looks as if it was', async () => {
+  const [boss, asha, bina] = [await admin(), await register('Asha'), await register('Bina')];
+  const give = (more: object) => call('POST', '/admin/wallet/rewards', { snapname: asha.snapname, amount: 100_00, note: 'Prize', key: 'same-key-1', ...more }, boss.token);
+  assert.equal((await give({})).status, 201);
+  assert.equal((await give({})).status, 201); // the same again: fine, counted once
+  for (const other of [{ snapname: bina.snapname }, { amount: 200_00 }, { note: 'Another prize' }]) assert.equal((await give(other)).status, 409);
+  assert.deepEqual([(await wallet(asha)).balance, (await wallet(bina)).balance], [100_00, 0]);
+});
+
+test('an account with money in it is only deleted when the person gives up that amount', async () => {
+  const asha = await register('Asha');
+  addEntry(db, { userId: idOf(asha), kind: 'reward', amount: 50_00, ref: 'leaving' });
+  const remove = async (more = {}) => (await call('POST', '/users/me/delete', { password: 'secret123', ...more }, asha.token)).status;
+  assert.deepEqual([await remove(), await remove({ giveUpBalance: 40_00 }), await remove({ giveUpBalance: 50_00 })], [409, 409, 204]);
 });

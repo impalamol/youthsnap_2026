@@ -31,7 +31,10 @@ const MEDIA = `p.kind IN ('photo', 'video') AND p.archived_at IS NULL AND p.crea
  */
 export function pickFrame(db: DB, now = Date.now()) {
   const day = dayOf(now);
-  if (db.prepare('SELECT 1 FROM famebox WHERE day = ?').get(day)) return;
+  const chosen = db
+    .prepare('SELECT u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= ?2) ok FROM famebox b JOIN users u ON u.id = b.user_id WHERE b.day = ?1')
+    .get(day, sqlTime(now)) as { ok: number } | undefined;
+  if (chosen?.ok) return;
   const mediaSince = sqlTime(now - MEDIA_DAYS * DAY_MS);
   const person = db
     .prepare(
@@ -39,7 +42,7 @@ export function pickFrame(db: DB, now = Date.now()) {
          SELECT u.id FROM users u
          WHERE u.id IN (SELECT p.author_id FROM posts p WHERE ${MEDIA})
            AND u.id IN (SELECT author_id FROM posts WHERE created_at >= ?2)
-           AND u.is_private = 0 AND u.dob <= date(?3, '-18 years')
+           AND u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= ?5) AND u.dob <= date(?3, '-18 years')
            AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
            AND u.id NOT IN (SELECT user_id FROM famebox WHERE day > ?4)
            AND (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id) < ${KNOWN_FOLLOWERS}
@@ -51,7 +54,7 @@ export function pickFrame(db: DB, now = Date.now()) {
          -- The frame shows their profile picture, so people who have one go first.
          (SELECT avatar_url FROM users WHERE id = d.id) IS NOT NULL DESC, random() LIMIT 1`,
     )
-    .get(mediaSince, sqlTime(now - ACTIVE_DAYS * DAY_MS), day, dayOf(now - REST_DAYS * DAY_MS)) as { id: number } | undefined;
+    .get(mediaSince, sqlTime(now - ACTIVE_DAYS * DAY_MS), day, dayOf(now - REST_DAYS * DAY_MS), sqlTime(now)) as { id: number } | undefined;
   // Kept with the day: the post that made them take part.
   const winner =
     person &&
@@ -61,9 +64,9 @@ export function pickFrame(db: DB, now = Date.now()) {
          ORDER BY p.kind = 'video' DESC, (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id = p.id AND r.value = 1) DESC, p.id DESC LIMIT 1`,
       )
       .get(mediaSince, person.id) as { id: number; author_id: number });
-  // Nobody yet: asked again later in the day.
+  // Nobody (else) yet: asked again later in the day.
   if (!winner) return;
-  const { changes } = db.prepare('INSERT OR IGNORE INTO famebox (day, user_id, post_id) VALUES (?, ?, ?)').run(day, winner.author_id, winner.id);
+  const { changes } = db.prepare('INSERT OR REPLACE INTO famebox (day, user_id, post_id) VALUES (?, ?, ?)').run(day, winner.author_id, winner.id);
   if (changes) db.prepare("INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?1, ?1, 'famebox', ?2)").run(winner.author_id, winner.id);
 }
 

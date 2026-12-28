@@ -12,6 +12,7 @@ import {
   hashPassword,
   issueOtp,
   me,
+  mobileNumber,
   requireAuth,
   sha256,
   snapnameSuggestions,
@@ -21,7 +22,14 @@ import {
 import { authLimits } from '../limits.ts';
 import { selfView, type UserRow } from '../views.ts';
 
-const mobile = z.string().trim().regex(/^\+?[0-9]{10,15}$/, 'Enter a valid mobile number');
+const mobile = z.string().max(30).transform((text, ctx) => {
+  const number = mobileNumber(text);
+  if (number) return number;
+  ctx.addIssue({ code: 'custom', message: 'Enter a valid mobile number. Outside India, start with + and the country code.' });
+  return z.NEVER;
+});
+/** After this long without the code, a sign-up no longer keeps its email, mobile number and SnapName from others. */
+const UNFINISHED = '-1 hour';
 /** The first ones anybody tries: one well-known word or keyboard row with some digits or signs around it. */
 const COMMON_PASSWORDS = /^[\d\W_]*(password|passw0rd|qwerty|qwertyuiop|asdfgh|asdfghjkl|zxcvbnm|abc|abcd|abcdef|admin|welcome|iloveyou|india|indian|bharat|krishna|ganesh|sairam|youthsnap|letmein|test|user|login)[\d\W_]*$/i;
 const WRONG_CODE = 'That code is wrong or has expired.';
@@ -73,8 +81,8 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   const findByIdentifier = (identifier: string) =>
     db
-      .prepare('SELECT * FROM users WHERE email = ?1 OR mobile = ?1 OR snapname = ?1')
-      .get(identifier.trim()) as UserRow | undefined;
+      .prepare('SELECT * FROM users WHERE email = ?1 OR mobile = ?2 OR snapname = ?1')
+      .get(identifier.trim(), mobileNumber(identifier)) as UserRow | undefined;
 
   const sendCode = (user: UserRow, purpose: 'verify' | 'reset') => {
     limits.sendCode.use(String(user.id));
@@ -103,6 +111,12 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     if (ageOn(input.dob) < MIN_AGE) {
       throw new HttpError(400, `You must be at least ${MIN_AGE} years old to join YouthSnap.`);
     }
+    // Nobody can log in to an account before its code is entered, so there is nothing in it to lose.
+    db.prepare(`DELETE FROM users WHERE (email = ? OR mobile = ? OR snapname = ?) AND verified = 0 AND created_at < datetime('now', '${UNFINISHED}')`).run(
+      input.email,
+      input.mobile,
+      input.snapname,
+    );
     const clash = db
       .prepare('SELECT email, mobile, snapname FROM users WHERE email = ? OR mobile = ? OR snapname = ?')
       .get(input.email, input.mobile, input.snapname) as Pick<UserRow, 'email' | 'mobile' | 'snapname'> | undefined;

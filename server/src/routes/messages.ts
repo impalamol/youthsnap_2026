@@ -103,7 +103,7 @@ export function messageRoutes(db: DB) {
           `SELECT COUNT(*) n FROM messages m
            JOIN conversation_members cm ON cm.conversation_id = m.conversation_id AND cm.user_id = ?1
            WHERE m.sender_id != ?1 AND m.id > cm.last_read_id AND (?2 IS NULL OR m.conversation_id = ?2)
-             AND m.sender_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1)`,
+             AND m.sender_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)`,
         )
         .get(userId, conversationId ?? null) as { n: number }
     ).n;

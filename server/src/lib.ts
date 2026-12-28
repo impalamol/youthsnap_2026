@@ -68,6 +68,12 @@ export const consoleOtpSender: OtpSender = (to, code, purpose) => {
   console.log(`[otp] ${purpose} code for ${[to.email, to.mobile].filter(Boolean).join(' / ')}: ${code}`);
 };
 
+/** Real people need a real SMS / email provider, so a server that isn't for development doesn't start without one. */
+export function otpSender(isDev: boolean): OtpSender {
+  if (isDev) return consoleOtpSender;
+  throw new Error('No SMS or email provider is set up yet, so nobody would get their login code. Use `npm run dev` for development.');
+}
+
 export function issueOtp(db: DB, userId: number, purpose: OtpPurpose): string {
   const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
   db.prepare('UPDATE otps SET used = 1 WHERE user_id = ? AND purpose = ? AND used = 0').run(userId, purpose);
@@ -96,6 +102,17 @@ export function consumeOtp(db: DB, userId: number, purpose: OtpPurpose, code: st
     throw new HttpError(400, 'Incorrect code.');
   }
   db.prepare('UPDATE otps SET used = 1 WHERE id = ?').run(otp.id);
+}
+
+/**
+ * One way to write a mobile number (+919812345678), so the same phone can't hold several accounts. Spaces and dashes
+ * don't matter, and a number without a country code is Indian. Null when it isn't a mobile number.
+ */
+export function mobileNumber(text: string): string | null {
+  const plain = text.trim().replace(/[\s().-]/g, '');
+  const indian = /^(?:\+91|91|0)?([6-9]\d{9})$/.exec(plain);
+  if (indian) return `+91${indian[1]}`;
+  return /^\+(?!91|0)\d{8,15}$/.test(plain) ? plain : null;
 }
 
 // ---- auth middleware -------------------------------------------------------
@@ -163,6 +180,9 @@ export function ageOn(dob: string, now = new Date()): number {
   if (beforeBirthday) age--;
   return age;
 }
+
+/** The latest birth date of somebody who is 18, by the same Indian calendar. For SQL; `now` is a UTC time in SQL. */
+export const adultBornBy = (now = "'now'") => `date(${now}, '+330 minutes', '-18 years')`;
 
 export type AgeGroup = '13-17' | '18-25' | '26+';
 export function ageGroupOf(dob: string): AgeGroup {

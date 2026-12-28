@@ -555,6 +555,8 @@ const VALENTINE_WEEK: [day: string, emoji: string, title: string, message: strin
 
 /** Column additions for databases created by an earlier version of the schema. */
 function migrate(db: DB) {
+  // Numbers saved before they all got a country code. OR IGNORE: a number that is there twice stays as it is.
+  db.exec("UPDATE OR IGNORE users SET mobile = '+91' || mobile WHERE length(mobile) = 10 AND mobile GLOB '[6-9][0-9]*'");
   const hasColumn = (table: string, column: string) =>
     (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
   if (!hasColumn('posts', 'duration_ms')) db.exec('ALTER TABLE posts ADD COLUMN duration_ms INTEGER');
@@ -635,6 +637,11 @@ function migrate(db: DB) {
   if (!hasColumn('users', 'greeted_on')) db.exec('ALTER TABLE users ADD COLUMN greeted_on TEXT'); // last day whose wish was closed
   // Set by moderation. No login until then; 9999-12-31 means for good.
   if (!hasColumn('users', 'suspended_until')) db.exec('ALTER TABLE users ADD COLUMN suspended_until TEXT');
+  // The admin who is paying a withdrawal right now, so two don't send the money.
+  if (!hasColumn('withdrawals', 'claimed_by')) {
+    db.exec('ALTER TABLE withdrawals ADD COLUMN claimed_by INTEGER REFERENCES users(id) ON DELETE SET NULL');
+    db.exec('ALTER TABLE withdrawals ADD COLUMN claimed_at INTEGER'); // epoch ms
+  }
   // SnapForU topic, see topics.ts.
   if (!hasColumn('posts', 'topic')) db.exec('ALTER TABLE posts ADD COLUMN topic TEXT');
   db.exec('CREATE INDEX IF NOT EXISTS posts_topic ON posts(topic, id) WHERE topic IS NOT NULL');

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, register } from './helpers.ts';
+import { call, db, register } from './helpers.ts';
 
 test('changing the password needs the current one and signs out other phones', async () => {
   const a = await register('Asha');
@@ -35,4 +35,37 @@ test('a password reset does not tell whether an account exists', async () => {
   for (let i = 0; i < 16; i++) last = [await reset(a.snapname), await reset('nobody.at.all')];
   assert.equal(last[0][0], 429);
   assert.deepEqual(last[0], last[1]);
+});
+
+const person = (email: string, mobile: string, snapname: string) => ({
+  firstName: 'Mira', lastName: 'Rao', email, mobile, snapname, password: 'secret123', dob: '2000-01-01', acceptTerms: true,
+});
+
+test('one mobile number is one account, however it is written', async () => {
+  const first = await call('POST', '/auth/signup', person('m1@example.com', '+91 98123 45678', 'mira.one'));
+  assert.equal(first.status, 201, JSON.stringify(first.body));
+  await call('POST', '/auth/verify', { userId: first.body.userId, code: first.body.devCode });
+  for (const same of ['9812345678', '09812345678', '919812345678', '+91-98123-45678']) {
+    assert.equal((await call('POST', '/auth/signup', person('m2@example.com', same, 'mira.two'))).status, 409, same);
+    assert.equal((await call('POST', '/auth/login', { identifier: same, password: 'secret123' })).status, 200, same);
+  }
+  for (const wrong of ['1234567890', '+91 12345 67890', '98123', '+0123456789', '12025550123']) {
+    assert.equal((await call('POST', '/auth/signup', person('m2@example.com', wrong, 'mira.two'))).status, 400, wrong);
+  }
+  assert.equal((await call('POST', '/auth/signup', person('m2@example.com', '+1 202 555 0123', 'mira.two'))).status, 201);
+});
+
+test('an unfinished sign-up keeps an email and number for an hour, a finished one for good', async () => {
+  const stranger = await call('POST', '/auth/signup', person('real@example.com', '9812300001', 'real.name'));
+  const owner = person('real@example.com', '9812300001', 'real.name');
+  assert.equal((await call('POST', '/auth/signup', owner)).status, 409);
+  const later = () => db.prepare("UPDATE users SET created_at = datetime('now', '-2 hours') WHERE email = 'real@example.com'").run();
+  later();
+  const mine = await call('POST', '/auth/signup', owner);
+  assert.equal(mine.status, 201);
+  // The stranger's code belongs to the sign-up that is gone.
+  assert.notEqual((await call('POST', '/auth/verify', { userId: stranger.body.userId, code: stranger.body.devCode })).status, 200);
+  assert.equal((await call('POST', '/auth/verify', { userId: mine.body.userId, code: mine.body.devCode })).status, 200);
+  later();
+  assert.equal((await call('POST', '/auth/signup', owner)).status, 409);
 });

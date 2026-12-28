@@ -475,7 +475,10 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
  * words is visible only to its own author and the post's author. The viewer id must be bound as ?2 and the
  * comments table aliased as `c`.
  */
-export const PRIVATE_COMMENT_FILTER = `((c.hidden = 0 OR ?2 IN (c.author_id, (SELECT author_id FROM posts WHERE id = c.post_id)))
+export const PRIVATE_COMMENT_FILTER = `(NOT EXISTS (
+    SELECT 1 FROM blocks b WHERE (b.blocker_id = ?2 AND b.blocked_id IN (c.author_id, (SELECT author_id FROM comments pc WHERE pc.id = c.parent_id)))
+      OR (b.blocked_id = ?2 AND b.blocker_id IN (c.author_id, (SELECT author_id FROM comments pc WHERE pc.id = c.parent_id))))
+  AND (c.hidden = 0 OR ?2 IN (c.author_id, (SELECT author_id FROM posts WHERE id = c.post_id)))
   AND (c.is_private = 0 OR ?2 IN (
   c.author_id,
   (SELECT author_id FROM posts WHERE id = c.post_id),

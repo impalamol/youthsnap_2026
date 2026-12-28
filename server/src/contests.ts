@@ -1,5 +1,6 @@
 import { INDIA_MS, sqlTime } from './awards.ts';
 import { tx, type DB } from './db.ts';
+import { adultBornBy } from './lib.ts';
 
 export type ContestKind = 'nation' | 'world';
 export const CONTEST_KINDS = ['nation', 'world'] as const;
@@ -60,7 +61,7 @@ export function chooseNominees(db: DB, contestId: number) {
     const people = db
       .prepare(
         `SELECT u.id FROM (SELECT followee_id, COUNT(*) followers FROM follows GROUP BY followee_id) f JOIN users u ON u.id = f.followee_id
-         WHERE u.gender = ?1 AND u.verified = 1 AND u.is_private = 0 AND u.dob <= date('now', '-18 years')
+         WHERE u.gender = ?1 AND u.verified = 1 AND u.is_private = 0 AND u.dob <= ${adultBornBy()}
            AND (u.suspended_until IS NULL OR u.suspended_until <= datetime('now'))
            AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
            AND u.id NOT IN (SELECT author_id FROM contest_entries WHERE contest_id = ?2)

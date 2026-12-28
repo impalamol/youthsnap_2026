@@ -5,7 +5,7 @@ import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
 import { AppText, Button, Column, EmptyState, ErrorBanner, Field, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
-import { get, post } from '@/lib/api';
+import { ApiError, api, get, post } from '@/lib/api';
 import { rupees } from '@/lib/format';
 import type { Author } from '@/lib/types';
 
@@ -15,7 +15,10 @@ interface Withdrawal {
   fee: number;
   gst: number;
   payout: number;
-  to: { method: 'upi'; upi: string } | { method: 'bank'; name: string; account: string; ifsc: string };
+  /** Only for the admin who is paying it. */
+  to: { method: 'upi'; upi: string } | { method: 'bank'; name: string; account: string; ifsc: string } | null;
+  masked: string;
+  paying: { me: true } | { me: false; snapname: string; canTakeOver: boolean } | null;
   createdAt: string;
   author: Author;
 }
@@ -56,34 +59,49 @@ function Payout({ withdrawal: w, onDone }: { withdrawal: Withdrawal; onDone: () 
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const settle = async (status: 'paid' | 'returned') => {
+  const run = async (request: () => Promise<unknown>) => {
     setBusy(true);
     setError(null);
     try {
-      await post(`/admin/wallet/withdrawals/${w.id}`, { status, note });
-      onDone();
+      await request();
+      await onDone();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'That didn’t work.');
+    } finally {
       setBusy(false);
     }
   };
+  const settle = (status: 'paid' | 'returned') => run(() => post(`/admin/wallet/withdrawals/${w.id}`, { status, note }));
+  const claim = (on: boolean) => run(() => api(on ? 'POST' : 'DELETE', `/admin/wallet/withdrawals/${w.id}/claim`));
   const ready = note.trim().length >= 3 && !busy;
   return (
     <View style={[styles.card, { backgroundColor: t.surface }]}>
       <AuthorLine author={w.author} createdAt={w.createdAt} />
       <View>
         <AppText variant="title" selectable>{rupees(w.payout)}</AppText>
-        {(w.to.method === 'upi' ? [w.to.upi] : [w.to.name, w.to.account, w.to.ifsc]).map((line) => (
+        {(!w.to ? [w.masked] : w.to.method === 'upi' ? [w.to.upi] : [w.to.name, w.to.account, w.to.ifsc]).map((line) => (
           <AppText key={line} selectable>{line}</AppText>
         ))}
         <AppText variant="caption">{`${rupees(w.amount)} − fee ${rupees(w.fee)} − GST ${rupees(w.gst)}`}</AppText>
       </View>
-      <Field label="Payment reference, or why it can’t be paid" value={note} onChangeText={setNote} maxLength={80} />
       <ErrorBanner message={error} />
-      <View style={{ flexDirection: 'row', gap: Spacing.two }}>
-        <Button title="Give back" variant="secondary" small disabled={!ready} onPress={() => settle('returned')} style={{ flex: 1 }} />
-        <Button title="I have paid it" small disabled={!ready} onPress={() => settle('paid')} style={{ flex: 1 }} />
-      </View>
+      {w.paying?.me ? (
+        <>
+          <Field label="Payment reference, or why it can’t be paid" value={note} onChangeText={setNote} maxLength={80} />
+          <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+            <Button title="Give back" variant="secondary" small disabled={!ready} onPress={() => settle('returned')} style={{ flex: 1 }} />
+            <Button title="I have paid it" small disabled={!ready} onPress={() => settle('paid')} style={{ flex: 1 }} />
+          </View>
+          <Button title="I won’t pay this one" variant="secondary" small disabled={busy} onPress={() => claim(false)} />
+        </>
+      ) : w.paying && !w.paying.canTakeOver ? (
+        <AppText color="textSecondary">{`@${w.paying.snapname} is paying this one.`}</AppText>
+      ) : (
+        <>
+          {w.paying && <AppText color="textSecondary">{`@${w.paying.snapname} started paying this more than a day ago. Ask them first whether the money was sent.`}</AppText>}
+          <Button title={w.paying ? 'Take over' : 'I will pay this'} small disabled={busy} onPress={() => claim(true)} />
+        </>
+      )}
     </View>
   );
 }
@@ -110,6 +128,7 @@ function Reward() {
       setAmount('');
       setKey(newKey());
     } catch (e) {
+      if (e instanceof ApiError && e.status === 409) setKey(newKey());
       setMessage({ ok: false, text: e instanceof Error ? e.message : 'That didn’t work.' });
     } finally {
       setBusy(false);

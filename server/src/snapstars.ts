@@ -1,5 +1,6 @@
 import { sqlTime } from './awards.ts';
 import { tx, type DB } from './db.ts';
+import { adultBornBy } from './lib.ts';
 
 const DAY_MS = 24 * 60 * 60_000;
 const ACTIVE_DAYS = 30;
@@ -29,7 +30,8 @@ export function rankStars(db: DB, now = Date.now()) {
          UNION ALL SELECT followee_id, COUNT(*) FROM follows GROUP BY followee_id)
        SELECT u.id FROM points s JOIN users u ON u.id = s.id
        WHERE u.id IN (SELECT author_id FROM recent) AND u.id IN (SELECT followee_id FROM follows)
-         AND u.verified = 1 AND u.is_private = 0 AND u.dob <= date(?2, '-18 years') AND u.created_at <= ?3
+         AND u.verified = 1 AND u.is_private = 0 AND u.dob <= ${adultBornBy('?2')} AND u.created_at <= ?3
+         AND (u.suspended_until IS NULL OR u.suspended_until <= ?2)
          AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_type = 'user' AND r.target_id = u.id AND r.status = 'open')
        GROUP BY u.id ORDER BY SUM(s.n) DESC, u.id`,
     )

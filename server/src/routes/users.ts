@@ -9,6 +9,7 @@ import { TAG_PERMISSIONS } from '../tags.ts';
 import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
 import { messagingBlockReason } from './messages.ts';
 import { ACTIVITY_STATUSES, MOODS, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
+import { balanceOf } from '../wallet.ts';
 
 const updateSchema = z.object({
   nickname: z.string().trim().max(40).nullable().optional(),
@@ -175,13 +176,19 @@ export function userRoutes(db: DB, uploadDir: string) {
 
   /** Deletes the account and everything in it, for good. Asks for the password again. */
   r.post('/me/delete', (req, res) => {
-    const { password } = z.object({ password: z.string().min(1, 'Enter your password.') }).parse(req.body);
+    const { password, giveUpBalance } = z
+      .object({ password: z.string().min(1, 'Enter your password.'), /** The paise the person was shown and agreed to lose. */ giveUpBalance: z.number().int().optional() })
+      .parse(req.body);
     deleteTries.check(String(me(req)));
     if (!verifyPassword(password, getMe(req).password_hash)) {
       deleteTries.add(String(me(req)));
       throw new HttpError(400, 'Wrong password.');
     }
     if (db.prepare("SELECT 1 FROM withdrawals WHERE user_id = ? AND status = 'pending'").get(me(req))) throw new HttpError(409, 'Your withdrawal is still on its way. You can delete your account once it has arrived.');
+    const balance = balanceOf(db, me(req));
+    if (balance > 0 && giveUpBalance !== balance) {
+      throw new HttpError(409, `You still have ₹${(balance / 100).toLocaleString('en-IN')} in your earnings. Withdraw it first, or confirm that you give it up.`);
+    }
     const files = new Set<string>(JSON.parse(getMe(req).cover_urls) as string[]);
     for (const [table, column, owner] of UPLOAD_COLUMNS) {
       const rows = db.prepare(`SELECT ${column} url FROM ${table} WHERE ${owner} AND ${column} IS NOT NULL`).all(me(req)) as { url: string }[];

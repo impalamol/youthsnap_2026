@@ -594,7 +594,6 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
            EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?2) liked
          FROM comments c JOIN users u ON u.id = c.author_id
          WHERE c.post_id = ?1 AND ${PRIVATE_COMMENT_FILTER}
-           AND c.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
          ORDER BY c.id`,
       )
       .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; hidden: number; author_id: number; created_at: string; likes: number; liked: number })[];
@@ -629,7 +628,9 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
 
     let parentAuthor: number | undefined;
     if (input.parentId) {
-      const parent = db.prepare('SELECT author_id FROM comments WHERE id = ? AND post_id = ?').get(input.parentId, row.id) as
+      const parent = db
+        .prepare(`SELECT c.author_id FROM comments c WHERE c.post_id = ?1 AND c.id = ?3 AND ${PRIVATE_COMMENT_FILTER}`)
+        .get(row.id, me(req), input.parentId) as
         | { author_id: number }
         | undefined;
       if (!parent) throw new HttpError(400, 'The comment you replied to no longer exists.');
