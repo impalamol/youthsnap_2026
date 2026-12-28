@@ -1,7 +1,7 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
+import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
 import {
   CAN_OPEN_POST,
   CAN_SEE_POST,
@@ -333,13 +333,15 @@ export function postRoutes(db: DB) {
            AND c.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
          ORDER BY c.id`,
       )
-      .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; author_id: number; created_at: string })[];
+      .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; hidden: number; author_id: number; created_at: string })[];
     res.json({
       comments: comments.map((c) => ({
         id: c.id,
         parentId: c.parent_id,
         body: c.body,
         isPrivate: !!c.is_private,
+        // Only the post's author is told; the commenter just sees their comment as usual.
+        hidden: !!c.hidden && row.author_id === me(req),
         createdAt: c.created_at,
         author: authorView(c),
         isMine: c.author_id === me(req),
@@ -362,11 +364,13 @@ export function postRoutes(db: DB) {
       if (!parent) throw new HttpError(400, 'The comment you replied to no longer exists.');
       parentAuthor = parent.author_id;
     }
+    const { hidden_words } = db.prepare('SELECT hidden_words FROM users WHERE id = ?').get(row.author_id) as { hidden_words: string };
+    const hidden = row.author_id !== me(req) && containsWord(input.body, JSON.parse(hidden_words));
     const { lastInsertRowid } = db
-      .prepare('INSERT INTO comments (post_id, author_id, parent_id, body, is_private) VALUES (?, ?, ?, ?, ?)')
-      .run(row.id, me(req), input.parentId ?? null, input.body, input.isPrivate ? 1 : 0);
-    notify(db, row.author_id, me(req), 'comment', row.id);
-    if (parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
+      .prepare('INSERT INTO comments (post_id, author_id, parent_id, body, is_private, hidden) VALUES (?, ?, ?, ?, ?, ?)')
+      .run(row.id, me(req), input.parentId ?? null, input.body, input.isPrivate ? 1 : 0, hidden ? 1 : 0);
+    if (!hidden) notify(db, row.author_id, me(req), 'comment', row.id);
+    if (!hidden && parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
     res.status(201).json({ id: Number(lastInsertRowid) });
   });
 

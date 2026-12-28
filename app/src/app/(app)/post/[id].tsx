@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine, PostCard, RichText } from '@/components/post-card';
+import { ReportLink } from '@/components/report-link';
 import { AppText, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, get, post as apiPost } from '@/lib/api';
@@ -147,6 +148,16 @@ function CommentItem({
   onDelete: () => void;
 }) {
   const t = useTheme();
+  const [shown, setShown] = useState(!comment.hidden);
+  if (!shown) {
+    return (
+      <Pressable onPress={() => setShown(true)} style={[styles.comment, { backgroundColor: t.surface }]} accessibilityRole="button">
+        <AppText variant="small" color="textSecondary">
+          🙈 A comment is hidden by your hidden words. Tap to see it.
+        </AppText>
+      </Pressable>
+    );
+  }
   return (
     <View style={[styles.comment, { backgroundColor: comment.isPrivate ? t.surfaceStrong : t.surface }]}>
       <AuthorLine author={comment.author} />
@@ -161,6 +172,7 @@ function CommentItem({
             </AppText>
           </Pressable>
         )}
+        {!comment.isMine && <ReportLink type="comment" id={comment.id} />}
         {(comment.isMine || postAuthor) && (
           <Pressable onPress={onDelete} hitSlop={6}>
             <AppText variant="caption" color="danger">

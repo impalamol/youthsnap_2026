@@ -18,6 +18,7 @@ export interface Me extends Author {
   isMinor: boolean;
   isAdmin: boolean;
   isPrivate: boolean;
+  hiddenWords: string[];
 }
 
 export interface Profile extends Author {
@@ -87,6 +88,8 @@ export interface Comment {
   parentId: number | null;
   body: string;
   isPrivate: boolean;
+  /** Caught by your hidden words; only told to the post's author. */
+  hidden: boolean;
   createdAt: string;
   author: Author;
   isMine: boolean;

@@ -307,6 +307,9 @@ function migrate(db: DB) {
   if (!hasColumn('messages', 'duration_ms')) db.exec('ALTER TABLE messages ADD COLUMN duration_ms INTEGER'); // voice messages
   // Text and stickers placed on the story: a JSON list, see overlaySchema in routes/stories.ts.
   if (!hasColumn('stories', 'overlays')) db.exec("ALTER TABLE stories ADD COLUMN overlays TEXT NOT NULL DEFAULT '[]'");
+  // Words the author doesn't want in comments on their posts (JSON list), and the comments they hide.
+  if (!hasColumn('users', 'hidden_words')) db.exec("ALTER TABLE users ADD COLUMN hidden_words TEXT NOT NULL DEFAULT '[]'");
+  if (!hasColumn('comments', 'hidden')) db.exec('ALTER TABLE comments ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_private')) {
     db.exec('ALTER TABLE users ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0');

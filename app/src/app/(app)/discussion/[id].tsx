@@ -5,14 +5,17 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
+import { ReportLink } from '@/components/report-link';
 import { AppText, Button, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
+import { useMe } from '@/lib/session';
 import type { Discussion, DiscussionReply } from '@/lib/types';
 
 export default function DiscussionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const t = useTheme();
+  const me = useMe();
   const [data, setData] = useState<{ discussion: Discussion; replies: DiscussionReply[] } | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +88,7 @@ export default function DiscussionScreen() {
                 </View>
               </View>
             )}
+            {!d.isAuthor && <ReportLink type="discussion" id={d.id} />}
             {d.isAuthor && !d.ended && (
               <Button
                 small
@@ -115,12 +119,15 @@ export default function DiscussionScreen() {
                   </AppText>
                 )}
                 <AppText>{r.body}</AppText>
+                <View style={styles.replyMeta}>
                 <Pressable onPress={() => vote(r)} style={styles.vote} hitSlop={8} accessibilityRole="button" accessibilityLabel={r.voted ? 'Remove vote' : 'Vote'}>
                   <Ionicons name={r.voted ? 'arrow-up-circle' : 'arrow-up-circle-outline'} size={20} color={r.voted ? t.primary : t.textSecondary} />
                   <AppText variant="small" color={r.voted ? 'primary' : 'textSecondary'}>
                     {r.votes}
                   </AppText>
                 </Pressable>
+                {r.author.snapname !== me.snapname && <ReportLink type="discussion_reply" id={r.id} />}
+                </View>
               </View>
             ))}
           </Column>
@@ -170,6 +177,7 @@ const styles = StyleSheet.create({
   score: { flexDirection: 'row', gap: Spacing.two },
   side: { flex: 1, padding: Spacing.three, borderRadius: Radius.md, alignItems: 'center' },
   reply: { padding: Spacing.three, borderRadius: Radius.md, gap: Spacing.two },
+  replyMeta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
   vote: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   inputRow: { flexDirection: 'row', alignItems: 'center', borderRadius: Radius.lg, paddingHorizontal: Spacing.three, gap: Spacing.two },

@@ -1,7 +1,10 @@
+import { rmSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { HttpError, UPLOAD_PATH, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
+import { HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
+import { Limiter } from '../limits.ts';
 import { messagingBlockReason } from './messages.ts';
 import { ACTIVITY_STATUSES, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
 
@@ -12,10 +15,22 @@ const updateSchema = z.object({
   avatarUrl: z.string().max(500).regex(UPLOAD_PATH).nullable().optional(),
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
   isPrivate: z.boolean().optional(),
+  hiddenWords: z.array(z.string().trim().min(1).max(40)).max(100, 'You can hide up to 100 words.').optional(),
 });
 
-export function userRoutes(db: DB) {
+/** Every column that holds an uploaded file: table, column, and the owner's id column (or a way to reach it). */
+const UPLOAD_COLUMNS = [
+  ['users', 'avatar_url', 'id = ?'],
+  ['posts', 'media_url', 'author_id = ?'],
+  ['post_photos', 'url', 'post_id IN (SELECT id FROM posts WHERE author_id = ?)'],
+  ['stories', 'media_url', 'author_id = ?'],
+  ['challenges', 'media_url', 'author_id = ?'],
+  ['messages', 'media_url', 'sender_id = ?'],
+] as const;
+
+export function userRoutes(db: DB, uploadDir: string) {
   const r = Router();
+  const deleteTries = new Limiter(10, 15 * 60_000);
   r.use(requireAuth);
 
   const getMe = (req: Request) => db.prepare('SELECT * FROM users WHERE id = ?').get(me(req)) as unknown as UserRow;
@@ -80,7 +95,55 @@ export function userRoutes(db: DB) {
         if (!input.isPrivate) for (const user of requesters(req)) acceptRequest(user.id, me(req));
       });
     }
+    if (input.hiddenWords) {
+      const words = [...new Set(input.hiddenWords.map((w) => w.toLowerCase()))];
+      tx(db, () => {
+        db.prepare('UPDATE users SET hidden_words = ? WHERE id = ?').run(JSON.stringify(words), me(req));
+        // Apply the new list to the comments already there.
+        const comments = db
+          .prepare('SELECT c.id, c.body, c.hidden FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.author_id = ?1 AND c.author_id != ?1')
+          .all(me(req)) as { id: number; body: string; hidden: number }[];
+        const update = db.prepare('UPDATE comments SET hidden = ? WHERE id = ?');
+        for (const c of comments) {
+          const hidden = containsWord(c.body, words) ? 1 : 0;
+          if (hidden !== c.hidden) update.run(hidden, c.id);
+        }
+      });
+    }
     res.json({ user: selfView(getMe(req)) });
+  });
+
+  /** Deletes the account and everything in it, for good. Asks for the password again. */
+  r.post('/me/delete', (req, res) => {
+    const { password } = z.object({ password: z.string().min(1, 'Enter your password.') }).parse(req.body);
+    deleteTries.check(String(me(req)));
+    if (!verifyPassword(password, getMe(req).password_hash)) {
+      deleteTries.add(String(me(req)));
+      throw new HttpError(400, 'Wrong password.');
+    }
+    const files = new Set<string>();
+    for (const [table, column, owner] of UPLOAD_COLUMNS) {
+      const rows = db.prepare(`SELECT ${column} url FROM ${table} WHERE ${owner} AND ${column} IS NOT NULL`).all(me(req)) as { url: string }[];
+      for (const { url } of rows) files.add(url);
+    }
+    tx(db, () => {
+      // A chat needs both people, so it goes for the other person too.
+      db.prepare('DELETE FROM conversations WHERE id IN (SELECT conversation_id FROM conversation_members WHERE user_id = ?)').run(me(req));
+      db.prepare('DELETE FROM users WHERE id = ?').run(me(req));
+    });
+    for (const url of files) {
+      // Someone else's post can point at the same file, so only unused files are removed.
+      const used = UPLOAD_COLUMNS.some(([table, column]) => db.prepare(`SELECT 1 FROM ${table} WHERE ${column} = ? LIMIT 1`).get(url));
+      if (!used && UPLOAD_PATH.test(url)) rmSync(join(uploadDir, basename(url)), { force: true });
+    }
+    res.status(204).end();
+  });
+
+  r.get('/me/blocked', (req, res) => {
+    const rows = db
+      .prepare('SELECT u.* FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.rowid DESC LIMIT 500')
+      .all(me(req)) as unknown as UserRow[];
+    res.json({ users: rows.map(authorView) });
   });
 
   r.get('/me/follow-requests', (req, res) => res.json({ users: requesters(req).map(authorView) }));

@@ -18,6 +18,7 @@ export interface UserRow {
   verified: number;
   is_admin: number;
   is_private: number;
+  hidden_words: string;
   created_at: string;
 }
 
@@ -89,6 +90,7 @@ export function selfView(u: UserRow) {
     isMinor: ageOn(u.dob) < 18,
     isAdmin: !!u.is_admin,
     isPrivate: !!u.is_private,
+    hiddenWords: JSON.parse(u.hidden_words) as string[],
     minAge: MIN_AGE,
   };
 }
@@ -244,10 +246,12 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
 
 /**
  * A private comment is visible only to its author, the post's author, and — for a reply —
- * the author of the comment being replied to. The viewer id must be bound as ?2 and the
+ * the author of the comment being replied to. A comment caught by the post author's hidden
+ * words is visible only to its own author and the post's author. The viewer id must be bound as ?2 and the
  * comments table aliased as `c`.
  */
-export const PRIVATE_COMMENT_FILTER = `(c.is_private = 0 OR ?2 IN (
+export const PRIVATE_COMMENT_FILTER = `((c.hidden = 0 OR ?2 IN (c.author_id, (SELECT author_id FROM posts WHERE id = c.post_id)))
+  AND (c.is_private = 0 OR ?2 IN (
   c.author_id,
   (SELECT author_id FROM posts WHERE id = c.post_id),
-  (SELECT author_id FROM comments pc WHERE pc.id = c.parent_id)))`;
+  (SELECT author_id FROM comments pc WHERE pc.id = c.parent_id))))`;

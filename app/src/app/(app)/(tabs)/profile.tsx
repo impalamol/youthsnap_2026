@@ -47,6 +47,7 @@ export default function MyProfileScreen() {
           snapTimer
             ? { label: 'Stop SnapTimer', icon: 'timer-outline', onPress: stopSnapTimer }
             : { label: 'Start a SnapTimer', icon: 'timer-outline', onPress: () => setTimerSetup(true) },
+          { label: 'Safety and account', icon: 'shield-checkmark-outline', onPress: () => router.push('/safety') },
           { label: 'Log out', icon: 'log-out-outline', destructive: true, onPress: signOut },
         ]}>
         {me.isMinor && (

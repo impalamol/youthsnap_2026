@@ -33,7 +33,7 @@ export function createApp(db: DB, opts: AppOptions) {
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
-  app.use('/users', userRoutes(db));
+  app.use('/users', userRoutes(db, opts.uploadDir));
   app.use('/posts', postRoutes(db));
   app.use('/search', searchRoutes(db));
   app.use('/discussions', discussionRoutes(db));

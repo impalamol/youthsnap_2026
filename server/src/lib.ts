@@ -123,7 +123,12 @@ export const me = (req: Request) => req.userId as number;
 
 // ---- misc ------------------------------------------------------------------
 
-export function ageOn(dob: string, today = new Date()): number {
+/**
+ * Age in whole years. "Today" is the date in India (UTC+5:30), so a birthday starts at midnight
+ * there and not at 5:30 in the morning.
+ */
+export function ageOn(dob: string, now = new Date()): number {
+  const today = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
   const birth = new Date(`${dob}T00:00:00Z`);
   let age = today.getUTCFullYear() - birth.getUTCFullYear();
   const beforeBirthday =
@@ -144,6 +149,13 @@ export function extractHashtags(text: string): string[] {
   const tags = new Set<string>();
   for (const match of text.matchAll(/#([\p{L}\p{M}\p{N}_]+)/gu)) tags.add(match[1].toLowerCase());
   return [...tags];
+}
+
+/** Whether the text has one of these words or phrases in it, as whole words, in any script. */
+export function containsWord(text: string, words: string[]): boolean {
+  if (!words.length) return false;
+  const escaped = words.map((w) => w.normalize('NFC').replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'iu').test(text.normalize('NFC'));
 }
 
 export const SNAPNAME_PATTERN = /^[a-z0-9._]{3,30}$/;

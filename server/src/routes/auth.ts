@@ -10,6 +10,8 @@ import {
   createSession,
   hashPassword,
   issueOtp,
+  me,
+  requireAuth,
   sha256,
   snapnameSuggestions,
   verifyPassword,
@@ -154,6 +156,13 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     const header = req.header('authorization');
     if (header?.startsWith('Bearer ')) db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha256(header.slice(7)));
     res.status(204).end();
+  });
+
+  /** Signs out every session of this account except the one asking. */
+  r.post('/logout-others', requireAuth, (req, res) => {
+    const token = sha256((req.header('authorization') ?? '').slice(7));
+    const { changes } = db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(me(req), token);
+    res.json({ signedOut: Number(changes) });
   });
 
   r.post('/forgot', (req, res) => {
