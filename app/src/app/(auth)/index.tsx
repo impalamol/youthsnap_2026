@@ -4,13 +4,29 @@ import { Pressable, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AuthShell } from '@/components/auth-shell';
+import { Onboarding } from '@/components/onboarding';
 import { AppText, Button, Checkbox, ErrorBanner, Field } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { ApiError, post } from '@/lib/api';
 import { useSession } from '@/lib/session';
+import { settingStore } from '@/lib/storage';
 import type { Me } from '@/lib/types';
 
-export default function LoginScreen() {
+export default function StartScreen() {
+  const [welcomed, setWelcomed] = useState(() => !!settingStore.get('welcomed'));
+  if (welcomed) return <LoginScreen />;
+  return (
+    <Onboarding
+      onDone={(next) => {
+        settingStore.set('welcomed', '1');
+        setWelcomed(true);
+        if (next === 'signup') router.push('/signup');
+      }}
+    />
+  );
+}
+
+function LoginScreen() {
   const t = useTheme();
   const { signIn } = useSession();
   const [identifier, setIdentifier] = useState('');
