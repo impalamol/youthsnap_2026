@@ -26,10 +26,11 @@ export function Spotlights() {
         </Defs>
         <Rect width={100} height={216} fill="url(#stageGlow)" />
       </Svg>
-      <Animated.View style={[FILL, { transformOrigin: 'top left' }, left]}>
+      {/* Drawn once and then only turned, which costs a phone almost nothing. */}
+      <Animated.View renderToHardwareTextureAndroid style={[FILL, { transformOrigin: 'top left' }, left]}>
         <Beam id="violet" color="#C04DFF" from={[-10, -4]} to={[18, 66]} />
       </Animated.View>
-      <Animated.View style={[FILL, { transformOrigin: 'top right' }, right]}>
+      <Animated.View renderToHardwareTextureAndroid style={[FILL, { transformOrigin: 'top right' }, right]}>
         <Beam id="golden" color="#FFB52E" from={[104, 110]} to={[34, 82]} />
       </Animated.View>
     </View>

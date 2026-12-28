@@ -58,6 +58,7 @@ export default function MyProfileScreen() {
           snapTimer
             ? { label: 'Stop SnapTimer', icon: 'timer', onPress: stopSnapTimer }
             : { label: 'Start a SnapTimer', icon: 'timer', onPress: () => setTimerSetup(true) },
+          { label: 'Light or dark mode', icon: 'moon', onPress: () => router.push('/appearance') },
           { label: 'Notification settings', icon: 'bell', onPress: () => router.push('/notification-settings') },
           { label: 'Safety and account', icon: 'shield-check', onPress: () => router.push('/safety') },
           { label: 'Help and about', icon: 'question', onPress: () => router.push('/help') },

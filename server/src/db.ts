@@ -204,7 +204,10 @@ CREATE TABLE IF NOT EXISTS reels_seen (
 CREATE TABLE IF NOT EXISTS famebox (
   day     TEXT PRIMARY KEY,
   user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE
+  post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  -- Their profile picture without its background, and the picture it was made of. See cutout.ts.
+  cutout_url  TEXT,
+  cutout_from TEXT
 );
 
 -- Miss / Mr. Nation and Miss / Mr. World, one week each. See contests.ts.
@@ -534,6 +537,9 @@ function migrate(db: DB) {
       ALTER TABLE contest_photos DROP COLUMN is_task;
       ALTER TABLE contests ADD COLUMN prize TEXT;
       ALTER TABLE contests ADD COLUMN sponsor TEXT;`);
+  }
+  for (const column of ['cutout_url', 'cutout_from']) {
+    if (!hasColumn('famebox', column)) db.exec(`ALTER TABLE famebox ADD COLUMN ${column} TEXT`);
   }
   if (!hasColumn('users', 'star_rank')) db.exec('ALTER TABLE users ADD COLUMN star_rank INTEGER');
   db.exec('CREATE INDEX IF NOT EXISTS users_star ON users(star_rank) WHERE star_rank IS NOT NULL');

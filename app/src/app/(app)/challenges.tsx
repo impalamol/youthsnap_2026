@@ -1,10 +1,11 @@
 import { router, Stack, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, StyleSheet } from 'react-native';
+import { useCallback, useRef, useState } from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, type View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeCard } from '@/components/challenge-card';
 import { Icon } from '@/components/icon';
+import { Rise, useGrow } from '@/components/motion';
 import { STAGE_DARK, STAGE_YELLOW } from '@/components/stage';
 import { AppText, Button, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -22,6 +23,8 @@ const SCOPES = [
 export default function ChallengesScreen() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
+  const grow = useGrow();
+  const contests = useRef<View>(null);
   const [scope, setScope] = useState<(typeof SCOPES)[number]>(SCOPES[0]);
   const [result, setResult] = useState<{ scope: string; items: Challenge[]; failed: boolean } | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -65,7 +68,7 @@ export default function ChallengesScreen() {
         }
         ListHeaderComponent={
           <Column style={styles.filters}>
-            <Pressable onPress={() => router.push('/contests')} style={styles.contests} accessibilityRole="link">
+            <Pressable ref={contests} onPress={() => grow(contests.current, { from: STAGE_DARK, to: STAGE_DARK, corner: 18 }, () => router.push('/contests'))} style={styles.contests} accessibilityRole="link">
               <Icon name="crown-fill" size={26} color={STAGE_YELLOW} />
               <AppText variant="label" style={{ flex: 1, color: '#fff' }}>{TITLES.nation.both} and {TITLES.world.both}</AppText>
               <Icon name="caret-right" size={18} color="#fff" />
@@ -89,11 +92,15 @@ export default function ChallengesScreen() {
             />
           )
         }
-        renderItem={({ item }) => (
-          <Column>
-            <ChallengeCard challenge={item} />
-          </Column>
-        )}
+        renderItem={({ item, index }) => {
+          const card = (
+            <Column>
+              <ChallengeCard challenge={item} />
+            </Column>
+          );
+          // Only those on the first screen, so nothing moves while scrolling.
+          return index < 4 ? <Rise i={index}>{card}</Rise> : card;
+        }}
       />
     </>
   );

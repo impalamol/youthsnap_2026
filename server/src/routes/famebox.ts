@@ -77,12 +77,12 @@ export function fameboxRoutes(db: DB): Router {
     const today = dayOf(Date.now());
     const rows = db
       .prepare(
-        `SELECT u.*, b.day FROM famebox b JOIN users u ON u.id = b.user_id
+        `SELECT u.*, b.day, CASE WHEN b.cutout_from = u.avatar_url THEN b.cutout_url END cutout FROM famebox b JOIN users u ON u.id = b.user_id
          WHERE b.day <= ?2 AND u.is_private = 0 AND (u.suspended_until IS NULL OR u.suspended_until <= datetime('now'))
            AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
          ORDER BY b.day DESC LIMIT ${PAST + 1}`,
       )
-      .all(me(req), today) as unknown as (UserRow & { day: string })[];
+      .all(me(req), today) as unknown as (UserRow & { day: string; cutout: string | null })[];
     const best = db.prepare(
       `SELECT p.id FROM posts p WHERE p.author_id = ?2 AND p.kind IN ('photo', 'video') AND ${CAN_SEE_POST}
        ORDER BY 2 * (SELECT COUNT(*) FROM post_reactions r WHERE r.post_id = p.id AND r.value = 1)
@@ -91,7 +91,7 @@ export function fameboxRoutes(db: DB): Router {
     const frames = rows.map((u) => {
       const ids = (best.all(me(req), u.id) as { id: number }[]).map((x) => x.id);
       const posts = loadPosts(db, me(req), 'p.id IN (SELECT value FROM json_each(?2))', [JSON.stringify(ids)], BEST);
-      return { day: u.day, user: authorView(u), bio: u.bio, posts: posts.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) };
+      return { day: u.day, user: authorView(u), bio: u.bio, cutout: u.cutout, posts: posts.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id)) };
     });
     res.json({ day: today, frame: frames.find((f) => f.day === today) ?? null, past: frames.filter((f) => f.day !== today) });
   });

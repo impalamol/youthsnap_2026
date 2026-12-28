@@ -5,12 +5,13 @@ import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
-import Animated, { FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { GOLD_TEXT, GoldStar, NIGHT, RainbowFill, RainbowSpark, Shade, Spotlights, Twinkle } from '@/components/fame-stage';
 import { Icon } from '@/components/icon';
 import { FollowButton } from '@/components/person-name';
+import { useCountUp } from '@/components/motion';
 import { AppText, Loading } from '@/components/ui';
 import { get, mediaUri } from '@/lib/api';
 import { compact, displayName } from '@/lib/format';
@@ -21,6 +22,8 @@ interface Frame {
   day: string;
   user: Author;
   bio: string | null;
+  /** The profile picture without its background, when it shows one clear person. */
+  cutout: string | null;
   /** Their most liked and viewed photos and videos, best first. */
   posts: Post[];
 }
@@ -119,7 +122,7 @@ export default function FameBoxScreen() {
   );
 }
 
-function Person({ day, user: author, bio, posts, today, size, active }: Frame & { today: boolean; size: { width: number; height: number }; active: boolean }) {
+function Person({ day, user: author, bio, cutout, posts, today, size, active }: Frame & { today: boolean; size: { width: number; height: number }; active: boolean }) {
   const name = displayName(author);
   const wide = Math.min(size.width - 2 * SIDE, 480);
   const card = Math.floor((wide - 2 * INSIDE - 2 * CARD_GAP) / 3);
@@ -138,12 +141,24 @@ function Person({ day, user: author, bio, posts, today, size, active }: Frame & 
     <ScrollView style={size} contentContainerStyle={styles.page} showsVerticalScrollIndicator={false}>
       {/* The picture takes all the height that the card leaves free. */}
       <View style={[styles.stage, { width: wide }]}>
-        <Animated.View style={[styles.frame, frame]}>
-          <Pressable onPress={openProfile} style={styles.face} accessibilityRole="link" accessibilityLabel={`Open the profile of ${name}`}>
-            {author.avatarUrl ? <Image source={{ uri: mediaUri(author.avatarUrl) }} style={VIDEO_FILL} contentFit="cover" transition={300} /> : <AppText style={styles.initials}>{initials(author.name)}</AppText>}
-            <Shade from={0.6} color={NIGHT} />
-          </Pressable>
-        </Animated.View>
+        {cutout ? (
+          <>
+            <Animated.View entering={FadeIn.duration(500)} style={[styles.frame, styles.frameBehind]} />
+            {/* The person stands in front of the frame. */}
+            <Animated.View style={[VIDEO_FILL, frame]}>
+              <Pressable onPress={openProfile} style={{ flex: 1 }} accessibilityRole="link" accessibilityLabel={`Open the profile of ${name}`}>
+                <Image source={{ uri: mediaUri(cutout) }} style={VIDEO_FILL} contentFit="contain" contentPosition="bottom" transition={300} />
+              </Pressable>
+            </Animated.View>
+          </>
+        ) : (
+          <Animated.View style={[styles.frame, frame]}>
+            <Pressable onPress={openProfile} style={styles.face} accessibilityRole="link" accessibilityLabel={`Open the profile of ${name}`}>
+              {author.avatarUrl ? <Image source={{ uri: mediaUri(author.avatarUrl) }} style={VIDEO_FILL} contentFit="cover" transition={300} /> : <AppText style={styles.initials}>{initials(author.name)}</AppText>}
+              <Shade from={0.6} color={NIGHT} />
+            </Pressable>
+          </Animated.View>
+        )}
         <Twinkle size={20} left="0%" top="12%" />
         <Twinkle size={18} left="95%" top="30%" wait={700} />
         <Twinkle size={18} left="94%" top="66%" wait={1200} />
@@ -198,6 +213,8 @@ function Person({ day, user: author, bio, posts, today, size, active }: Frame & 
 /** One of their best posts. `near` is false while another person is on screen, so their videos aren't loaded. */
 function PostCard({ post, near, width }: { post: Post; near: boolean; width: number }) {
   const isVideo = post.kind === 'video';
+  const views = useCountUp(post.views ?? 0);
+  const likes = useCountUp(post.likes);
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
@@ -210,12 +227,12 @@ function PostCard({ post, near, width }: { post: Post; near: boolean; width: num
         {(isVideo || post.views !== null) && (
           <View style={styles.count}>
             <Icon name={isVideo ? 'play-fill' : 'eye'} size={12} color="#fff" />
-            {post.views !== null && <AppText style={styles.number} maxFontSizeMultiplier={1.1}>{compact(post.views)}</AppText>}
+            {post.views !== null && <AppText style={styles.number} maxFontSizeMultiplier={1.1}>{compact(views)}</AppText>}
           </View>
         )}
         <View style={styles.count}>
           <Icon name="heart" size={12} color="#fff" />
-          <AppText style={styles.number} maxFontSizeMultiplier={1.1}>{compact(post.likes)}</AppText>
+          <AppText style={styles.number} maxFontSizeMultiplier={1.1}>{compact(likes)}</AppText>
         </View>
       </View>
     </Pressable>
@@ -267,6 +284,7 @@ const styles = StyleSheet.create({
   page: { flexGrow: 1, alignItems: 'center', paddingTop: 10 },
   stage: { flexGrow: 1, minHeight: 250 },
   frame: { position: 'absolute', top: 0, bottom: 0, left: 24, right: 24, borderRadius: 36, borderWidth: 2, borderColor: '#FFD873', boxShadow: '0 0 26px 2px rgba(255,170,40,0.7)' },
+  frameBehind: { top: 52, backgroundColor: 'rgba(120,50,190,0.35)' },
   face: { flex: 1, borderRadius: 34, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', backgroundColor: '#3A1266' },
   initials: { color: LILAC, fontSize: 92, lineHeight: 116, fontWeight: '800', marginBottom: OVERLAP },
   glass: { marginTop: -OVERLAP, borderRadius: 30, borderWidth: 1, borderColor: 'rgba(255,190,230,0.5)', backgroundColor: 'rgba(38,18,46,0.98)', paddingVertical: 20 },

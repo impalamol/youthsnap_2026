@@ -1,8 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { NIGHT } from '@/components/fame-stage';
 import { Icon } from '@/components/icon';
+import { useGrow } from '@/components/motion';
 import { AppText, Avatar, avatarRadius } from '@/components/ui';
 import { FeedCard, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
@@ -16,6 +18,8 @@ const SIZE = 62;
 export function StoriesTray() {
   const t = useTheme();
   const me = useMe();
+  const grow = useGrow();
+  const fame = useRef<View>(null);
   const [tray, setTray] = useState<StoryTrayItem[]>([]);
 
   useFocusEffect(
@@ -64,12 +68,12 @@ export function StoriesTray() {
         </Pressable>
       </View>
 
-      <Pressable onPress={() => router.push('/famebox')} accessibilityRole="button" accessibilityLabel="FameBox: who is in the frame today" style={styles.item}>
+      <Pressable onPress={() => grow(fame.current, { from: '#FFCF4A', to: NIGHT, corner: 16 }, () => router.push('/famebox'))} accessibilityRole="button" accessibilityLabel="FameBox: who is in the frame today" style={styles.item}>
         <View style={[styles.ring, { borderColor: 'transparent' }]}>
           <View style={styles.fame}>
             <View style={[styles.fameSheet, { backgroundColor: '#5B1FA6', transform: [{ rotate: '-20deg' }] }]} />
             <View style={[styles.fameSheet, { backgroundColor: '#C04DFF', transform: [{ rotate: '-10deg' }] }]} />
-            <View style={[styles.fameSheet, { backgroundColor: '#FFCF4A' }]}>
+            <View ref={fame} collapsable={false} style={[styles.fameSheet, { backgroundColor: '#FFCF4A' }]}>
               <Icon name="sparkle-fill" size={20} color="#1B0630" />
             </View>
           </View>

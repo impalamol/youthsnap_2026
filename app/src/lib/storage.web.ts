@@ -16,3 +16,8 @@ export const tokenStore = {
     }
   },
 };
+
+export const settingStore = {
+  get: (key: string) => (typeof localStorage === 'undefined' ? null : localStorage.getItem(`ys_${key}`)),
+  set: (key: string, value: string) => localStorage.setItem(`ys_${key}`, value),
+};

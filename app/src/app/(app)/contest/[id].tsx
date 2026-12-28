@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CrownBadge, GOLD, TimeLeft } from '@/components/crown';
 import { Icon } from '@/components/icon';
+import { Rise } from '@/components/motion';
 import { PersonName } from '@/components/person-name';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { ReportLink } from '@/components/report-link';
@@ -93,34 +94,34 @@ export default function ContestScreen() {
           windowSize={5}
           ListHeaderComponent={
             <Column style={{ paddingHorizontal: 20 }}>
-              <View style={styles.head}>
+              <Rise style={styles.head}>
                 <Icon name="crown-fill" size={56} color={GOLD} />
                 <AppText style={styles.title} accessibilityRole="header">{TITLES[contest.kind].both}</AppText>
                 {contest.live ? <TimeLeft to={contest.endsAt} /> : <AppText style={styles.dim}>This contest is over.</AppText>}
-              </View>
+              </Rise>
               {contest.prize && (
-                <View style={styles.prize}>
+                <Rise i={1} style={styles.prize}>
                   <Icon name="trophy" size={30} color={STAGE_DARK} />
                   <View style={{ flex: 1, gap: 2 }}>
                     <AppText style={styles.prizeLabel}>{contest.sponsor ? `Sponsored by ${contest.sponsor}` : 'Sponsored prize'}</AppText>
                     <AppText style={styles.prizeText}>{contest.prize}</AppText>
                   </View>
-                </View>
+                </Rise>
               )}
               {me.isAdmin && <PrizeForm key={`${contest.prize}${contest.sponsor}`} contest={contest} onChange={load} />}
-              <View style={styles.task}>
+              <Rise i={2} style={styles.task}>
                 <AppText style={styles.taskLabel}>Their task</AppText>
                 <AppText style={styles.taskText}>{contest.task}</AppText>
-              </View>
+              </Rise>
               <ErrorBanner message={error} />
               {contest.live && data.myEntry && <Mine contest={contest} entry={data.myEntry} onChange={load} />}
-              <View style={styles.tabs}>
+              <Rise i={3} style={styles.tabs}>
                 {(['miss', 'mr'] as const).map((c) => (
                   <Pressable key={c} onPress={() => setCategory(c)} style={[styles.tab, c === category && { backgroundColor: GOLD }]} accessibilityRole="tab" accessibilityState={{ selected: c === category }}>
                     <AppText style={[styles.tabText, c === category && { color: STAGE_DARK }]}>{TITLES[contest.kind][c]}</AppText>
                   </Pressable>
                 ))}
-              </View>
+              </Rise>
               {contest.live && (
                 <AppText variant="small" style={[styles.dim, { textAlign: 'center' }]}>The 10 most followed people. You have one vote for each title and can move it until the end. The numbers stay secret until then.</AppText>
               )}

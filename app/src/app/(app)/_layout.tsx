@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { View } from 'react-native';
 
+import { GrowProvider } from '@/components/motion';
 import { SnapTimerBanner, SnapTimerSetup } from '@/components/snap-timer';
 import { listenForReminderTaps, syncReminders } from '@/lib/reminders';
 
@@ -13,7 +13,7 @@ export default function AppLayout() {
   }, []);
 
   return (
-    <View style={{ flex: 1 }}>
+    <GrowProvider>
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'Create post' }} />
@@ -32,6 +32,7 @@ export default function AppLayout() {
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Share' }} />
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />
+        <Stack.Screen name="appearance" options={{ title: 'Light or dark mode' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
         <Stack.Screen name="help" options={{ title: 'Help and about' }} />
         <Stack.Screen name="admin/reports" options={{ title: 'Admin' }} />
@@ -57,8 +58,8 @@ export default function AppLayout() {
         <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="saved" options={{ title: 'Saved' }} />
         <Stack.Screen name="snapstars" options={{ title: 'SnapStars' }} />
-        <Stack.Screen name="contests" options={{ headerShown: false }} />
-        <Stack.Screen name="contest/[id]" options={{ headerShown: false }} />
+        <Stack.Screen name="contests" options={{ headerShown: false, animation: 'fade' }} />
+        <Stack.Screen name="contest/[id]" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="famebox" options={{ headerShown: false, animation: 'fade' }} />
         <Stack.Screen name="discussions" options={{ title: 'Discussions' }} />
         <Stack.Screen name="stories/[snapname]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
@@ -67,6 +68,6 @@ export default function AppLayout() {
       </Stack>
       <SnapTimerSetup />
       <SnapTimerBanner />
-    </View>
+    </GrowProvider>
   );
 }

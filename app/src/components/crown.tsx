@@ -19,7 +19,7 @@ export function CrownBadge({ label }: { label: string }) {
 const until = (time: string) => Math.max(0, Date.parse(time) - Date.now());
 
 /** "2 days 04:15:09", ticking. */
-export function TimeLeft({ to, small }: { to: string; small?: boolean }) {
+export function TimeLeft({ to, small, color }: { to: string; small?: boolean; color?: string }) {
   const [left, setLeft] = useState(() => until(to));
   useEffect(() => {
     const timer = setInterval(() => setLeft(until(to)), 1000);
@@ -29,7 +29,7 @@ export function TimeLeft({ to, small }: { to: string; small?: boolean }) {
   const days = Math.floor(seconds / 86_400);
   const clock = [Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60, seconds % 60].map((n) => String(n).padStart(2, '0')).join(':');
   return (
-    <AppText style={[styles.time, small && styles.small]}>
+    <AppText style={[styles.time, small && styles.small, !!color && { color }]}>
       {days > 0 && `${days} ${days === 1 ? 'day' : 'days'} `}
       {clock}
       {small && ' left'}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { AppText, ErrorBanner } from '@/components/ui';
@@ -7,6 +7,7 @@ import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { post as send } from '@/lib/api';
 import { compact, timeLeft } from '@/lib/format';
 import type { Post, Survey } from '@/lib/types';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 /** Answers to tap, or bars with the result once you may see it. */
 export function SurveyBox({ postId, survey, onChange }: { postId: number; survey: Survey; onChange: (post: Post) => void }) {

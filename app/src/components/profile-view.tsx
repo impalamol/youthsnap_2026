@@ -5,6 +5,7 @@ import { Alert, Linking, Pressable, ScrollView, StyleSheet, View } from 'react-n
 import { CrownBadge } from '@/components/crown';
 import { PersonName } from '@/components/person-name';
 import { Icon } from '@/components/icon';
+import { useCountUp } from '@/components/motion';
 import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
 import { linesOf, RichText } from '@/components/post-card';
@@ -264,9 +265,10 @@ function Bio({ text, isMe }: { text: string | null; isMe: boolean }) {
 }
 
 function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
+  const shown = useCountUp(value);
   return (
     <Pressable onPress={onPress} disabled={!onPress} hitSlop={{ top: 6, bottom: 12, left: 4, right: 4 }} style={styles.stat} accessibilityRole={onPress ? 'button' : undefined}>
-      <AppText variant="label">{compact(value)}</AppText>
+      <AppText variant="label" accessibilityLabel={compact(value)}>{compact(shown)}</AppText>
       <AppText variant="caption">{label}</AppText>
     </Pressable>
   );

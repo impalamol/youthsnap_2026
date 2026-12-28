@@ -47,6 +47,7 @@ const UPLOAD_COLUMNS = [
   ['challenges', 'media_url', 'author_id = ?'],
   ['contest_photos', 'url', 'entry_id IN (SELECT id FROM contest_entries WHERE author_id = ?)'],
   ['messages', 'media_url', 'sender_id = ?'],
+  ['famebox', 'cutout_url', 'user_id = ?'],
 ] as const;
 
 export function userRoutes(db: DB, uploadDir: string) {

@@ -1,9 +1,10 @@
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { GOLD, TimeLeft } from '@/components/crown';
 import { Icon } from '@/components/icon';
+import { useGrow } from '@/components/motion';
 import { Glow, STAGE_DARK } from '@/components/stage';
 import { AppText } from '@/components/ui';
 import { FeedCard } from '@/constants/theme';
@@ -20,8 +21,15 @@ export function ContestBanner() {
     }, []),
   );
 
-  return live.map((c) => (
-    <Pressable key={c.id} onPress={() => router.push({ pathname: '/contest/[id]', params: { id: c.id } })} style={styles.card} accessibilityRole="link">
+  return live.map((c) => <Banner key={c.id} contest={c} />);
+}
+
+function Banner({ contest: c }: { contest: Contest }) {
+  const grow = useGrow();
+  const card = useRef<View>(null);
+  const open = () => router.push({ pathname: '/contest/[id]', params: { id: c.id } });
+  return (
+    <Pressable ref={card} onPress={() => grow(card.current, { from: STAGE_DARK, to: STAGE_DARK, corner: FeedCard.corner + FeedCard.edge }, open)} style={styles.card} accessibilityRole="link">
       <Glow color={GOLD} />
       <View style={styles.crown}>
         <Icon name="crown-fill" size={30} color={STAGE_DARK} />
@@ -35,7 +43,7 @@ export function ContestBanner() {
         <AppText variant="small" style={styles.goText}>Vote now</AppText>
       </View>
     </Pressable>
-  ));
+  );
 }
 
 const styles = StyleSheet.create({

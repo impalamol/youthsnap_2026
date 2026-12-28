@@ -1,3 +1,5 @@
+import { SunIcon } from 'phosphor-react-native/src/icons/Sun';
+import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { AlarmIcon } from 'phosphor-react-native/src/icons/Alarm';
 import { ArchiveIcon } from 'phosphor-react-native/src/icons/Archive';
 import { ArrowCircleUpIcon } from 'phosphor-react-native/src/icons/ArrowCircleUp';
@@ -84,6 +86,8 @@ import { View, type ColorValue, type StyleProp, type ViewStyle } from 'react-nat
  * thousands of icons to the app.
  */
 const ICONS = {
+  sun: SunIcon,
+  moon: MoonIcon,
   alarm: AlarmIcon,
   archive: ArchiveIcon,
   'arrow-circle-up': ArrowCircleUpIcon,
