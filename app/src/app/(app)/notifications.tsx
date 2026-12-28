@@ -10,10 +10,14 @@ import type { Notification } from '@/lib/types';
 
 const MESSAGES: Record<string, string> = {
   follow: 'started following you',
+  follow_request: 'asked to follow you',
+  follow_accepted: 'accepted your follow request',
   like: 'liked your post',
   comment: 'commented on your post',
   reply: 'replied to your comment',
   discussion_reply: 'replied in your discussion',
+  challenge: 'challenged you! 🏆 Will you accept?',
+  challenge_entry: 'entered your challenge',
 };
 
 export default function NotificationsScreen() {
@@ -30,8 +34,10 @@ export default function NotificationsScreen() {
   if (!items) return <Loading />;
 
   const open = (n: Notification) => {
-    if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
+    if (n.type === 'follow_request') router.push('/follow-requests');
+    else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
     else if (n.type === 'discussion_reply') router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
+    else if (n.type.startsWith('challenge')) router.push({ pathname: '/challenge/[id]', params: { id: n.entityId } });
     else router.push({ pathname: '/post/[id]', params: { id: n.entityId } });
   };
 

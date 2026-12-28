@@ -1,21 +1,33 @@
-import { useEffect, useState, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { router } from 'expo-router';
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PostGrid } from '@/components/post-grid';
 import { PostList } from '@/components/post-list';
 import { Sheet } from '@/components/sheet';
-import { AppText, Avatar, Button, EmptyState, Loading } from '@/components/ui';
+import { AppText, Avatar, Button, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
-import { api, get } from '@/lib/api';
+import { api, get, post } from '@/lib/api';
 import { activity, compact, displayName } from '@/lib/format';
 import type { Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
+
+type ProfileTab = 'grid' | 'reels' | 'all';
+const TAB_QUERY: Record<ProfileTab, string> = { grid: '?media=all', reels: '?media=video', all: '' };
+const TABS: { key: ProfileTab; icon: ComponentProps<typeof Ionicons>['name']; label: string }[] = [
+  { key: 'grid', icon: 'grid', label: 'Photos and videos' },
+  { key: 'reels', icon: 'film', label: 'Reels' },
+  { key: 'all', icon: 'list', label: 'All posts' },
+];
 
 export function ProfileView({ snapname, actions }: { snapname: string; actions?: ReactNode }) {
   const t = useTheme();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
-  const feed = usePosts(profile ? `/users/${snapname}/posts` : null);
+  const [tab, setTab] = useState<ProfileTab>('grid');
+  const feed = usePosts(profile?.canSeePosts ? `/users/${snapname}/posts${TAB_QUERY[tab]}` : null);
 
   useEffect(() => {
     get<{ user: Profile }>(`/users/${snapname}`)
@@ -28,56 +40,103 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
 
   const status = activity(profile.activityStatus);
   const toggleFollow = async () => {
-    const res = await api<{ user: Profile }>(profile.isFollowing ? 'DELETE' : 'POST', `/users/${snapname}/follow`);
+    const res = await api<{ user: Profile }>(profile.isFollowing || profile.followRequested ? 'DELETE' : 'POST', `/users/${snapname}/follow`);
     setProfile(res.user);
   };
 
+  const openChat = async () => {
+    const res = await post<{ conversation: { id: number } }>(`/messages/with/${snapname}`);
+    router.push({ pathname: '/messages/[id]', params: { id: res.conversation.id } });
+  };
+
+  const people = (list: 'followers' | 'following') => router.push({ pathname: '/people/[snapname]', params: { snapname, list } });
+
+  const header = (
+    <View>
+      <View style={styles.header}>
+        <View style={styles.topRow}>
+          <Avatar user={profile} size={84} />
+          <View style={styles.stats}>
+            <Stat value={profile.posts} label="Posts" />
+            <Stat value={profile.followers} label="Followers" onPress={profile.canSeePosts ? () => people('followers') : undefined} />
+            <Stat value={profile.following} label="Following" onPress={profile.canSeePosts ? () => people('following') : undefined} />
+          </View>
+        </View>
+        <View style={{ gap: 2 }}>
+          <AppText variant="heading">{displayName(profile)}</AppText>
+          {profile.nativeName && <AppText variant="label" color="textSecondary">{profile.nativeName}</AppText>}
+          <AppText variant="small" color="textSecondary">
+            @{profile.snapname}
+            {profile.isPrivate && ' 🔒'}
+          </AppText>
+        </View>
+        <View style={[styles.status, { backgroundColor: t.surface }]}>
+          <AppText variant="small">
+            {status.emoji} {status.label}
+          </AppText>
+        </View>
+        {profile.bio && <AppText>{profile.bio}</AppText>}
+        <View style={styles.actions}>
+          {profile.isMe ? (
+            actions
+          ) : (
+            <>
+              <Button
+                title={profile.isFollowing ? 'Following' : profile.followRequested ? 'Requested' : 'Follow'}
+                variant={profile.isFollowing || profile.followRequested ? 'secondary' : 'primary'}
+                onPress={toggleFollow}
+                style={{ flex: 1 }}
+              />
+              {profile.canMessage && <Button title="Message" variant="secondary" icon="paper-plane-outline" onPress={openChat} style={{ flex: 1 }} />}
+              <Button title="•••" variant="secondary" onPress={() => setMenu(true)} />
+            </>
+          )}
+        </View>
+      </View>
+      {profile.canSeePosts && (
+        <View style={[styles.tabs, { borderColor: t.border }]}>
+          {TABS.map(({ key, icon, label }) => (
+            <Pressable
+              key={key}
+              onPress={() => setTab(key)}
+              style={[styles.tab, { borderBottomColor: tab === key ? t.text : 'transparent' }]}
+              accessibilityRole="tab"
+              accessibilityLabel={label}
+              accessibilityState={{ selected: tab === key }}>
+              <Ionicons name={tab === key ? icon : (`${icon}-outline` as typeof icon)} size={22} color={tab === key ? t.text : t.textSecondary} />
+            </Pressable>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
   return (
     <>
-      <PostList
-        feed={feed}
-        header={
-          <View style={[styles.header, { borderBottomColor: t.border }]}>
-            <View style={styles.topRow}>
-              <Avatar user={profile} size={84} />
-              <View style={styles.stats}>
-                <Stat value={profile.posts} label="Posts" />
-                <Stat value={profile.followers} label="Followers" />
-                <Stat value={profile.following} label="Following" />
-              </View>
-            </View>
-            <View style={{ gap: 2 }}>
-              <AppText variant="heading">{displayName(profile)}</AppText>
-              {profile.nativeName && <AppText variant="label" color="textSecondary">{profile.nativeName}</AppText>}
-              <AppText variant="small" color="textSecondary">
-                @{profile.snapname}
-              </AppText>
-            </View>
-            <View style={[styles.status, { backgroundColor: t.surface }]}>
-              <AppText variant="small">
-                {status.emoji} {status.label}
-              </AppText>
-            </View>
-            {profile.bio && <AppText>{profile.bio}</AppText>}
-            <View style={styles.actions}>
-              {profile.isMe ? (
-                actions
-              ) : (
-                <>
-                  <Button
-                    title={profile.isFollowing ? 'Following' : 'Follow'}
-                    variant={profile.isFollowing ? 'secondary' : 'primary'}
-                    onPress={toggleFollow}
-                    style={{ flex: 1 }}
-                  />
-                  <Button title="•••" variant="secondary" onPress={() => setMenu(true)} />
-                </>
-              )}
-            </View>
-          </View>
-        }
-        empty={<EmptyState icon="images-outline" title="No posts yet" />}
-      />
+      {!profile.canSeePosts ? (
+        <ScrollView style={{ backgroundColor: t.background }}>
+          <Column>
+            {header}
+            <EmptyState
+              icon="lock-closed-outline"
+              title="This account is private"
+              message={
+                profile.followRequested
+                  ? `You’ll see @${snapname}’s photos and reels once they accept your request.`
+                  : `Follow @${snapname} to see their photos and reels.`
+              }
+            />
+          </Column>
+        </ScrollView>
+      ) : tab === 'all' ? (
+        <PostList feed={feed} header={header} empty={<EmptyState icon="chatbox-outline" title="No posts yet" />} />
+      ) : (
+        <PostGrid
+          feed={feed}
+          header={header}
+          empty={<EmptyState icon={tab === 'reels' ? 'film-outline' : 'images-outline'} title={tab === 'reels' ? 'No reels yet' : 'No photos yet'} />}
+        />
+      )}
       <Sheet
         visible={menu}
         onClose={() => setMenu(false)}
@@ -103,17 +162,19 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   );
 }
 
-function Stat({ value, label }: { value: number; label: string }) {
+function Stat({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   return (
-    <View style={{ alignItems: 'center', flex: 1 }}>
+    <Pressable onPress={onPress} disabled={!onPress} style={{ alignItems: 'center', flex: 1 }} accessibilityRole={onPress ? 'button' : undefined}>
       <AppText variant="heading">{compact(value)}</AppText>
       <AppText variant="caption">{label}</AppText>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { padding: Spacing.three, gap: Spacing.three, borderBottomWidth: StyleSheet.hairlineWidth },
+  header: { padding: Spacing.three, gap: Spacing.three },
+  tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginBottom: 2 },
+  tab: { flex: 1, alignItems: 'center', paddingVertical: 12, borderBottomWidth: 2 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four },
   stats: { flex: 1, flexDirection: 'row' },
   status: { alignSelf: 'flex-start', paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999 },

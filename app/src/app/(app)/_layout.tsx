@@ -11,12 +11,23 @@ export default function AppLayout() {
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'Create post' }} />
         <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
         <Stack.Screen name="user/[snapname]" options={{ title: '' }} />
+        <Stack.Screen name="edit-post/[id]" options={{ title: 'Edit post' }} />
+        <Stack.Screen name="archive" options={{ title: 'Archive' }} />
+        <Stack.Screen name="follow-requests" options={{ title: 'Follow requests' }} />
+        <Stack.Screen name="people/[snapname]" options={{ title: '' }} />
         <Stack.Screen name="hashtag/[tag]" options={{ title: '' }} />
         <Stack.Screen name="discussion/[id]" options={{ title: 'Discussion' }} />
         <Stack.Screen name="new-discussion" options={{ presentation: 'modal', title: 'Start a discussion' }} />
+        <Stack.Screen name="challenges" options={{ title: 'Challenges' }} />
+        <Stack.Screen name="challenge/[id]" options={{ title: 'Challenge' }} />
+        <Stack.Screen name="new-challenge" options={{ presentation: 'modal', title: 'New challenge' }} />
         <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
         <Stack.Screen name="edit-profile" options={{ title: 'Edit profile' }} />
         <Stack.Screen name="saved" options={{ title: 'Saved' }} />
+        <Stack.Screen name="messages" options={{ title: 'Telepathy' }} />
+        <Stack.Screen name="stories/[snapname]" options={{ headerShown: false, presentation: 'fullScreenModal', animation: 'fade' }} />
+        <Stack.Screen name="story-new" options={{ presentation: 'modal', title: 'New story' }} />
+        <Stack.Screen name="messages/[id]" options={{ title: '' }} />
       </Stack>
       <SnapTimerSetup />
       <SnapTimerBanner />

@@ -84,10 +84,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, is_private)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob);
+      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0); // teens start private
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid) as unknown as UserRow;
     res.status(201).json({ userId: user.id, ...sendCode(user, 'verify') });
   });

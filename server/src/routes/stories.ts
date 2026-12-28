@@ -1,0 +1,186 @@
+import { Router, type Request } from 'express';
+import { z } from 'zod';
+import type { DB } from '../db.ts';
+import { UPLOAD_PATH, HttpError, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
+import { authorView, type UserRow } from '../views.ts';
+
+/** Spec: each photo shows for 10 seconds; a video story can be at most 45 seconds. */
+export const STORY_PHOTO_MS = 10_000;
+export const STORY_VIDEO_MAX_MS = 45_000;
+
+interface StoryRow {
+  id: number;
+  author_id: number;
+  media_url: string;
+  media_type: 'image' | 'video';
+  caption: string;
+  duration_ms: number;
+  allow_likes: number;
+  allow_comments: number;
+  created_at: string;
+  expires_at: string;
+}
+
+const ACTIVE = "s.expires_at > datetime('now')";
+
+/** Authors whose stories the viewer (?1) may see: themselves and anyone they follow, minus blocks. */
+const VISIBLE_AUTHOR = `(s.author_id = ?1 OR (
+  s.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+  AND s.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))`;
+
+const createSchema = z
+  .object({
+    mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.'),
+    mediaType: z.enum(['image', 'video']),
+    caption: z.string().trim().max(200).default(''),
+    durationMs: z.number().int().positive().optional(),
+    allowLikes: z.boolean().default(true),
+    allowComments: z.boolean().default(true),
+  })
+  .superRefine((s, ctx) => {
+    if (s.mediaType === 'video' && (!s.durationMs || s.durationMs > STORY_VIDEO_MAX_MS + 500)) {
+      ctx.addIssue({ code: 'custom', message: 'Story videos can be at most 45 seconds.' });
+    }
+  });
+
+export function storyRoutes(db: DB) {
+  const r = Router();
+  r.use(requireAuth);
+
+  const getStory = (req: Request) => {
+    const row = db
+      .prepare(`SELECT s.* FROM stories s WHERE s.id = ?2 AND ${ACTIVE} AND ${VISIBLE_AUTHOR}`)
+      .get(me(req), Number(req.params.id)) as StoryRow | undefined;
+    if (!row) throw new HttpError(404, 'This story is no longer available.');
+    return row;
+  };
+
+  const storyView = (s: StoryRow, viewerId: number) => {
+    const isAuthor = s.author_id === viewerId;
+    const count = (sql: string) => (db.prepare(sql).get(s.id) as { n: number }).n;
+    return {
+      id: s.id,
+      mediaUrl: s.media_url,
+      mediaType: s.media_type,
+      caption: s.caption,
+      durationMs: s.duration_ms,
+      createdAt: s.created_at,
+      expiresAt: s.expires_at,
+      allowLikes: !!s.allow_likes,
+      allowComments: !!s.allow_comments,
+      isAuthor,
+      seen: isAuthor || !!db.prepare('SELECT 1 FROM story_views WHERE story_id = ? AND viewer_id = ?').get(s.id, viewerId),
+      liked: !!db.prepare('SELECT 1 FROM story_likes WHERE story_id = ? AND user_id = ?').get(s.id, viewerId),
+      // Like and view counts are only shown to the author.
+      viewCount: isAuthor ? count('SELECT COUNT(*) n FROM story_views WHERE story_id = ?') : null,
+      likeCount: isAuthor ? count('SELECT COUNT(*) n FROM story_likes WHERE story_id = ?') : null,
+      replyCount: isAuthor ? count('SELECT COUNT(*) n FROM story_comments WHERE story_id = ?') : null,
+    };
+  };
+
+  /** The story tray: you first (if you have stories), then people with unseen stories, newest first. */
+  r.get('/', (req, res) => {
+    const rows = db
+      .prepare(
+        `SELECT u.*, MAX(s.created_at) latest,
+           SUM(NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story_id = s.id AND v.viewer_id = ?1)) unseen
+         FROM stories s JOIN users u ON u.id = s.author_id
+         WHERE ${ACTIVE} AND ${VISIBLE_AUTHOR}
+         GROUP BY u.id
+         ORDER BY u.id = ?1 DESC, (unseen > 0 AND u.id != ?1) DESC, latest DESC`,
+      )
+      .all(me(req)) as unknown as (UserRow & { latest: string; unseen: number })[];
+    res.json({
+      tray: rows.map((u) => ({
+        user: authorView(u),
+        isMe: u.id === me(req),
+        hasUnseen: u.id !== me(req) && u.unseen > 0,
+        latestAt: u.latest,
+      })),
+    });
+  });
+
+  r.get('/user/:snapname', (req, res) => {
+    const user = db.prepare('SELECT * FROM users WHERE snapname = ?').get(String(req.params.snapname)) as UserRow | undefined;
+    if (!user || isBlockedBetween(db, me(req), user.id)) throw new HttpError(404, 'User not found.');
+    const stories = db
+      .prepare(`SELECT s.* FROM stories s WHERE s.author_id = ?2 AND ${ACTIVE} AND ${VISIBLE_AUTHOR} ORDER BY s.id`)
+      .all(me(req), user.id) as unknown as StoryRow[];
+    res.json({ user: authorView(user), stories: stories.map((s) => storyView(s, me(req))) });
+  });
+
+  r.post('/', (req, res) => {
+    const input = createSchema.parse(req.body);
+    const duration = input.mediaType === 'image' ? STORY_PHOTO_MS : Math.min(input.durationMs!, STORY_VIDEO_MAX_MS);
+    const { lastInsertRowid } = db
+      .prepare(
+        `INSERT INTO stories (author_id, media_url, media_type, caption, duration_ms, allow_likes, allow_comments)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .run(me(req), input.mediaUrl, input.mediaType, input.caption, duration, input.allowLikes ? 1 : 0, input.allowComments ? 1 : 0);
+    const row = db.prepare('SELECT * FROM stories WHERE id = ?').get(lastInsertRowid) as unknown as StoryRow;
+    res.status(201).json({ story: storyView(row, me(req)) });
+  });
+
+  r.delete('/:id', (req, res) => {
+    const s = getStory(req);
+    if (s.author_id !== me(req)) throw new HttpError(403, 'You can only delete your own stories.');
+    db.prepare('DELETE FROM stories WHERE id = ?').run(s.id);
+    res.status(204).end();
+  });
+
+  r.post('/:id/view', (req, res) => {
+    const s = getStory(req);
+    if (s.author_id !== me(req)) db.prepare('INSERT OR IGNORE INTO story_views (story_id, viewer_id) VALUES (?, ?)').run(s.id, me(req));
+    res.status(204).end();
+  });
+
+  r.put('/:id/like', (req, res) => {
+    const s = getStory(req);
+    if (!s.allow_likes) throw new HttpError(400, 'Likes are turned off for this story.');
+    const { changes } = db.prepare('INSERT OR IGNORE INTO story_likes (story_id, user_id) VALUES (?, ?)').run(s.id, me(req));
+    if (changes) notify(db, s.author_id, me(req), 'story_like', s.id);
+    res.json({ liked: true });
+  });
+
+  r.delete('/:id/like', (req, res) => {
+    const s = getStory(req);
+    db.prepare('DELETE FROM story_likes WHERE story_id = ? AND user_id = ?').run(s.id, me(req));
+    res.json({ liked: false });
+  });
+
+  /** Story replies go privately to the author, like a DM. */
+  r.post('/:id/comments', (req, res) => {
+    const s = getStory(req);
+    if (!s.allow_comments) throw new HttpError(400, 'Replies are turned off for this story.');
+    if (s.author_id === me(req)) throw new HttpError(400, "You can't reply to your own story.");
+    const { body } = z.object({ body: z.string().trim().min(1).max(500) }).parse(req.body);
+    db.prepare('INSERT INTO story_comments (story_id, author_id, body) VALUES (?, ?, ?)').run(s.id, me(req), body);
+    notify(db, s.author_id, me(req), 'story_reply', s.id);
+    res.status(201).json({ ok: true });
+  });
+
+  /** Author only: who viewed, who liked, and the replies. */
+  r.get('/:id/activity', (req, res) => {
+    const s = getStory(req);
+    if (s.author_id !== me(req)) throw new HttpError(403, 'Only the author can see story activity.');
+    const viewers = db
+      .prepare(
+        `SELECT u.*, v.created_at viewed_at, EXISTS (SELECT 1 FROM story_likes l WHERE l.story_id = v.story_id AND l.user_id = u.id) liked
+         FROM story_views v JOIN users u ON u.id = v.viewer_id WHERE v.story_id = ? ORDER BY v.created_at DESC`,
+      )
+      .all(s.id) as unknown as (UserRow & { viewed_at: string; liked: number })[];
+    const replies = db
+      .prepare(
+        `SELECT u.*, c.id comment_id, c.body, c.created_at commented_at FROM story_comments c
+         JOIN users u ON u.id = c.author_id WHERE c.story_id = ? ORDER BY c.id DESC`,
+      )
+      .all(s.id) as unknown as (UserRow & { comment_id: number; body: string; commented_at: string })[];
+    res.json({
+      viewers: viewers.map((v) => ({ user: authorView(v), viewedAt: v.viewed_at, liked: !!v.liked })),
+      replies: replies.map((c) => ({ id: c.comment_id, body: c.body, createdAt: c.commented_at, user: authorView(c) })),
+    });
+  });
+
+  return r;
+}

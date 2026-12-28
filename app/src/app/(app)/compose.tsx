@@ -1,23 +1,30 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { Image } from 'expo-image';
 import * as ImagePicker from 'expo-image-picker';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
+import { KeyboardScreen } from '@/components/keyboard-screen';
+import { AppText, Button, Chip, Column, ErrorBanner, Field, ToggleRow, UploadProgress } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post, uploadMedia } from '@/lib/api';
-import type { PostControls } from '@/lib/types';
+import { useMe } from '@/lib/session';
+import type { PostControls, PostPhoto } from '@/lib/types';
+import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
-type Kind = 'text' | 'photo' | 'link' | 'dare';
+type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare';
 
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'text', label: '✍️ Text' },
   { kind: 'photo', label: '📷 Photo' },
+  { kind: 'video', label: '🎬 Reel' },
   { kind: 'link', label: '🔗 Link' },
   { kind: 'dare', label: '🔥 Dare' },
 ];
+
+const MAX_PHOTOS = 10;
 
 const DEFAULT_CONTROLS: PostControls = {
   views: true,
@@ -31,36 +38,78 @@ const DEFAULT_CONTROLS: PostControls = {
 
 export default function ComposeScreen() {
   const t = useTheme();
-  const [kind, setKind] = useState<Kind>('text');
+  const me = useMe();
+  const params = useLocalSearchParams<{ kind?: Kind; challengeId?: string; challengeTitle?: string; challengeType?: 'video' | 'photo' | 'any' }>();
+  const [kind, setKind] = useState<Kind>(params.kind && KINDS.some((k) => k.kind === params.kind) ? params.kind : 'text');
+  const [video, setVideo] = useState<{ asset: ImagePicker.ImagePickerAsset; durationMs: number } | null>(null);
+  // TwoMinuteStory: the same video post with a 2-minute limit and its own feed.
+  const [twoMinute, setTwoMinute] = useState(false);
+  const videoLimit = twoMinute ? TWO_MINUTE_MAX_MS : REEL_MAX_MS;
+  const kinds = !params.challengeId
+    ? KINDS
+    : KINDS.filter((k) => (params.challengeType === 'any' ? k.kind === 'photo' || k.kind === 'video' : k.kind === params.challengeType));
   const [title, setTitle] = useState('');
   const [body, setBody] = useState('');
   const [linkUrl, setLinkUrl] = useState('');
-  const [image, setImage] = useState<ImagePicker.ImagePickerAsset | null>(null);
+  const [images, setImages] = useState<ImagePicker.ImagePickerAsset[]>([]);
   const [controls, setControls] = useState(DEFAULT_CONTROLS);
   const [showControls, setShowControls] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
 
   const setControl = (key: keyof PostControls) => (value: boolean) => setControls((c) => ({ ...c, [key]: value }));
   const hashtagCount = (`${title} ${body}`.match(/#[\p{L}\p{M}\p{N}_]+/gu) ?? []).length;
   const bodyLimit = kind === 'dare' ? 300 : 2000;
 
-  const pickImage = async () => {
-    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85, allowsEditing: true });
-    if (!res.canceled) setImage(res.assets[0]);
+  const pickImages = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 0.85,
+      allowsMultipleSelection: true,
+      orderedSelection: true,
+      selectionLimit: MAX_PHOTOS - images.length,
+    });
+    // Some Android pickers ignore the selection limit.
+    if (!res.canceled) setImages((list) => [...list, ...res.assets].slice(0, MAX_PHOTOS));
+  };
+
+  const pickVideo = async () => {
+    setError(null);
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'], videoMaxDuration: videoLimit / 1000 });
+    if (res.canceled) return;
+    const asset = res.assets[0];
+    const durationMs = await videoDurationMs(asset);
+    if (!durationMs) return setError("Couldn't read that video's length. Try another file.");
+    if (durationMs > videoLimit + 500) {
+      return setError(`That video is ${formatSeconds(durationMs)}. ${twoMinute ? 'A TwoMinuteStory can be up to 2 minutes' : 'Reels can be up to 60 seconds'} — trim it and try again.`);
+    }
+    setVideo({ asset, durationMs });
   };
 
   const submit = async () => {
     setError(null);
     setLoading(true);
     try {
-      const mediaUrl = kind === 'photo' && image ? (await uploadMedia(image)).url : undefined;
+      const mediaUrl = kind === 'video' && video ? (await uploadMedia(video.asset, setProgress)).url : undefined;
+      const photos: PostPhoto[] = [];
+      if (kind === 'photo') {
+        // One at a time, so a slow connection isn't split ten ways.
+        for (const [i, image] of images.entries()) {
+          const { url } = await uploadMedia(image, (f) => setProgress((i + f) / images.length));
+          photos.push({ url, aspect: image.width && image.height ? image.width / image.height : 1 });
+        }
+      }
       await post('/posts', {
         kind,
         body,
         title: title || undefined,
         mediaUrl,
+        photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
+        durationMs: kind === 'video' ? video?.durationMs : undefined,
+        format: kind === 'video' && twoMinute ? 'two_minute' : undefined,
+        challengeId: params.challengeId ? Number(params.challengeId) : undefined,
         controls,
       });
       router.back();
@@ -68,24 +117,35 @@ export default function ComposeScreen() {
       setError(e instanceof Error ? e.message : 'Could not post.');
     } finally {
       setLoading(false);
+      setProgress(null);
     }
   };
 
   const canPost =
     (kind === 'text' && body.trim()) ||
-    (kind === 'photo' && image) ||
+    (kind === 'photo' && images.length > 0) ||
+    (kind === 'video' && video) ||
     (kind === 'link' && linkUrl.trim()) ||
     (kind === 'dare' && body.trim() && body.length <= 300);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: t.background }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardScreen>
       <ScrollView keyboardShouldPersistTaps="handled">
         <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
           <View style={styles.kinds}>
-            {KINDS.map((k) => (
+            {kinds.map((k) => (
               <Chip key={k.kind} label={k.label} selected={kind === k.kind} onPress={() => setKind(k.kind)} />
             ))}
           </View>
+
+          {params.challengeId && (
+            <AppText variant="label" color="primary">
+              🏆 Your entry for “{params.challengeTitle}”
+            </AppText>
+          )}
+          {params.challengeId && me.isPrivate && (
+            <AppText variant="caption">Your account is private, so only your followers will see this entry.</AppText>
+          )}
 
           {kind === 'dare' && (
             <AppText variant="small" color="textSecondary">
@@ -93,26 +153,84 @@ export default function ComposeScreen() {
             </AppText>
           )}
 
-          {kind !== 'text' && kind !== 'dare' && (
+          {kind === 'video' && (
+            <>
+              <View style={styles.kinds}>
+                <Chip
+                  label="Reel · 60 sec"
+                  selected={!twoMinute}
+                  onPress={() => {
+                    setTwoMinute(false);
+                    // A longer clip no longer fits.
+                    if (video && video.durationMs > REEL_MAX_MS + 500) setVideo(null);
+                  }}
+                />
+                <Chip label="TwoMinuteStory · 2 min" selected={twoMinute} onPress={() => setTwoMinute(true)} />
+              </View>
+              <Pressable
+                onPress={pickVideo}
+                style={[styles.picker, styles.reelPicker, { borderColor: t.border, backgroundColor: t.surface }]}
+                accessibilityRole="button"
+                accessibilityLabel={video ? 'Change video' : 'Choose a video'}>
+                {video ? (
+                  <VideoPreview uri={video.asset.uri} />
+                ) : (
+                  <View style={{ alignItems: 'center', gap: Spacing.two, padding: Spacing.four }}>
+                    <Ionicons name="videocam-outline" size={40} color={t.textSecondary} />
+                    <AppText color="textSecondary">Tap to choose a video</AppText>
+                    <AppText variant="caption">{twoMinute ? 'Up to 2 minutes' : 'Up to 60 seconds'} · vertical works best</AppText>
+                  </View>
+                )}
+              </Pressable>
+              {video && (
+                <AppText variant="caption" style={{ textAlign: 'center' }}>
+                  {formatSeconds(video.durationMs)} · tap the video to change it
+                </AppText>
+              )}
+            </>
+          )}
+
+          {kind !== 'text' && kind !== 'dare' && kind !== 'video' && (
             <Field label="Title (SnapTitle)" value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
           )}
 
-          {kind === 'photo' && (
-            <Pressable
-              onPress={pickImage}
-              style={[styles.picker, { borderColor: t.border, backgroundColor: t.surface }]}
-              accessibilityRole="button"
-              accessibilityLabel={image ? 'Change photo' : 'Choose a photo'}>
-              {image ? (
-                <Image source={{ uri: image.uri }} style={styles.preview} contentFit="cover" />
-              ) : (
+          {kind === 'photo' &&
+            (images.length === 0 ? (
+              <Pressable
+                onPress={pickImages}
+                style={[styles.picker, { borderColor: t.border, backgroundColor: t.surface }]}
+                accessibilityRole="button"
+                accessibilityLabel="Choose photos">
                 <View style={{ alignItems: 'center', gap: Spacing.two }}>
-                  <Ionicons name="image-outline" size={40} color={t.textSecondary} />
-                  <AppText color="textSecondary">Tap to choose a photo</AppText>
+                  <Ionicons name="images-outline" size={40} color={t.textSecondary} />
+                  <AppText color="textSecondary">Tap to choose photos</AppText>
+                  <AppText variant="caption">Up to {MAX_PHOTOS} in one post</AppText>
                 </View>
-              )}
-            </Pressable>
-          )}
+              </Pressable>
+            ) : (
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
+                {images.map((image, i) => (
+                  <View key={image.uri + i} style={[styles.thumb, { backgroundColor: t.surface }]}>
+                    <Image source={{ uri: image.uri }} style={styles.preview} contentFit="cover" />
+                    <Pressable
+                      onPress={() => setImages((list) => list.filter((_, x) => x !== i))}
+                      hitSlop={8}
+                      style={styles.remove}
+                      accessibilityLabel={`Remove photo ${i + 1}`}>
+                      <Ionicons name="close" size={18} color="#fff" />
+                    </Pressable>
+                  </View>
+                ))}
+                {images.length < MAX_PHOTOS && (
+                  <Pressable
+                    onPress={pickImages}
+                    style={[styles.thumb, styles.addMore, { borderColor: t.border, backgroundColor: t.surface }]}
+                    accessibilityLabel="Add more photos">
+                    <Ionicons name="add" size={36} color={t.textSecondary} />
+                  </Pressable>
+                )}
+              </ScrollView>
+            ))}
 
           {kind === 'link' && (
             <Field label="Link" value={linkUrl} onChangeText={setLinkUrl} autoCapitalize="none" keyboardType="url" placeholder="https://" />
@@ -153,17 +271,31 @@ export default function ComposeScreen() {
           )}
 
           <ErrorBanner message={error} />
+          <UploadProgress value={progress} />
           <Button title="Post" icon="send" onPress={submit} loading={loading} disabled={!canPost || hashtagCount > 30} />
         </Column>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardScreen>
   );
+}
+
+function VideoPreview({ uri }: { uri: string }) {
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+    p.muted = true;
+    p.play();
+  });
+  return <VideoView player={player} style={VIDEO_FILL} contentFit="cover" nativeControls={false} />;
 }
 
 const styles = StyleSheet.create({
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   picker: { aspectRatio: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  thumb: { width: 160, height: 200, borderRadius: Radius.md, overflow: 'hidden' },
+  addMore: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed' },
+  remove: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: Radius.pill, padding: 4 },
   preview: { width: '100%', height: '100%' },
+  reelPicker: { aspectRatio: 9 / 16, maxHeight: 480, width: '100%', maxWidth: 270, alignSelf: 'center' },
   controlsHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.two },
   controls: { borderRadius: Radius.md, paddingHorizontal: Spacing.three, paddingVertical: Spacing.one },
 });

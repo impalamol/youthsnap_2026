@@ -1,11 +1,15 @@
 import { mkdirSync } from 'node:fs';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { MulterError } from 'multer';
 import { ZodError } from 'zod';
 import type { DB } from './db.ts';
 import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib.ts';
 import { authRoutes } from './routes/auth.ts';
+import { challengeRoutes } from './routes/challenges.ts';
+import { messageRoutes } from './routes/messages.ts';
 import { postRoutes, searchRoutes } from './routes/posts.ts';
+import { storyRoutes } from './routes/stories.ts';
 import { discussionRoutes, notificationRoutes, reportRoutes, uploadRoutes } from './routes/social.ts';
 import { userRoutes } from './routes/users.ts';
 
@@ -30,6 +34,9 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/search', searchRoutes(db));
   app.use('/discussions', discussionRoutes(db));
   app.use('/notifications', notificationRoutes(db));
+  app.use('/messages', messageRoutes(db));
+  app.use('/stories', storyRoutes(db));
+  app.use('/challenges', challengeRoutes(db));
   app.use('/reports', reportRoutes(db));
   app.use('/uploads', uploadRoutes(opts.uploadDir));
 
@@ -39,6 +46,9 @@ export function createApp(db: DB, opts: AppOptions) {
       res.status(400).json({ error: err.issues[0]?.message ?? 'Invalid input.', issues: err.issues });
     } else if (err instanceof HttpError) {
       res.status(err.status).json({ error: err.message });
+    } else if (err instanceof MulterError) {
+      const tooBig = err.code === 'LIMIT_FILE_SIZE';
+      res.status(tooBig ? 413 : 400).json({ error: tooBig ? 'That file is too large. The limit is 100 MB.' : 'Upload failed.' });
     } else if (err instanceof SyntaxError && 'body' in err) {
       res.status(400).json({ error: 'Malformed JSON.' });
     } else {

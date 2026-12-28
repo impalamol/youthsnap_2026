@@ -1,9 +1,10 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { HttpError, MAX_HASHTAGS, extractHashtags, isBlockedBetween, me, notify, requireAuth } from '../lib.ts';
+import { HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
 import {
-  NOT_BLOCKED,
+  CAN_OPEN_POST,
+  CAN_SEE_POST,
   PRIVATE_COMMENT_FILTER,
   authorView,
   loadPost,
@@ -11,6 +12,7 @@ import {
   type PostRow,
   type UserRow,
 } from '../views.ts';
+import { openChallengeFor } from './challenges.ts';
 
 const controlsSchema = z
   .object({
@@ -24,22 +26,46 @@ const controlsSchema = z
   })
   .partial();
 
+const videoLimit = (format?: 'two_minute') => (format ? TWO_MINUTE_STORY_MAX_MS : REEL_MAX_MS);
+
 const createSchema = z
   .object({
     kind: z.enum(['text', 'photo', 'video', 'link', 'dare']),
     body: z.string().trim().max(2000).default(''),
     title: z.string().trim().max(200).optional(), // spec: captions / titles up to 200 characters
-    mediaUrl: z.string().max(500).optional(),
-    linkUrl: z.url().optional(),
+    mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.').optional(),
+    photos: z
+      .array(z.object({ url: z.string().max(500).regex(UPLOAD_PATH), aspect: z.number().min(0.1).max(10) }))
+      .min(1)
+      .max(10, 'A post can have up to 10 photos.')
+      .optional(),
+    linkUrl: z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(2000).optional(),
+    durationMs: z.number().int().positive().optional(), // video length, from the picker
+    format: z.enum(['two_minute']).optional(), // TwoMinuteStory; plain videos are reels
+    challengeId: z.number().int().optional(), // enter this post in a challenge
     controls: controlsSchema.default({}),
   })
   .superRefine((p, ctx) => {
     const need = (ok: boolean, message: string) => ok || ctx.addIssue({ code: 'custom', message });
     need(p.kind !== 'text' || p.body.length > 0, 'Write something to post.');
-    need(!['photo', 'video'].includes(p.kind) || !!p.mediaUrl, 'Attach a photo or video.');
+    need(!['photo', 'video'].includes(p.kind) || !!p.mediaUrl || (p.kind === 'photo' && !!p.photos), 'Attach a photo or video.');
+    // Spec #ShowTheWorld: Entertainment & Acts videos are limited to 1 minute.
+    // TwoMinuteStory gets 2 minutes.
+    need(!p.format || p.kind === 'video', 'A TwoMinuteStory must be a video.');
+    need(
+      p.kind !== 'video' || (!!p.durationMs && p.durationMs <= videoLimit(p.format) + 500),
+      p.format ? 'A TwoMinuteStory can be at most 2 minutes.' : 'Reels can be at most 60 seconds.',
+    );
     need(p.kind !== 'link' || !!p.linkUrl, 'Add a link.');
     need(p.kind !== 'dare' || (p.body.length > 0 && p.body.length <= 300), 'A dare must be 1–300 characters.');
   });
+
+const editSchema = z.object({
+  title: z.string().trim().max(200).default(''),
+  body: z.string().trim().max(2000),
+});
+
+const MAX_PINNED = 3;
 
 const commentSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -52,8 +78,10 @@ export function postRoutes(db: DB) {
   r.use(requireAuth);
 
   const getRow = (req: Request) => {
-    const row = db.prepare('SELECT * FROM posts WHERE id = ?').get(Number(req.params.id)) as PostRow | undefined;
-    if (!row || isBlockedBetween(db, me(req), row.author_id)) throw new HttpError(404, 'Post not found.');
+    const row = db.prepare(`SELECT p.* FROM posts p WHERE p.id = ?2 AND ${CAN_OPEN_POST}`).get(me(req), Number(req.params.id)) as
+      | PostRow
+      | undefined;
+    if (!row) throw new HttpError(404, 'Post not found.');
     return row;
   };
 
@@ -64,7 +92,28 @@ export function postRoutes(db: DB) {
       req.query.scope === 'discover'
         ? '1'
         : '(p.author_id = ?1 OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))';
-    res.json({ posts: loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${NOT_BLOCKED}`, [before]) });
+    res.json({ posts: loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before]) });
+  });
+
+  /** Videos, newest first: reels by default, or ?format=two_minute for TwoMinuteStories. */
+  r.get('/reels', (req, res) => {
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    const format = req.query.format === 'two_minute' ? "p.format = 'two_minute'" : 'p.format IS NULL';
+    res.json({ posts: loadPosts(db, me(req), `p.kind = 'video' AND ${format} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before], 10) });
+  });
+
+  /** Explore grid: photos and videos from people the viewer doesn't follow yet, newest first. */
+  r.get('/explore', (req, res) => {
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    const where = `p.kind IN ('photo', 'video') AND p.author_id != ?1 AND p.id < ?2
+      AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST}`;
+    res.json({ posts: loadPosts(db, me(req), where, [before], 30) });
+  });
+
+  /** The signed-in user's archived posts. */
+  r.get('/archived', (req, res) => {
+    const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
+    res.json({ posts: loadPosts(db, me(req), 'p.author_id = ?1 AND p.archived_at IS NOT NULL AND p.id < ?2', [before], 30) });
   });
 
   r.get('/saved', (req, res) => {
@@ -72,7 +121,7 @@ export function postRoutes(db: DB) {
     const posts = loadPosts(
       db,
       me(req),
-      `p.id IN (SELECT post_id FROM saved_posts WHERE user_id = ?1 AND (?2 IS NULL OR category = ?2)) AND ${NOT_BLOCKED}`,
+      `p.id IN (SELECT post_id FROM saved_posts WHERE user_id = ?1 AND (?2 IS NULL OR category = ?2)) AND ${CAN_SEE_POST}`,
       [category],
       50,
     );
@@ -84,43 +133,51 @@ export function postRoutes(db: DB) {
 
   r.get('/hashtag/:tag', (req, res) => {
     const tag = String(req.params.tag).toLowerCase();
-    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_hashtags WHERE tag = ?2) AND ${NOT_BLOCKED}`, [tag]);
-    const { n } = db.prepare('SELECT COUNT(*) n FROM post_hashtags WHERE tag = ?').get(tag) as { n: number };
+    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_hashtags WHERE tag = ?2) AND ${CAN_SEE_POST}`, [tag]);
+    const { n } = db
+      .prepare(`SELECT COUNT(*) n FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ?2 AND ${CAN_SEE_POST}`)
+      .get(me(req), tag) as { n: number };
     res.json({ tag, postCount: n, posts });
   });
 
-  r.get('/trending-hashtags', (_req, res) => {
+  r.get('/trending-hashtags', (req, res) => {
     const tags = db
       .prepare(
         `SELECT h.tag, COUNT(*) count FROM post_hashtags h JOIN posts p ON p.id = h.post_id
-         WHERE p.created_at > datetime('now', '-7 days') GROUP BY h.tag ORDER BY count DESC LIMIT 10`,
+         WHERE p.created_at > datetime('now', '-7 days') AND ${CAN_SEE_POST} GROUP BY h.tag ORDER BY count DESC LIMIT 10`,
       )
-      .all();
+      .all(me(req));
     res.json({ tags });
   });
 
   r.post('/', (req, res) => {
     const input = createSchema.parse(req.body);
     const text = `${input.title ?? ''} ${input.body}`;
-    const tags = extractHashtags(text);
+    const challenge = input.challengeId ? openChallengeFor(db, me(req), input.challengeId, input.kind) : null;
+    // Entries carry the challenge's hashtags even if the author doesn't type them.
+    const tags = [...new Set([...extractHashtags(text), ...(challenge?.hashtags.split(' ') ?? [])])];
     if (tags.length > MAX_HASHTAGS) throw new HttpError(400, `Use at most ${MAX_HASHTAGS} hashtags per post.`);
     const c = input.controls;
+    const photos = input.kind !== 'photo' ? [] : (input.photos ?? [{ url: input.mediaUrl!, aspect: 1 }]);
     const flag = (v: boolean | undefined, dflt: boolean) => ((v ?? dflt) ? 1 : 0);
 
     const id = tx(db, () => {
       const { lastInsertRowid } = db
         .prepare(
-          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, allow_views, allow_dislike, allow_comments,
-             allow_public_comments, allow_private_comments, allow_share, allow_download)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO posts (author_id, kind, body, title, media_url, link_url, duration_ms, format, challenge_id, allow_views, allow_dislike,
+             allow_comments, allow_public_comments, allow_private_comments, allow_share, allow_download)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           me(req),
           input.kind,
           input.body,
           input.title ?? null,
-          input.mediaUrl ?? null,
+          input.kind === 'photo' ? (photos[0]?.url ?? null) : (input.mediaUrl ?? null),
           input.linkUrl ?? null,
+          input.kind === 'video' ? Math.min(input.durationMs!, videoLimit(input.format)) : null,
+          input.format ?? null,
+          challenge?.id ?? null,
           flag(c.views, true),
           flag(c.dislike, false),
           flag(c.comments, true),
@@ -131,6 +188,9 @@ export function postRoutes(db: DB) {
         );
       const insertTag = db.prepare('INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)');
       for (const tag of tags) insertTag.run(lastInsertRowid, tag);
+      const insertPhoto = db.prepare('INSERT INTO post_photos (post_id, position, url, aspect) VALUES (?, ?, ?, ?)');
+      photos.forEach((photo, i) => insertPhoto.run(lastInsertRowid, i, photo.url, photo.aspect));
+      if (challenge) notify(db, challenge.author_id, me(req), 'challenge_entry', challenge.id);
       return Number(lastInsertRowid);
     });
     res.status(201).json({ post: loadPost(db, me(req), id) });
@@ -155,6 +215,65 @@ export function postRoutes(db: DB) {
       const value = c[key as keyof typeof c];
       if (value !== undefined) db.prepare(`UPDATE posts SET ${column} = ? WHERE id = ?`).run(value ? 1 : 0, row.id);
     }
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  const getOwnRow = (req: Request) => {
+    const row = getRow(req);
+    if (row.author_id !== me(req)) throw new HttpError(403, 'You can only change your own posts.');
+    return row;
+  };
+
+  /** Edits the title and text. Photos, videos and links stay as they were posted. */
+  r.patch('/:id', (req, res) => {
+    const row = getOwnRow(req);
+    const input = editSchema.parse(req.body);
+    const title = input.title || null;
+    if (['text', 'dare'].includes(row.kind) && !input.body) throw new HttpError(400, 'Write something first.');
+    if (row.kind === 'dare' && input.body.length > 300) throw new HttpError(400, 'A dare must be 1–300 characters.');
+    const entry = row.challenge_id
+      ? (db.prepare('SELECT hashtags FROM challenges WHERE id = ?').get(row.challenge_id) as { hashtags: string } | undefined)
+      : undefined;
+    const tags = [...new Set([...extractHashtags(`${title ?? ''} ${input.body}`), ...(entry?.hashtags.split(' ').filter(Boolean) ?? [])])];
+    if (tags.length > MAX_HASHTAGS) throw new HttpError(400, `Use at most ${MAX_HASHTAGS} hashtags per post.`);
+    if (title !== row.title || input.body !== row.body) {
+      tx(db, () => {
+        db.prepare("UPDATE posts SET title = ?, body = ?, edited_at = datetime('now') WHERE id = ?").run(title, input.body, row.id);
+        db.prepare('DELETE FROM post_hashtags WHERE post_id = ?').run(row.id);
+        const insertTag = db.prepare('INSERT INTO post_hashtags (post_id, tag) VALUES (?, ?)');
+        for (const tag of tags) insertTag.run(row.id, tag);
+      });
+    }
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.put('/:id/pin', (req, res) => {
+    const row = getOwnRow(req);
+    if (row.archived_at) throw new HttpError(400, 'Show this post on your profile again before pinning it.');
+    const { n } = db
+      .prepare('SELECT COUNT(*) n FROM posts WHERE author_id = ? AND pinned_at IS NOT NULL AND id != ?')
+      .get(me(req), row.id) as { n: number };
+    if (n >= MAX_PINNED) throw new HttpError(400, `You can pin up to ${MAX_PINNED} posts. Unpin one first.`);
+    db.prepare("UPDATE posts SET pinned_at = datetime('now') WHERE id = ?").run(row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.delete('/:id/pin', (req, res) => {
+    const row = getOwnRow(req);
+    db.prepare('UPDATE posts SET pinned_at = NULL WHERE id = ?').run(row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  /** Hides a post from everyone, keeping its likes and comments for when it comes back. */
+  r.put('/:id/archive', (req, res) => {
+    const row = getOwnRow(req);
+    db.prepare("UPDATE posts SET archived_at = datetime('now'), pinned_at = NULL WHERE id = ?").run(row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.delete('/:id/archive', (req, res) => {
+    const row = getOwnRow(req);
+    db.prepare('UPDATE posts SET archived_at = NULL WHERE id = ?').run(row.id);
     res.json({ post: loadPost(db, me(req), row.id) });
   });
 
@@ -283,10 +402,13 @@ export function searchRoutes(db: DB) {
       )
       .all(like, me(req)) as unknown as UserRow[];
     const hashtags = db
-      .prepare(`SELECT tag, COUNT(*) count FROM post_hashtags WHERE tag LIKE ? ESCAPE '\\' GROUP BY tag ORDER BY count DESC LIMIT 10`)
-      .all(like);
-    // NOT_BLOCKED binds the viewer as ?1, so the search term goes in ?2.
-    const posts = loadPosts(db, me(req), `(p.body LIKE ?2 ESCAPE '\\' OR p.title LIKE ?2 ESCAPE '\\') AND ${NOT_BLOCKED}`, [like]);
+      .prepare(
+        `SELECT h.tag, COUNT(*) count FROM post_hashtags h JOIN posts p ON p.id = h.post_id
+         WHERE h.tag LIKE ?2 ESCAPE '\\' AND ${CAN_SEE_POST} GROUP BY h.tag ORDER BY count DESC LIMIT 10`,
+      )
+      .all(me(req), like);
+    // CAN_SEE_POST binds the viewer as ?1, so the search term goes in ?2.
+    const posts = loadPosts(db, me(req), `(p.body LIKE ?2 ESCAPE '\\' OR p.title LIKE ?2 ESCAPE '\\') AND ${CAN_SEE_POST}`, [like]);
     res.json({ users: users.map(authorView), hashtags, posts });
   });
   return r;

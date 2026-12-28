@@ -1,15 +1,14 @@
 import type { PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Column } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 
 export function AuthShell({ title, subtitle, children, brand }: PropsWithChildren<{ title: string; subtitle?: string; brand?: boolean }>) {
   const t = useTheme();
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardScreen>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <Column style={{ maxWidth: 440, gap: Spacing.three }}>
             {brand && (
@@ -27,8 +26,7 @@ export function AuthShell({ title, subtitle, children, brand }: PropsWithChildre
             {children}
           </Column>
         </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </KeyboardScreen>
   );
 }
 

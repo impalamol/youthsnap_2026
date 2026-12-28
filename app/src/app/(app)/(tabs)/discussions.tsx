@@ -84,7 +84,7 @@ function DiscussionCard({ d }: { d: Discussion }) {
   const withPct = total ? Math.round((d.withCount / total) * 100) : 50;
   return (
     <Link href={{ pathname: '/discussion/[id]', params: { id: d.id } }} asChild>
-      <Pressable style={({ pressed }) => [styles.card, { borderColor: t.border, opacity: pressed ? 0.85 : 1 }]}>
+      <Pressable style={StyleSheet.flatten([styles.card, { borderColor: t.border }])}>
         <View style={styles.meta}>
           <AppText variant="caption" color="primary" style={{ fontWeight: '800' }}>
             {d.kind === 'debate' ? '⚖️ DEBATE' : '💬 DISCUSSION'}

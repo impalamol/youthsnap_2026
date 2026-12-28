@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
 import { AppText, Button, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -62,8 +62,7 @@ export default function DiscussionScreen() {
   };
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardScreen>
         <ScrollView keyboardShouldPersistTaps="handled">
           <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
             <AppText variant="caption" color="primary" style={{ fontWeight: '800' }}>
@@ -163,8 +162,7 @@ export default function DiscussionScreen() {
             </View>
           </Column>
         )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </KeyboardScreen>
   );
 }
 

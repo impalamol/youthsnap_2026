@@ -2,6 +2,18 @@ import { DatabaseSync } from 'node:sqlite';
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 
+const REPORTS_TABLE = `
+CREATE TABLE IF NOT EXISTS reports (
+  id          INTEGER PRIMARY KEY,
+  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge')),
+  target_id   INTEGER NOT NULL,
+  reason      TEXT NOT NULL,
+  status      TEXT NOT NULL DEFAULT 'open',
+  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
+);
+`;
+
 const SCHEMA = `
 PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
@@ -47,6 +59,14 @@ CREATE TABLE IF NOT EXISTS follows (
   PRIMARY KEY (follower_id, followee_id)
 );
 
+-- Waiting for a private account to accept them.
+CREATE TABLE IF NOT EXISTS follow_requests (
+  requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  target_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (requester_id, target_id)
+);
+
 CREATE TABLE IF NOT EXISTS blocks (
   blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -73,6 +93,15 @@ CREATE TABLE IF NOT EXISTS posts (
   created_at             TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS posts_author ON posts(author_id, id DESC);
+
+-- Photos of a photo post, in order. posts.media_url repeats the first one (used as the cover).
+CREATE TABLE IF NOT EXISTS post_photos (
+  post_id  INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  url      TEXT NOT NULL,
+  aspect   REAL NOT NULL,          -- width / height
+  PRIMARY KEY (post_id, position)
+);
 
 CREATE TABLE IF NOT EXISTS post_reactions (
   post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -146,15 +175,91 @@ CREATE TABLE IF NOT EXISTS notifications (
 );
 CREATE INDEX IF NOT EXISTS notifications_user ON notifications(user_id, id DESC);
 
-CREATE TABLE IF NOT EXISTS reports (
+-- Telepathy (messaging). One row per 1-to-1 chat; pair_key = "<lower id>:<higher id>".
+CREATE TABLE IF NOT EXISTS conversations (
+  id              INTEGER PRIMARY KEY,
+  pair_key        TEXT NOT NULL UNIQUE,
+  last_message_at TEXT,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS conversation_members (
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  user_id         INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  last_read_id    INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (conversation_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS members_user ON conversation_members(user_id);
+
+CREATE TABLE IF NOT EXISTS messages (
+  id              INTEGER PRIMARY KEY,
+  conversation_id INTEGER NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+  sender_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body            TEXT NOT NULL,
+  created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id);
+
+-- SnapStory: photo / video stories that disappear after 24 hours.
+CREATE TABLE IF NOT EXISTS stories (
+  id             INTEGER PRIMARY KEY,
+  author_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  media_url      TEXT NOT NULL,
+  media_type     TEXT NOT NULL CHECK (media_type IN ('image', 'video')),
+  caption        TEXT NOT NULL DEFAULT '',
+  duration_ms    INTEGER NOT NULL,
+  allow_likes    INTEGER NOT NULL DEFAULT 1,
+  allow_comments INTEGER NOT NULL DEFAULT 1,
+  created_at     TEXT NOT NULL DEFAULT (datetime('now')),
+  expires_at     TEXT NOT NULL DEFAULT (datetime('now', '+24 hours'))
+);
+CREATE INDEX IF NOT EXISTS stories_author ON stories(author_id, expires_at);
+
+CREATE TABLE IF NOT EXISTS story_views (
+  story_id   INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  viewer_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (story_id, viewer_id)
+);
+
+CREATE TABLE IF NOT EXISTS story_likes (
+  story_id INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (story_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS story_comments (
+  id         INTEGER PRIMARY KEY,
+  story_id   INTEGER NOT NULL REFERENCES stories(id) ON DELETE CASCADE,
+  author_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  body       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- #ShowTheWorld challenges. Entries are ordinary posts with posts.challenge_id set.
+CREATE TABLE IF NOT EXISTS challenges (
   id          INTEGER PRIMARY KEY,
-  reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  target_type TEXT NOT NULL CHECK (target_type IN ('user', 'post', 'comment', 'discussion')),
-  target_id   INTEGER NOT NULL,
-  reason      TEXT NOT NULL,
-  status      TEXT NOT NULL DEFAULT 'open',
+  author_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  is_official INTEGER NOT NULL DEFAULT 0,
+  title       TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  hashtags    TEXT NOT NULL,       -- space separated, without #
+  type        TEXT NOT NULL CHECK (type IN ('video', 'photo', 'any')),
+  age_group   TEXT NOT NULL DEFAULT 'all' CHECK (age_group IN ('all', '13-17', '18-25', '26+')),
+  audience    TEXT NOT NULL DEFAULT 'public' CHECK (audience IN ('public', 'followers', 'selected')),
+  media_url   TEXT,                -- optional intro video or photo
+  media_type  TEXT CHECK (media_type IN ('image', 'video')),
+  ends_at     TEXT NOT NULL,
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS challenge_invites (
+  challenge_id INTEGER NOT NULL REFERENCES challenges(id) ON DELETE CASCADE,
+  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (challenge_id, user_id)
+);
+
+${REPORTS_TABLE}
 `;
 
 export type DB = DatabaseSync;
@@ -163,7 +268,45 @@ export function openDb(file: string): DB {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const db = new DatabaseSync(file);
   db.exec(SCHEMA);
+  migrate(db);
   return db;
+}
+
+/** Column additions for databases created by an earlier version of the schema. */
+function migrate(db: DB) {
+  const hasColumn = (table: string, column: string) =>
+    (db.prepare(`PRAGMA table_info(${table})`).all() as { name: string }[]).some((c) => c.name === column);
+  if (!hasColumn('posts', 'duration_ms')) db.exec('ALTER TABLE posts ADD COLUMN duration_ms INTEGER');
+  if (!hasColumn('posts', 'format')) db.exec('ALTER TABLE posts ADD COLUMN format TEXT');
+  if (!hasColumn('posts', 'challenge_id')) {
+    db.exec('ALTER TABLE posts ADD COLUMN challenge_id INTEGER REFERENCES challenges(id) ON DELETE SET NULL');
+  }
+  for (const column of ['edited_at', 'pinned_at', 'archived_at']) {
+    if (!hasColumn('posts', column)) db.exec(`ALTER TABLE posts ADD COLUMN ${column} TEXT`);
+  }
+  if (!hasColumn('messages', 'kind')) {
+    db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); // text | photo | post
+    db.exec('ALTER TABLE messages ADD COLUMN media_url TEXT');
+    db.exec('ALTER TABLE messages ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL');
+  }
+  if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
+  if (!hasColumn('users', 'is_private')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0');
+    // Teen accounts are private by default, including ones created before the setting existed.
+    db.exec("UPDATE users SET is_private = 1 WHERE dob > date('now', '-18 years')");
+  }
+  db.exec('CREATE INDEX IF NOT EXISTS posts_challenge ON posts(challenge_id) WHERE challenge_id IS NOT NULL');
+
+  // SQLite can't alter a CHECK constraint, so rebuild `reports` when it predates the newer target types.
+  const reports = db.prepare("SELECT sql FROM sqlite_master WHERE name = 'reports'").get() as { sql: string };
+  if (!reports.sql.includes("'challenge'")) {
+    tx(db, () => {
+      db.exec('ALTER TABLE reports RENAME TO reports_old');
+      db.exec(REPORTS_TABLE);
+      db.exec('INSERT INTO reports SELECT id, reporter_id, target_type, target_id, reason, status, created_at FROM reports_old');
+      db.exec('DROP TABLE reports_old');
+    });
+  }
 }
 
 /** Runs fn inside a transaction, rolling back if it throws. */

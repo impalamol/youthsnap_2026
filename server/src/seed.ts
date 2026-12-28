@@ -4,7 +4,8 @@
  */
 import { resolve } from 'node:path';
 import { openDb, tx } from './db.ts';
-import { extractHashtags, hashPassword } from './lib.ts';
+import { ageOn, extractHashtags, hashPassword } from './lib.ts';
+import { seedMedia } from './seed-media.ts';
 
 export const SEED_PASSWORD = 'youthsnap123';
 
@@ -13,7 +14,7 @@ const users = [
   { first: 'Saanvi', last: 'Kulkarni', snap: 'saanvi.k', native: 'सान्वी कुलकर्णी', status: 'travelling', dob: '2002-08-30' },
   { first: 'Ishaan', last: 'Mehta', snap: 'ishaan_m', native: 'ઈશાન મહેતા', status: 'at_office', dob: '1999-11-02' },
   { first: 'Ananya', last: 'Bose', snap: 'ananya.bose', native: 'অনন্যা বসু', status: 'dance', dob: '2005-01-21' },
-  { first: 'Kabir', last: 'Singh', snap: 'kabir.s', native: 'ਕਬੀਰ ਸਿੰਘ', status: 'available', dob: '2008-06-05' },
+  { first: 'Kabir', last: 'Singh', snap: 'kabir.s', native: 'ਕਬੀਰ ਸਿੰਘ', status: 'available', dob: '2011-06-05' },
 ];
 
 const posts: { by: string; kind: 'text' | 'photo' | 'dare'; body: string; title?: string; media?: string }[] = [
@@ -43,10 +44,10 @@ tx(db, () => {
   users.forEach((u, i) => {
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, native_name, activity_status, verified)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, native_name, activity_status, is_private, verified)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)`,
       )
-      .run(u.first, u.last, `${u.snap}@example.com`, `90000000${String(i).padStart(2, '0')}`, u.snap, hash, u.dob, u.native, u.status);
+      .run(u.first, u.last, `${u.snap}@example.com`, `90000000${String(i).padStart(2, '0')}`, u.snap, hash, u.dob, u.native, u.status, ageOn(u.dob) < 18 ? 1 : 0);
     ids.set(u.snap, Number(lastInsertRowid));
   });
 
@@ -76,4 +77,5 @@ tx(db, () => {
     .run(ids.get('saanvi.k')!, 'Best monsoon treks near Pune?', 'Share your favourite treks for beginners 🌧️');
 });
 
+seedMedia(db);
 console.log(`Seeded ${users.length} users. Log in as any snapname (e.g. aarav.d) with password "${SEED_PASSWORD}".`);

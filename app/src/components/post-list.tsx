@@ -7,7 +7,7 @@ import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/compone
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { displayName } from '@/lib/format';
-import type { Author } from '@/lib/types';
+import type { Author, Profile } from '@/lib/types';
 import type { usePosts } from '@/lib/use-posts';
 
 /** Spec: user & page suggestions appear after every 15 posts on the SnapLine and profiles. */
@@ -67,7 +67,7 @@ export function PostList({
 export function Suggestions({ title = 'People you may know' }: { title?: string }) {
   const t = useTheme();
   const [users, setUsers] = useState<Author[]>([]);
-  const [followed, setFollowed] = useState<Set<string>>(new Set());
+  const [followed, setFollowed] = useState<Map<string, 'Following' | 'Requested'>>(new Map());
 
   useEffect(() => {
     get<{ users: Author[] }>('/users/suggestions').then((r) => setUsers(r.users)).catch(() => {});
@@ -82,7 +82,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
       </AppText>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {users.map((u) => {
-          const isFollowed = followed.has(u.snapname);
+          const state = followed.get(u.snapname);
           return (
             <View key={u.snapname} style={[styles.card, { backgroundColor: t.background, borderColor: t.border }]}>
               <Link href={{ pathname: '/user/[snapname]', params: { snapname: u.snapname } }} asChild>
@@ -98,13 +98,13 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
               </Link>
               <Button
                 small
-                title={isFollowed ? 'Following' : 'Follow'}
-                variant={isFollowed ? 'secondary' : 'primary'}
+                title={state ?? 'Follow'}
+                variant={state ? 'secondary' : 'primary'}
                 onPress={async () => {
-                  await post(`/users/${u.snapname}/follow`);
-                  setFollowed((s) => new Set(s).add(u.snapname));
+                  const { user } = await post<{ user: Profile }>(`/users/${u.snapname}/follow`);
+                  setFollowed((m) => new Map(m).set(u.snapname, user.isFollowing ? 'Following' : 'Requested'));
                 }}
-                disabled={isFollowed}
+                disabled={!!state}
                 style={{ alignSelf: 'stretch' }}
               />
             </View>

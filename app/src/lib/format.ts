@@ -36,6 +36,13 @@ export function timeAgo(value: string): string {
   return 'just now';
 }
 
+export function timeLeft(value: string): string {
+  const minutes = Math.max(0, (parseServerDate(value).getTime() - Date.now()) / 60_000);
+  if (minutes >= 2880) return `${Math.round(minutes / 1440)} days left`;
+  if (minutes >= 120) return `${Math.round(minutes / 60)} hours left`;
+  return minutes >= 1 ? `${Math.floor(minutes)} min left` : 'Ending now';
+}
+
 /** 1234 → 1.2K, 1500000 → 1.5M (Indian users also understand K/M on social apps). */
 export function compact(n: number): string {
   if (n < 1000) return String(n);

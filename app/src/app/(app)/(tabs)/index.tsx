@@ -5,6 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PostList, Suggestions } from '@/components/post-list';
+import { StoriesTray } from '@/components/stories-tray';
 import { AppText, Button, Chip, Column, EmptyState } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
@@ -14,11 +15,13 @@ export default function SnapLineScreen() {
   const t = useTheme();
   const [scope, setScope] = useState<'following' | 'discover'>('following');
   const [unread, setUnread] = useState(0);
+  const [unreadMessages, setUnreadMessages] = useState(0);
   const feed = usePosts(`/posts/feed?scope=${scope}`);
 
   useFocusEffect(
     useCallback(() => {
       get<{ unread: number }>('/notifications').then((r) => setUnread(r.unread)).catch(() => {});
+      get<{ unread: number }>('/messages/unread').then((r) => setUnreadMessages(r.unread)).catch(() => {});
     }, []),
   );
 
@@ -29,25 +32,28 @@ export default function SnapLineScreen() {
           Youth<AppText style={[styles.logo, { color: t.accent }]}>Snap</AppText>
         </AppText>
         <View style={{ flexDirection: 'row', gap: Spacing.three }}>
-          <Pressable onPress={() => router.push('/saved')} hitSlop={10} accessibilityLabel="Saved posts">
-            <Ionicons name="bookmark-outline" size={24} color={t.text} />
+          <Pressable onPress={() => router.push('/search')} hitSlop={10} accessibilityLabel="Search and explore">
+            <Ionicons name="search-outline" size={24} color={t.text} />
           </Pressable>
           <Pressable onPress={() => router.push('/notifications')} hitSlop={10} accessibilityLabel={`Notifications, ${unread} unread`}>
             <Ionicons name="notifications-outline" size={24} color={t.text} />
-            {unread > 0 && (
-              <View style={[styles.badge, { backgroundColor: t.accent }]}>
-                <AppText style={styles.badgeText}>{unread > 9 ? '9+' : unread}</AppText>
-              </View>
-            )}
+            <Badge count={unread} />
+          </Pressable>
+          <Pressable onPress={() => router.push('/messages')} hitSlop={10} accessibilityLabel={`Messages, ${unreadMessages} unread`}>
+            <Ionicons name="paper-plane-outline" size={24} color={t.text} />
+            <Badge count={unreadMessages} />
           </Pressable>
         </View>
       </Column>
       <PostList
         feed={feed}
         header={
-          <View style={styles.tabs}>
-            <Chip label="Following" selected={scope === 'following'} onPress={() => setScope('following')} />
-            <Chip label="Discover" selected={scope === 'discover'} onPress={() => setScope('discover')} />
+          <View>
+            <StoriesTray />
+            <View style={styles.tabs}>
+              <Chip label="Following" selected={scope === 'following'} onPress={() => setScope('following')} />
+              <Chip label="Discover" selected={scope === 'discover'} onPress={() => setScope('discover')} />
+            </View>
           </View>
         }
         empty={
@@ -63,6 +69,16 @@ export default function SnapLineScreen() {
         }
       />
     </SafeAreaView>
+  );
+}
+
+function Badge({ count }: { count: number }) {
+  const t = useTheme();
+  if (count <= 0) return null;
+  return (
+    <View style={[styles.badge, { backgroundColor: t.accent }]}>
+      <AppText style={styles.badgeText}>{count > 9 ? '9+' : count}</AppText>
+    </View>
   );
 }
 

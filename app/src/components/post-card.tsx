@@ -1,21 +1,23 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { Image } from 'expo-image';
+import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
 import { useState } from 'react';
-import { Linking, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Pressable, Share, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
 
+import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { AppText, Avatar } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
 import { activity, compact, displayName, timeAgo, tokenize } from '@/lib/format';
 import type { Author, Post } from '@/lib/types';
+import { VIDEO_FILL } from '@/lib/video';
 
 /** Text with tappable #hashtags and @mentions. */
-export function RichText({ text, numberOfLines }: { text: string; numberOfLines?: number }) {
+export function RichText({ text, numberOfLines, style }: { text: string; numberOfLines?: number; style?: StyleProp<TextStyle> }) {
   const t = useTheme();
   return (
-    <AppText numberOfLines={numberOfLines}>
+    <AppText numberOfLines={numberOfLines} style={style}>
       {tokenize(text).map((part, i) =>
         part.type === 'text' ? (
           part.value
@@ -39,7 +41,7 @@ export function RichText({ text, numberOfLines }: { text: string; numberOfLines?
   );
 }
 
-export function AuthorLine({ author, createdAt, right }: { author: Author; createdAt?: string; right?: React.ReactNode }) {
+export function AuthorLine({ author, createdAt, note, right }: { author: Author; createdAt?: string; note?: string; right?: React.ReactNode }) {
   const status = activity(author.activityStatus);
   return (
     <View style={styles.header}>
@@ -54,6 +56,7 @@ export function AuthorLine({ author, createdAt, right }: { author: Author; creat
             <AppText variant="caption" numberOfLines={1}>
               @{author.snapname}
               {createdAt ? ` · ${timeAgo(createdAt)}` : ''}
+              {note ? ` · ${note}` : ''}
               {author.activityStatus !== 'available' ? ` · ${status.emoji} ${status.label}` : ''}
             </AppText>
           </View>
@@ -98,6 +101,17 @@ export function PostCard({
     onChange(res.post);
   };
 
+  const change = async (method: 'PUT' | 'DELETE', what: 'pin' | 'archive') => {
+    try {
+      const res = await api<{ post: Post }>(method, `/posts/${post.id}/${what}`);
+      // An archived post leaves every list; on its own page it stays, so it can be brought back.
+      if (what === 'archive' && !detail) onDelete?.(post.id);
+      else onChange(res.post);
+    } catch (e) {
+      Alert.alert('Couldn’t do that', e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
+
   const share = () =>
     Share.share({ message: `${displayName(post.author)} on YouthSnap: ${post.title ?? post.body}`.slice(0, 280) }).catch(() => {});
 
@@ -108,6 +122,7 @@ export function PostCard({
       <AuthorLine
         author={post.author}
         createdAt={post.createdAt}
+        note={post.archived ? 'Archived' : post.edited ? 'Edited' : undefined}
         right={
           <Pressable onPress={() => setMenu(true)} hitSlop={12} accessibilityLabel="Post options">
             <Ionicons name="ellipsis-horizontal" size={20} color={t.textSecondary} />
@@ -121,17 +136,24 @@ export function PostCard({
             <Text style={styles.dareText}>🔥 DARE</Text>
           </View>
         )}
+        {post.challenge && (
+          <Pressable
+            onPress={() => router.push({ pathname: '/challenge/[id]', params: { id: post.challenge!.id } })}
+            accessibilityRole="link"
+            hitSlop={6}>
+            <AppText variant="small" color="primary" style={{ fontWeight: '700' }}>
+              🏆 {post.challenge.title}
+            </AppText>
+          </Pressable>
+        )}
         {post.title ? <AppText variant="heading">{post.title}</AppText> : null}
         {post.body ? <RichText text={post.body} numberOfLines={detail ? undefined : 6} /> : null}
-        {post.kind === 'photo' && post.mediaUrl && (
-          <Image
-            source={{ uri: mediaUri(post.mediaUrl) }}
-            style={[styles.media, { backgroundColor: t.surface }]}
-            contentFit="cover"
-            transition={200}
-            accessibilityLabel={post.title ?? 'Photo'}
-          />
+        {post.photos.length > 0 && (
+          <View style={styles.photos}>
+            <PhotoCarousel photos={post.photos} label={post.title ?? 'Photo'} onDoubleTap={() => post.myReaction !== 1 && react(1)} />
+          </View>
         )}
+        {post.kind === 'video' && post.mediaUrl && <FeedVideo uri={mediaUri(post.mediaUrl)!} />}
         {post.kind === 'link' && post.linkUrl && (
           <Pressable
             onPress={() => Linking.openURL(post.linkUrl!)}
@@ -194,7 +216,13 @@ export function PostCard({
           { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark-outline', onPress: toggleSave },
           { label: `View @${post.author.snapname}`, icon: 'person-outline', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
           ...(post.isAuthor
-            ? [{ label: 'Delete post', icon: 'trash-outline' as const, destructive: true, onPress: async () => {
+            ? [
+                { label: 'Edit', icon: 'create-outline' as const, onPress: () => router.push({ pathname: '/edit-post/[id]', params: { id: post.id } }) },
+                ...(post.archived
+                  ? []
+                  : [{ label: post.pinned ? 'Unpin from profile' : 'Pin to profile', icon: 'pin-outline' as const, onPress: () => change(post.pinned ? 'DELETE' : 'PUT', 'pin') }]),
+                { label: post.archived ? 'Show on profile again' : 'Archive', icon: 'archive-outline' as const, onPress: () => change(post.archived ? 'DELETE' : 'PUT', 'archive') },
+                { label: 'Delete post', icon: 'trash-outline' as const, destructive: true, onPress: async () => {
                 await api('DELETE', `/posts/${post.id}`);
                 onDelete?.(post.id);
               } }]
@@ -204,6 +232,19 @@ export function PostCard({
               } }]),
         ]}
       />
+    </View>
+  );
+}
+
+/** Reel inside the feed: tap to play with controls (no autoplay, to save mobile data). */
+export function FeedVideo({ uri }: { uri: string }) {
+  const t = useTheme();
+  const player = useVideoPlayer(uri, (p) => {
+    p.loop = true;
+  });
+  return (
+    <View style={[styles.video, { backgroundColor: t.surface }]}>
+      <VideoView player={player} style={VIDEO_FILL} contentFit="cover" nativeControls surfaceType="textureView" />
     </View>
   );
 }
@@ -233,7 +274,9 @@ const styles = StyleSheet.create({
   card: { borderBottomWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   header: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerLink: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  media: { width: '100%', aspectRatio: 1, borderRadius: Radius.md },
+  // Photos run edge to edge, past the card's padding.
+  photos: { marginHorizontal: -Spacing.three },
+  video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.md, overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
   dareText: { color: '#fff', fontWeight: '800', fontSize: 11, letterSpacing: 1 },

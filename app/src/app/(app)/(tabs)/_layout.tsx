@@ -20,12 +20,24 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShadowVisible: false,
+        tabBarHideOnKeyboard: true,
         tabBarActiveTintColor: t.primary,
         tabBarInactiveTintColor: t.textSecondary,
         tabBarStyle: { backgroundColor: t.background, borderTopColor: t.border },
       }}>
       <Tabs.Screen name="index" options={{ title: 'SnapLine', headerShown: false, tabBarIcon: icon('home-outline', 'home') }} />
-      <Tabs.Screen name="search" options={{ title: 'Explore', headerShown: false, tabBarIcon: icon('search-outline', 'search') }} />
+      <Tabs.Screen
+        name="reels"
+        options={{
+          title: 'Reels',
+          headerShown: false,
+          tabBarIcon: icon('film-outline', 'film'),
+          // Reels are full-screen video, so the tab bar goes dark with them.
+          tabBarStyle: { backgroundColor: '#000', borderTopColor: '#222' },
+          tabBarActiveTintColor: '#fff',
+        }}
+      />
+      <Tabs.Screen name="search" options={{ title: 'Explore', headerShown: false, href: null }} />
       <Tabs.Screen
         name="create"
         options={{ title: 'Create', tabBarIcon: ({ size }) => <Ionicons name="add-circle" size={size + 10} color={t.primary} /> }}

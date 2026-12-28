@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
+import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AppText, Button, Chip, Column, ErrorBanner, Field } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { post } from '@/lib/api';
@@ -33,51 +34,53 @@ export default function NewDiscussionScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: t.background }} keyboardShouldPersistTaps="handled">
-      <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
-        <View style={styles.kinds}>
-          {(['debate', 'general'] as const).map((k) => (
-            <View
-              key={k}
-              style={[styles.kind, { borderColor: kind === k ? t.primary : t.border, backgroundColor: kind === k ? t.surface : t.background }]}>
-              <Chip label={k === 'debate' ? '⚖️ Debate' : '💬 General'} selected={kind === k} onPress={() => setKind(k)} />
-              <AppText variant="caption">
-                {k === 'debate' ? 'People pick a side — with or against your topic.' : 'An open forum conversation on your topic.'}
-              </AppText>
-            </View>
-          ))}
-        </View>
-
-        <Field
-          label="Topic"
-          value={topic}
-          onChangeText={setTopic}
-          maxLength={150}
-          placeholder={kind === 'debate' ? 'e.g. Online classes are better than offline' : 'e.g. Best street food in your city?'}
-        />
-        <Field label="Details (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
-
-        <View style={{ gap: Spacing.two }}>
-          <AppText variant="label">Category</AppText>
-          <View style={styles.wrap}>
-            {CATEGORIES.map((c) => (
-              <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+    <KeyboardScreen>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
+          <View style={styles.kinds}>
+            {(['debate', 'general'] as const).map((k) => (
+              <View
+                key={k}
+                style={[styles.kind, { borderColor: kind === k ? t.primary : t.border, backgroundColor: kind === k ? t.surface : t.background }]}>
+                <Chip label={k === 'debate' ? '⚖️ Debate' : '💬 General'} selected={kind === k} onPress={() => setKind(k)} />
+                <AppText variant="caption">
+                  {k === 'debate' ? 'People pick a side — with or against your topic.' : 'An open forum conversation on your topic.'}
+                </AppText>
+              </View>
             ))}
           </View>
-        </View>
 
-        <View style={{ gap: Spacing.two }}>
-          <AppText variant="label">Who can join</AppText>
-          <View style={styles.wrap}>
-            <Chip label="🌍 Everyone" selected={visibility === 'public'} onPress={() => setVisibility('public')} />
-            <Chip label="👥 My followers" selected={visibility === 'followers'} onPress={() => setVisibility('followers')} />
+          <Field
+            label="Topic"
+            value={topic}
+            onChangeText={setTopic}
+            maxLength={150}
+            placeholder={kind === 'debate' ? 'e.g. Online classes are better than offline' : 'e.g. Best street food in your city?'}
+          />
+          <Field label="Details (optional)" value={description} onChangeText={setDescription} multiline maxLength={2000} />
+
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="label">Category</AppText>
+            <View style={styles.wrap}>
+              {CATEGORIES.map((c) => (
+                <Chip key={c} label={c} selected={category === c} onPress={() => setCategory(c)} />
+              ))}
+            </View>
           </View>
-        </View>
 
-        <ErrorBanner message={error} />
-        <Button title="Publish" onPress={submit} loading={loading} disabled={topic.trim().length < 5} />
-      </Column>
-    </ScrollView>
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="label">Who can join</AppText>
+            <View style={styles.wrap}>
+              <Chip label="🌍 Everyone" selected={visibility === 'public'} onPress={() => setVisibility('public')} />
+              <Chip label="👥 My followers" selected={visibility === 'followers'} onPress={() => setVisibility('followers')} />
+            </View>
+          </View>
+
+          <ErrorBanner message={error} />
+          <Button title="Publish" onPress={submit} loading={loading} disabled={topic.trim().length < 5} />
+        </Column>
+      </ScrollView>
+    </KeyboardScreen>
   );
 }
 

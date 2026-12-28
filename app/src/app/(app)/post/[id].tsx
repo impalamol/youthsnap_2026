@@ -1,9 +1,9 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { router, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine, PostCard, RichText } from '@/components/post-card';
 import { AppText, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
@@ -27,14 +27,20 @@ export default function PostScreen() {
     [id],
   );
 
+  // On focus, so the text is up to date after coming back from the edit screen.
+  useFocusEffect(
+    useCallback(() => {
+      get<{ post: Post }>(`/posts/${id}`)
+        .then((r) => {
+          setPost(r.post);
+          // Spec: only private comments allowed → default the composer to private.
+          if (!r.post.controls.publicComments) setPrivate(true);
+        })
+        .catch((e) => setError(e.message));
+    }, [id]),
+  );
+
   useEffect(() => {
-    get<{ post: Post }>(`/posts/${id}`)
-      .then((r) => {
-        setPost(r.post);
-        // Spec: only private comments allowed → default the composer to private.
-        if (!r.post.controls.publicComments) setPrivate(true);
-      })
-      .catch((e) => setError(e.message));
     loadComments().catch(() => {});
     apiPost(`/posts/${id}/view`).catch(() => {});
   }, [id, loadComments]);
@@ -69,8 +75,7 @@ export default function PostScreen() {
   const canComment = post.controls.comments && (post.controls.publicComments || post.controls.privateComments);
 
   return (
-    <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['bottom', 'left', 'right']}>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={90}>
+    <KeyboardScreen>
         <ScrollView keyboardShouldPersistTaps="handled">
           <Column>
             <PostCard post={post} onChange={setPost} onDelete={() => router.back()} detail />
@@ -126,8 +131,7 @@ export default function PostScreen() {
             </View>
           </Column>
         )}
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+    </KeyboardScreen>
   );
 }
 

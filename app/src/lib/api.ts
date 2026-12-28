@@ -1,11 +1,20 @@
+import Constants from 'expo-constants';
+import { File as LocalFile, UploadType } from 'expo-file-system';
 import { Platform } from 'react-native';
 
 /**
- * API base URL. Set EXPO_PUBLIC_API_URL for a real device (your PC's LAN IP, e.g. http://192.168.1.5:4000).
- * The Android emulator reaches the host machine at 10.0.2.2.
+ * Where the API runs. A release build must set EXPO_PUBLIC_API_URL (https). In development we use the
+ * address the app was loaded from: the PC serving the bundle also runs the API on port 4000, so a phone
+ * on the same Wi-Fi works with no setup.
  */
-export const API_URL =
-  process.env.EXPO_PUBLIC_API_URL ?? (Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000');
+function devApiUrl() {
+  const host = Constants.expoConfig?.hostUri?.split(':')[0];
+  if (Platform.OS !== 'web' && host && /^\d+\.\d+\.\d+\.\d+$/.test(host) && host !== '127.0.0.1') return `http://${host}:4000`;
+  // The Android emulator reaches the host machine at 10.0.2.2.
+  return Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
+}
+
+export const API_URL = process.env.EXPO_PUBLIC_API_URL ?? devApiUrl();
 
 export class ApiError extends Error {
   status: number;
@@ -44,11 +53,20 @@ export async function api<T = unknown>(method: string, path: string, body?: unkn
   } catch {
     throw new ApiError(0, "Can't reach YouthSnap. Check your internet connection.", {});
   }
-  const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
-  if (!res.ok) {
-    if (res.status === 401 && authToken) onUnauthorized?.();
-    throw new ApiError(res.status, data.error ?? 'Something went wrong.', data);
+  return parseResponse<T>(res.status, await res.text());
+}
+
+function parseResponse<T>(status: number, text: string): T {
+  let data: Record<string, unknown> = {};
+  try {
+    data = text ? JSON.parse(text) : {};
+  } catch {
+    // A proxy or crashed server can answer with HTML instead of JSON.
+    throw new ApiError(status, 'YouthSnap is having trouble right now. Please try again.', {});
+  }
+  if (status < 200 || status >= 300) {
+    if (status === 401 && authToken) onUnauthorized?.();
+    throw new ApiError(status, typeof data.error === 'string' ? data.error : 'Something went wrong.', data);
   }
   return data as T;
 }
@@ -62,14 +80,36 @@ export function mediaUri(url: string | null | undefined): string | undefined {
   return url.startsWith('/') ? API_URL + url : url;
 }
 
-export async function uploadMedia(asset: { uri: string; mimeType?: string | null; fileName?: string | null; file?: File }) {
-  const form = new FormData();
+interface PickedMedia {
+  uri: string;
+  type?: string | null;
+  mimeType?: string | null;
+  fileName?: string | null;
+  file?: File;
+}
+
+/** Uploads a picked photo or video. `onProgress` gets 0–1 (phones only). */
+export async function uploadMedia(asset: PickedMedia, onProgress?: (fraction: number) => void) {
+  type Uploaded = { url: string; type: string };
   if (Platform.OS === 'web') {
+    const form = new FormData();
     const blob = asset.file ?? (await (await fetch(asset.uri)).blob());
     form.append('file', blob, asset.fileName ?? 'upload');
-  } else {
-    // React Native's FormData accepts { uri, name, type } objects for files.
-    form.append('file', { uri: asset.uri, name: asset.fileName ?? 'upload.jpg', type: asset.mimeType ?? 'image/jpeg' } as unknown as Blob);
+    return api<Uploaded>('POST', '/uploads', form);
   }
-  return api<{ url: string; type: string }>('POST', '/uploads', form);
+  // fetch() can't send a file by uri, and would hold a whole video in memory. This streams it from disk.
+  let res;
+  try {
+    res = await new LocalFile(asset.uri).upload(`${API_URL}/uploads`, {
+      uploadType: UploadType.MULTIPART,
+      fieldName: 'file',
+      mimeType: asset.mimeType ?? (asset.type === 'video' ? 'video/mp4' : 'image/jpeg'),
+      headers: authToken ? { authorization: `Bearer ${authToken}` } : {},
+      sessionType: 'foreground',
+      onProgress: ({ bytesSent, totalBytes }) => totalBytes > 0 && onProgress?.(Math.min(1, bytesSent / totalBytes)),
+    });
+  } catch {
+    throw new ApiError(0, "The upload didn't finish. Check your connection and try again.", {});
+  }
+  return parseResponse<Uploaded>(res.status, res.body);
 }

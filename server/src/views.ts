@@ -1,5 +1,5 @@
 import type { DB } from './db.ts';
-import { MIN_AGE, ageOn } from './lib.ts';
+import { MIN_AGE, ageGroupOf, ageOn } from './lib.ts';
 
 export interface UserRow {
   id: number;
@@ -16,6 +16,8 @@ export interface UserRow {
   avatar_url: string | null;
   activity_status: string;
   verified: number;
+  is_admin: number;
+  is_private: number;
   created_at: string;
 }
 
@@ -27,6 +29,12 @@ export interface PostRow {
   title: string | null;
   media_url: string | null;
   link_url: string | null;
+  duration_ms: number | null;
+  format: string | null;
+  challenge_id: number | null;
+  edited_at: string | null;
+  pinned_at: string | null;
+  archived_at: string | null;
   view_count: number;
   allow_views: number;
   allow_dislike: number;
@@ -79,8 +87,16 @@ export function selfView(u: UserRow) {
     bio: u.bio,
     // 13–17 year olds get a restricted experience (no DMs from strangers, no contests, etc.).
     isMinor: ageOn(u.dob) < 18,
+    isAdmin: !!u.is_admin,
+    isPrivate: !!u.is_private,
     minAge: MIN_AGE,
   };
+}
+
+/** Whether the viewer may see this account's posts and people lists. */
+export function canSeeAccount(db: DB, viewerId: number | undefined, u: UserRow) {
+  if (!u.is_private || viewerId === u.id) return true;
+  return !!(viewerId && db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?').get(viewerId, u.id));
 }
 
 export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
@@ -92,10 +108,16 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
     joinedAt: u.created_at,
     followers: count('SELECT COUNT(*) n FROM follows WHERE followee_id = ?'),
     following: count('SELECT COUNT(*) n FROM follows WHERE follower_id = ?'),
-    posts: count('SELECT COUNT(*) n FROM posts WHERE author_id = ?'),
+    posts: count('SELECT COUNT(*) n FROM posts WHERE author_id = ? AND archived_at IS NULL'),
     isMe: viewerId === u.id,
     isFollowing: !!(
       viewerId && db.prepare('SELECT 1 FROM follows WHERE follower_id = ? AND followee_id = ?').get(viewerId, u.id)
+    ),
+    isPrivate: !!u.is_private,
+    canSeePosts: canSeeAccount(db, viewerId, u),
+    /** The viewer asked to follow this private account and is waiting for an answer. */
+    followRequested: !!(
+      viewerId && db.prepare('SELECT 1 FROM follow_requests WHERE requester_id = ? AND target_id = ?').get(viewerId, u.id)
     ),
   };
 }
@@ -104,9 +126,17 @@ const POST_SELECT = `
   SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status
   FROM posts p JOIN users u ON u.id = p.author_id`;
 
-/** SQL fragment hiding content from or by users the viewer has blocked (expects viewer id as ?). */
-export const NOT_BLOCKED = `p.author_id NOT IN (
-  SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)`;
+/**
+ * Which posts (aliased `p`) the viewer may see: nothing across a block, and a private account's
+ * posts only for its followers, and archived posts for no one. Every query that returns posts must use it. Binds the viewer id as ?1.
+ */
+export const CAN_SEE_POST = `(p.archived_at IS NULL AND (p.author_id = ?1 OR (
+  p.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+  AND (p.author_id NOT IN (SELECT id FROM users WHERE is_private = 1)
+    OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)))))`;
+
+/** Opening one post by its id: as above, but authors can still open their archived posts. */
+export const CAN_OPEN_POST = `(p.author_id = ?1 OR ${CAN_SEE_POST})`;
 
 /**
  * Loads posts matching `where` (which may reference the viewer id as ?1) and hydrates
@@ -120,7 +150,23 @@ export function loadPosts(db: DB, viewerId: number, where: string, params: (stri
 }
 
 export function loadPost(db: DB, viewerId: number, postId: number) {
-  return loadPosts(db, viewerId, `p.id = ?2 AND ${NOT_BLOCKED}`, [postId], 1)[0];
+  return loadPosts(db, viewerId, `p.id = ?2 AND ${CAN_OPEN_POST}`, [postId], 1)[0];
+}
+
+/**
+ * Whether the viewer may see challenge `ch`: right age group, inside its audience, and no block
+ * between them and the creator. Binds the viewer id as ?1 and their age group as ?2.
+ */
+export const CAN_SEE_CHALLENGE = `(ch.author_id = ?1 OR (
+  ch.age_group IN ('all', ?2)
+  AND (ch.audience = 'public'
+    OR (ch.audience = 'followers' AND ch.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))
+    OR ch.id IN (SELECT challenge_id FROM challenge_invites WHERE user_id = ?1))
+  AND ch.author_id NOT IN (
+    SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))`;
+
+export function viewerAgeGroup(db: DB, viewerId: number) {
+  return ageGroupOf((db.prepare('SELECT dob FROM users WHERE id = ?').get(viewerId) as { dob: string }).dob);
 }
 
 function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
@@ -146,14 +192,35 @@ function hydratePost(db: DB, viewerId: number, p: PostRow & UserRow) {
     | { category: string }
     | undefined;
 
+  const photos =
+    p.kind === 'photo'
+      ? (db.prepare('SELECT url, aspect FROM post_photos WHERE post_id = ? ORDER BY position').all(p.id) as { url: string; aspect: number }[])
+      : [];
+  // Posts from before multi-photo support only have media_url.
+  if (p.kind === 'photo' && p.media_url && photos.length === 0) photos.push({ url: p.media_url, aspect: 1 });
+
+  // Entries are public posts, but a private challenge's title is only shown to people who can open it.
+  const challenge = p.challenge_id
+    ? (db
+        .prepare(`SELECT ch.id, ch.title FROM challenges ch WHERE ch.id = ?3 AND ${CAN_SEE_CHALLENGE}`)
+        .get(viewerId, viewerAgeGroup(db, viewerId), p.challenge_id) as { id: number; title: string } | undefined)
+    : undefined;
+
   return {
     id: p.id,
     kind: p.kind,
     body: p.body,
     title: p.title,
     mediaUrl: p.media_url,
+    photos: photos.map((x) => ({ url: x.url, aspect: x.aspect })),
     linkUrl: p.link_url,
+    durationMs: p.duration_ms,
+    format: p.format,
+    challenge: challenge ? { id: challenge.id, title: challenge.title } : null,
     createdAt: p.created_at,
+    edited: !!p.edited_at,
+    pinned: !!p.pinned_at,
+    archived: !!p.archived_at,
     author: authorView(p),
     isAuthor,
     likes: reactions.likes ?? 0,

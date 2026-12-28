@@ -16,6 +16,8 @@ export interface Me extends Author {
   dob: string;
   bio: string | null;
   isMinor: boolean;
+  isAdmin: boolean;
+  isPrivate: boolean;
 }
 
 export interface Profile extends Author {
@@ -27,6 +29,11 @@ export interface Profile extends Author {
   posts: number;
   isMe: boolean;
   isFollowing: boolean;
+  canMessage: boolean;
+  isPrivate: boolean;
+  /** False for a private account the viewer doesn't follow. */
+  canSeePosts: boolean;
+  followRequested: boolean;
 }
 
 export interface PostControls {
@@ -39,14 +46,30 @@ export interface PostControls {
   download: boolean;
 }
 
+export interface PostPhoto {
+  url: string;
+  /** width / height */
+  aspect: number;
+}
+
 export interface Post {
   id: number;
   kind: 'text' | 'photo' | 'video' | 'link' | 'dare';
   body: string;
   title: string | null;
+  /** The video, or the cover (first) photo. */
   mediaUrl: string | null;
+  photos: PostPhoto[];
   linkUrl: string | null;
+  /** Video length for reels. */
+  durationMs: number | null;
+  format: 'two_minute' | null;
+  /** Set when the post is a challenge entry and the viewer may open that challenge. */
+  challenge: { id: number; title: string } | null;
   createdAt: string;
+  edited: boolean;
+  pinned: boolean;
+  archived: boolean;
   author: Author;
   isAuthor: boolean;
   likes: number;
@@ -95,6 +118,27 @@ export interface DiscussionReply {
   author: Author;
 }
 
+export interface Challenge {
+  id: number;
+  title: string;
+  description: string;
+  hashtags: string[];
+  type: 'video' | 'photo' | 'any';
+  ageGroup: string;
+  audience: 'public' | 'followers' | 'selected';
+  mediaUrl: string | null;
+  mediaType: 'image' | 'video' | null;
+  isOfficial: boolean;
+  createdAt: string;
+  endsAt: string;
+  ended: boolean;
+  author: Author;
+  isAuthor: boolean;
+  entryCount: number;
+  myEntryId: number | null;
+  invited: boolean;
+}
+
 export interface Notification {
   id: number;
   type: 'follow' | 'like' | 'comment' | 'reply' | 'discussion_reply' | string;
@@ -102,4 +146,43 @@ export interface Notification {
   read: boolean;
   createdAt: string;
   actor: Author;
+}
+
+export interface ChatMessage {
+  id: number;
+  body: string;
+  createdAt: string;
+  isMine: boolean;
+}
+
+export interface ConversationSummary {
+  id: number;
+  with: Author;
+  lastMessage: { body: string; isMine: boolean; createdAt: string };
+  unread: number;
+}
+
+export interface Story {
+  id: number;
+  mediaUrl: string;
+  mediaType: 'image' | 'video';
+  caption: string;
+  durationMs: number;
+  createdAt: string;
+  expiresAt: string;
+  allowLikes: boolean;
+  allowComments: boolean;
+  isAuthor: boolean;
+  seen: boolean;
+  liked: boolean;
+  viewCount: number | null;
+  likeCount: number | null;
+  replyCount: number | null;
+}
+
+export interface StoryTrayItem {
+  user: Author;
+  isMe: boolean;
+  hasUnseen: boolean;
+  latestAt: string;
 }

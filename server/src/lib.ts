@@ -6,6 +6,11 @@ export const MIN_AGE = 13;
 export const OTP_TTL_MS = 3 * 60 * 1000; // spec: recovery code valid for 3 minutes
 export const OTP_MAX_ATTEMPTS = 5;
 export const MAX_HASHTAGS = 30;
+export const REEL_MAX_MS = 60_000;
+export const TWO_MINUTE_STORY_MAX_MS = 120_000;
+
+/** Media must be something uploaded here: outside URLs would let an author log viewers' IP addresses. */
+export const UPLOAD_PATH = /^\/uploads\/[A-Za-z0-9._-]+$/;
 
 export class HttpError extends Error {
   status: number;
@@ -124,6 +129,12 @@ export function ageOn(dob: string, today = new Date()): number {
     (today.getUTCMonth() === birth.getUTCMonth() && today.getUTCDate() < birth.getUTCDate());
   if (beforeBirthday) age--;
   return age;
+}
+
+export type AgeGroup = '13-17' | '18-25' | '26+';
+export function ageGroupOf(dob: string): AgeGroup {
+  const age = ageOn(dob);
+  return age < 18 ? '13-17' : age <= 25 ? '18-25' : '26+';
 }
 
 /** Hashtags in any script — letters, combining marks (Devanagari matras), digits, underscore. */

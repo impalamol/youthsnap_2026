@@ -243,6 +243,21 @@ export function ErrorBanner({ message }: { message: string | null }) {
   );
 }
 
+/** Bar shown while a photo or video uploads; `value` is 0–1, or null when idle. */
+export function UploadProgress({ value }: { value: number | null }) {
+  const t = useTheme();
+  if (value === null) return null;
+  const percent = Math.round(value * 100);
+  return (
+    <View style={{ gap: Spacing.one }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
+      <View style={{ height: 4, borderRadius: 2, backgroundColor: t.surfaceStrong, overflow: 'hidden' }}>
+        <View style={{ height: 4, width: `${percent}%`, backgroundColor: t.primary }} />
+      </View>
+      <AppText variant="caption">{percent < 100 ? `Uploading ${percent}%` : 'Almost done…'}</AppText>
+    </View>
+  );
+}
+
 export function Loading() {
   const t = useTheme();
   return (

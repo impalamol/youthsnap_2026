@@ -17,7 +17,7 @@ export default function MyProfileScreen() {
   const [menu, setMenu] = useState(false);
   const [timerSetup, setTimerSetup] = useState(false);
   // Remount the profile when edits change what it shows.
-  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}`;
+  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}|${me.isPrivate}`;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.background }} edges={['top', 'left', 'right']}>
@@ -39,6 +39,10 @@ export default function MyProfileScreen() {
         onClose={() => setMenu(false)}
         title="Settings"
         actions={[
+          ...(me.isPrivate
+            ? [{ label: 'Follow requests', icon: 'person-add-outline' as const, onPress: () => router.push('/follow-requests') }]
+            : []),
+          { label: 'Archive', icon: 'archive-outline', onPress: () => router.push('/archive') },
           { label: 'Saved posts', icon: 'bookmark-outline', onPress: () => router.push('/saved') },
           snapTimer
             ? { label: 'Stop SnapTimer', icon: 'timer-outline', onPress: stopSnapTimer }

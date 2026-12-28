@@ -3,15 +3,15 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
-import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
+import { KeyboardScreen } from '@/components/keyboard-screen';
+import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
+import { Spacing } from '@/constants/theme';
 import { api, uploadMedia } from '@/lib/api';
 import { ACTIVITY_STATUSES } from '@/lib/format';
 import { useMe, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
 
 export default function EditProfileScreen() {
-  const t = useTheme();
   const me = useMe();
   const { setUser } = useSession();
   const [nickname, setNickname] = useState(me.nickname ?? '');
@@ -19,6 +19,7 @@ export default function EditProfileScreen() {
   const [bio, setBio] = useState(me.bio ?? '');
   const [status, setStatus] = useState(me.activityStatus);
   const [avatarUrl, setAvatarUrl] = useState(me.avatarUrl);
+  const [isPrivate, setIsPrivate] = useState(me.isPrivate);
   const [uploading, setUploading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +41,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError(null);
     try {
-      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl });
+      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, isPrivate });
       setUser(res.user);
       router.back();
     } catch (e) {
@@ -51,39 +52,55 @@ export default function EditProfileScreen() {
   };
 
   return (
-    <ScrollView style={{ backgroundColor: t.background }} keyboardShouldPersistTaps="handled">
-      <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
-        <Pressable onPress={pickAvatar} style={{ alignItems: 'center', gap: Spacing.two }} accessibilityRole="button" accessibilityLabel="Change profile photo">
-          <Avatar user={{ ...me, avatarUrl }} size={96} />
-          <AppText color="primary" variant="label">
-            {uploading ? 'Uploading…' : 'Change profile photo'}
-          </AppText>
-        </Pressable>
+    <KeyboardScreen>
+      <ScrollView keyboardShouldPersistTaps="handled">
+        <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
+          <Pressable onPress={pickAvatar} style={{ alignItems: 'center', gap: Spacing.two }} accessibilityRole="button" accessibilityLabel="Change profile photo">
+            <Avatar user={{ ...me, avatarUrl }} size={96} />
+            <AppText color="primary" variant="label">
+              {uploading ? 'Uploading…' : 'Change profile photo'}
+            </AppText>
+          </Pressable>
 
-        <Field label="Nickname" value={nickname} onChangeText={setNickname} maxLength={40} hint="Shown on your SnapWall instead of your full name." />
-        <Field
-          label="Name in my language"
-          value={nativeName}
-          onChangeText={setNativeName}
-          maxLength={60}
-          placeholder="e.g. आरव देशमुख"
-          hint="Write your name in Devanagari, Gujarati, Bengali, Tamil… English stays the default."
-        />
-        <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
+          <Field label="Nickname" value={nickname} onChangeText={setNickname} maxLength={40} hint="Shown on your SnapWall instead of your full name." />
+          <Field
+            label="Name in my language"
+            value={nativeName}
+            onChangeText={setNativeName}
+            maxLength={60}
+            placeholder="e.g. आरव देशमुख"
+            hint="Write your name in Devanagari, Gujarati, Bengali, Tamil… English stays the default."
+          />
+          <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
 
-        <View style={{ gap: Spacing.two }}>
-          <AppText variant="label">Activity status</AppText>
-          <View style={styles.statuses}>
-            {Object.entries(ACTIVITY_STATUSES).map(([key, s]) => (
-              <Chip key={key} label={`${s.emoji} ${s.label}`} selected={status === key} onPress={() => setStatus(key)} />
-            ))}
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="label">Activity status</AppText>
+            <View style={styles.statuses}>
+              {Object.entries(ACTIVITY_STATUSES).map(([key, s]) => (
+                <Chip key={key} label={`${s.emoji} ${s.label}`} selected={status === key} onPress={() => setStatus(key)} />
+              ))}
+            </View>
           </View>
-        </View>
 
-        <ErrorBanner message={error} />
-        <Button title="Save" onPress={save} loading={saving} disabled={uploading} />
-      </Column>
-    </ScrollView>
+          <ToggleRow
+            label="Private account"
+            description={
+              isPrivate
+                ? 'Only people you accept can see your posts, reels and followers.'
+                : me.isMinor
+                  ? 'Anyone on YouthSnap can see your posts. We recommend keeping a teen account private.'
+                  : 'Anyone on YouthSnap can see your posts.'
+            }
+            value={isPrivate}
+            onChange={setIsPrivate}
+          />
+          {me.isPrivate && !isPrivate && <AppText variant="caption">Everyone waiting in your follow requests will be accepted.</AppText>}
+
+          <ErrorBanner message={error} />
+          <Button title="Save" onPress={save} loading={saving} disabled={uploading} />
+        </Column>
+      </ScrollView>
+    </KeyboardScreen>
   );
 }
 

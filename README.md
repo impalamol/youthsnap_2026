@@ -27,8 +27,8 @@ npm run web       # browser
 npm run android   # Android emulator or the Expo Go app on your phone
 ```
 
-On a real phone, point the app at your PC's LAN IP: create `app/.env` with
-`EXPO_PUBLIC_API_URL=http://192.168.x.x:4000`.
+On a real phone, connect it to the same Wi-Fi as the PC and scan the QR code with Expo Go; the app finds the API by
+itself. To use another address, create `app/.env` with `EXPO_PUBLIC_API_URL=http://192.168.x.x:4000`.
 
 In development the API returns OTP codes in its responses (and the app shows them), because no SMS/email
 provider is connected yet. That switches off when `NODE_ENV=production`.
@@ -55,6 +55,28 @@ cd ..\app; npx tsc --noEmit; npx expo lint
 - **Discussions:** General and **Debate** (with = green, against = red), votes, followers-only, categories, end discussion.
 - **Explore:** search people / hashtags / posts in any language, trending hashtags.
 - **Safety:** block (both directions), report users and posts, notifications.
+
+## Phase 2 — built
+
+- **Telepathy (messaging):** 1-to-1 chats from any profile's Message button, inbox with unread counts,
+  Sent / Seen receipts, new messages arrive within ~3 s (polling — move to WebSockets as usage grows).
+  Teens (13–17) can only chat with people they follow; nobody can message across a block.
+- **SnapStory (Status):** photo (10 s) and video (≤ 45 s) stories that disappear after 24 hours, story tray
+  on SnapLine (unseen ring first), full-screen viewer with progress bars, tap / hold controls, auto-advance to
+  the next person, likes, private replies, and a "Seen by" list for the author. Visible to followers only.
+- **Reels (#ShowTheWorld):** videos up to 60 s, full-screen vertical swipe feed in its own tab (autoplay,
+  loop, mute toggle, likes, comments, share, view counts), "🎬 Reel" in Create, inline playback in the feed.
+
+## Phase 3 — in progress (Instagram-style)
+
+- **Challenges:** user and official challenges, invites, photo / video entries, winner by likes. **TwoMinuteStory** videos.
+- **Photo posts:** up to 10 photos with swipe, double-tap to like, photos in their own shape.
+- **Profile and Explore grids**, followers / following lists, pin up to 3 posts, edit, archive.
+- **Private accounts** with follow requests. New accounts for ages 13–17 start private.
+
+The roadmap is kept outside this repository.
+
+Demo stories expire after 24 hours — refresh them with `npm run seed:media` in `server/`.
 
 ## Before launch (not done yet)
 

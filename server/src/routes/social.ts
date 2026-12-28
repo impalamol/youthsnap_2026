@@ -189,7 +189,7 @@ export function reportRoutes(db: DB) {
   r.post('/', (req, res) => {
     const input = z
       .object({
-        targetType: z.enum(['user', 'post', 'comment', 'discussion']),
+        targetType: z.enum(['user', 'post', 'comment', 'discussion', 'discussion_reply', 'story', 'challenge']),
         targetId: z.number().int(),
         reason: z.string().trim().min(3).max(500),
       })
@@ -212,6 +212,8 @@ const MEDIA_TYPES: Record<string, string> = {
   'image/webp': '.webp',
   'video/mp4': '.mp4',
   'video/quicktime': '.mov',
+  'video/webm': '.webm',
+  'video/3gpp': '.3gp', // some Android cameras
 };
 
 /** Local-disk uploads for development. Swap for S3 / Cloudflare R2 with signed URLs in production. */
@@ -222,14 +224,14 @@ export function uploadRoutes(uploadDir: string) {
       filename: (_req, file, cb) =>
         cb(null, `${randomBytes(12).toString('hex')}${MEDIA_TYPES[file.mimetype] ?? extname(file.originalname)}`),
     }),
-    limits: { fileSize: 50 * 1024 * 1024 },
+    limits: { fileSize: 100 * 1024 * 1024 }, // a 60 s phone video can exceed 50 MB
     fileFilter: (_req, file, cb) => cb(null, file.mimetype in MEDIA_TYPES),
   });
 
   const r = Router();
   r.use(requireAuth);
   r.post('/', upload.single('file'), (req, res) => {
-    if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4 or MOV file.');
+    if (!req.file) throw new HttpError(400, 'Upload a JPG, PNG, GIF, WebP, MP4, MOV, WebM or 3GP file.');
     res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
   });
   return r;

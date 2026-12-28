@@ -1,64 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { after, before, describe, test } from 'node:test';
-import { createApp } from '../src/app.ts';
-import { openDb } from '../src/db.ts';
+import { describe, test } from 'node:test';
 import { ageOn, extractHashtags } from '../src/lib.ts';
-
-let base = '';
-let close: () => void;
-
-before(async () => {
-  const app = createApp(openDb(':memory:'), {
-    uploadDir: mkdtempSync(join(tmpdir(), 'ys-')),
-    exposeDevOtp: true,
-    sendOtp: () => {},
-  });
-  const server = app.listen(0);
-  await new Promise((r) => server.once('listening', r));
-  base = `http://localhost:${(server.address() as AddressInfo).port}`;
-  close = () => server.close();
-});
-after(() => close());
-
-async function call(method: string, path: string, body?: unknown, token?: string) {
-  const res = await fetch(base + path, {
-    method,
-    headers: { 'content-type': 'application/json', ...(token ? { authorization: `Bearer ${token}` } : {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  const text = await res.text();
-  return { status: res.status, body: text ? JSON.parse(text) : null };
-}
-
-const yearsAgo = (n: number) => {
-  const d = new Date();
-  d.setUTCFullYear(d.getUTCFullYear() - n);
-  return d.toISOString().slice(0, 10);
-};
-
-let seq = 0;
-async function register(first = 'Asha', dob = yearsAgo(20)) {
-  seq++;
-  const snapname = `${first.toLowerCase()}${seq}`;
-  const signup = await call('POST', '/auth/signup', {
-    firstName: first,
-    lastName: 'Patil',
-    email: `${snapname}@example.com`,
-    mobile: `98765${String(seq).padStart(5, '0')}`,
-    snapname,
-    password: 'secret123',
-    dob,
-    acceptTerms: true,
-  });
-  assert.equal(signup.status, 201, JSON.stringify(signup.body));
-  const verify = await call('POST', '/auth/verify', { userId: signup.body.userId, code: signup.body.devCode });
-  assert.equal(verify.status, 200);
-  return { token: verify.body.token as string, snapname, user: verify.body.user };
-}
+import { call, register, yearsAgo } from './helpers.ts';
 
 describe('helpers', () => {
   test('ageOn counts birthdays correctly', () => {
@@ -241,5 +184,145 @@ describe('discussions', () => {
     const { body } = await call('POST', '/discussions', { kind: 'general', topic: 'Weekend plans?', visibility: 'followers' }, a.token);
     assert.equal((await call('GET', `/discussions/${body.discussion.id}`, undefined, fan.token)).status, 200);
     assert.equal((await call('GET', `/discussions/${body.discussion.id}`, undefined, other.token)).status, 404);
+  });
+});
+
+describe('telepathy (messaging)', () => {
+  test('adults can chat; unread counts and seen markers update', async () => {
+    const a = await register('Qadir');
+    const b = await register('Rhea');
+    const start = await call('POST', `/messages/with/${b.snapname}`, undefined, a.token);
+    assert.equal(start.status, 200);
+    const id = start.body.conversation.id;
+
+    // Starting again returns the same conversation.
+    assert.equal((await call('POST', `/messages/with/${a.snapname}`, undefined, b.token)).body.conversation.id, id);
+
+    await call('POST', `/messages/${id}`, { body: 'Namaste!' }, a.token);
+    await call('POST', `/messages/${id}`, { body: 'Kasa ahes?' }, a.token);
+    assert.equal((await call('GET', '/messages/unread', undefined, b.token)).body.unread, 2);
+
+    const inbox = await call('GET', '/messages', undefined, b.token);
+    assert.equal(inbox.body.conversations[0].unread, 2);
+    assert.equal(inbox.body.conversations[0].lastMessage.body, 'Kasa ahes?');
+
+    const opened = await call('GET', `/messages/${id}`, undefined, b.token);
+    assert.deepEqual(opened.body.messages.map((m: { body: string }) => m.body), ['Namaste!', 'Kasa ahes?']);
+    assert.equal((await call('GET', '/messages/unread', undefined, b.token)).body.unread, 0);
+
+    // Polling with ?after returns only newer messages.
+    const lastId = opened.body.messages[1].id;
+    await call('POST', `/messages/${id}`, { body: 'Mast!' }, b.token);
+    const poll = await call('GET', `/messages/${id}?after=${lastId}`, undefined, a.token);
+    assert.deepEqual(poll.body.messages.map((m: { body: string }) => m.body), ['Mast!']);
+    assert.equal(poll.body.conversation.seenUpTo >= lastId, true);
+  });
+
+  test('strangers cannot message a minor until the minor follows them', async () => {
+    const adult = await register('Sameer');
+    const teen = await register('Tara', yearsAgo(15));
+    const denied = await call('POST', `/messages/with/${teen.snapname}`, undefined, adult.token);
+    assert.equal(denied.status, 403);
+    assert.equal((await call('GET', `/users/${teen.snapname}`, undefined, adult.token)).body.user.canMessage, false);
+
+    // The teen can't open a chat with someone they don't follow either.
+    assert.equal((await call('POST', `/messages/with/${adult.snapname}`, undefined, teen.token)).status, 403);
+
+    await call('POST', `/users/${adult.snapname}/follow`, undefined, teen.token);
+    assert.equal((await call('POST', `/messages/with/${teen.snapname}`, undefined, adult.token)).status, 200);
+    assert.equal((await call('GET', `/users/${teen.snapname}`, undefined, adult.token)).body.user.canMessage, true);
+  });
+
+  test('blocking stops messages and hides the chat', async () => {
+    const a = await register('Uday');
+    const b = await register('Vani');
+    const { body } = await call('POST', `/messages/with/${b.snapname}`, undefined, a.token);
+    await call('POST', `/messages/${body.conversation.id}`, { body: 'hi' }, a.token);
+    await call('POST', `/users/${a.snapname}/block`, undefined, b.token);
+    assert.equal((await call('POST', `/messages/${body.conversation.id}`, { body: 'hello?' }, a.token)).status, 403);
+    assert.equal((await call('GET', '/messages', undefined, b.token)).body.conversations.length, 0);
+    assert.equal((await call('GET', '/messages/unread', undefined, b.token)).body.unread, 0);
+  });
+
+  test('outsiders cannot read a conversation', async () => {
+    const a = await register('Waqar');
+    const b = await register('Yamini');
+    const c = await register('Zoya');
+    const { body } = await call('POST', `/messages/with/${b.snapname}`, undefined, a.token);
+    assert.equal((await call('GET', `/messages/${body.conversation.id}`, undefined, c.token)).status, 404);
+    assert.equal((await call('POST', `/messages/${body.conversation.id}`, { body: 'x' }, c.token)).status, 404);
+  });
+});
+
+describe('snapstory', () => {
+  test('followers see stories; tray tracks unseen; author sees viewers, likes and replies', async () => {
+    const author = await register('Aditi');
+    const fan = await register('Bhavesh');
+    const stranger = await register('Chetna');
+    await call('POST', `/users/${author.snapname}/follow`, undefined, fan.token);
+
+    const photo = await call('POST', '/stories', { mediaUrl: '/uploads/a.jpg', mediaType: 'image', caption: 'Ganpati 🙏' }, author.token);
+    assert.equal(photo.status, 201);
+    assert.equal(photo.body.story.durationMs, 10_000);
+    const id = photo.body.story.id;
+
+    const tray = await call('GET', '/stories', undefined, fan.token);
+    assert.deepEqual(tray.body.tray.map((t: { user: { snapname: string }; hasUnseen: boolean }) => [t.user.snapname, t.hasUnseen]), [
+      [author.snapname, true],
+    ]);
+    assert.equal((await call('GET', '/stories', undefined, stranger.token)).body.tray.length, 0);
+    assert.equal((await call('GET', `/stories/user/${author.snapname}`, undefined, stranger.token)).body.stories.length, 0);
+    assert.equal((await call('POST', `/stories/${id}/view`, undefined, stranger.token)).status, 404);
+
+    await call('POST', `/stories/${id}/view`, undefined, fan.token);
+    await call('PUT', `/stories/${id}/like`, undefined, fan.token);
+    await call('POST', `/stories/${id}/comments`, { body: 'Ganpati Bappa Morya!' }, fan.token);
+    assert.equal((await call('GET', '/stories', undefined, fan.token)).body.tray[0].hasUnseen, false);
+
+    const fanView = (await call('GET', `/stories/user/${author.snapname}`, undefined, fan.token)).body.stories[0];
+    assert.equal(fanView.liked, true);
+    assert.equal(fanView.viewCount, null); // counts are private to the author
+
+    const mine = (await call('GET', `/stories/user/${author.snapname}`, undefined, author.token)).body.stories[0];
+    assert.deepEqual([mine.viewCount, mine.likeCount, mine.replyCount], [1, 1, 1]);
+    const activity = await call('GET', `/stories/${id}/activity`, undefined, author.token);
+    assert.equal(activity.body.viewers[0].liked, true);
+    assert.equal(activity.body.replies[0].body, 'Ganpati Bappa Morya!');
+    assert.equal((await call('GET', `/stories/${id}/activity`, undefined, fan.token)).status, 403);
+  });
+
+  test('video stories are capped at 45 seconds and controls are respected', async () => {
+    const a = await register('Darshan');
+    const b = await register('Esha');
+    await call('POST', `/users/${a.snapname}/follow`, undefined, b.token);
+    const long = await call('POST', '/stories', { mediaUrl: '/uploads/v.mp4', mediaType: 'video', durationMs: 50_000 }, a.token);
+    assert.equal(long.status, 400);
+    const ok = await call(
+      'POST',
+      '/stories',
+      { mediaUrl: '/uploads/v.mp4', mediaType: 'video', durationMs: 30_000, allowLikes: false, allowComments: false },
+      a.token,
+    );
+    const id = ok.body.story.id;
+    assert.equal((await call('PUT', `/stories/${id}/like`, undefined, b.token)).status, 400);
+    assert.equal((await call('POST', `/stories/${id}/comments`, { body: 'hi' }, b.token)).status, 400);
+  });
+});
+
+describe('reels', () => {
+  test('video posts up to 60 s appear in the reels feed', async () => {
+    const a = await register('Farhan');
+    assert.equal((await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', body: 'dance' }, a.token)).status, 400);
+    assert.equal(
+      (await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 75_000 }, a.token)).status,
+      400,
+    );
+    const reel = await call('POST', '/posts', { kind: 'video', mediaUrl: '/uploads/r.mp4', durationMs: 42_000, body: '#Bhangra' }, a.token);
+    assert.equal(reel.status, 201);
+    assert.equal(reel.body.post.durationMs, 42_000);
+    await call('POST', '/posts', { kind: 'text', body: 'not a reel' }, a.token);
+    const reels = await call('GET', '/posts/reels', undefined, a.token);
+    assert.ok(reels.body.posts.every((p: { kind: string }) => p.kind === 'video'));
+    assert.equal(reels.body.posts[0].id, reel.body.post.id);
   });
 });
