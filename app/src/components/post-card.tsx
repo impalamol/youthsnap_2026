@@ -164,6 +164,7 @@ export function PostCard({
       // An archived post leaves every list; on its own page it stays, so it can be brought back.
       if (what === 'archive' && !detail) gone();
       else onChange(res.post);
+      if (what === 'pin') announcePost({ type: 'order' });
     } catch (e) {
       Alert.alert('Couldn’t do that', e instanceof Error ? e.message : 'Please try again.');
     }

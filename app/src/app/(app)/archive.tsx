@@ -7,6 +7,7 @@ export default function ArchiveScreen() {
   const feed = usePosts('/posts/archived');
   return (
     <PostGrid
+      manage
       feed={feed}
       empty={<EmptyState icon="archive" title="Nothing archived" message="Archived posts are hidden from everyone but keep their likes and comments." />}
     />

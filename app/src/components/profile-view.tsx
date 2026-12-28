@@ -61,7 +61,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
     load();
     // The number of posts.
     return onPostEvent((e) => {
-      if (e.type !== 'changed') load();
+      if (e.type === 'new' || e.type === 'gone') load();
     });
   }, [snapname]);
 
@@ -192,6 +192,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         <PostGrid
           feed={feed}
           header={header}
+          manage={profile.isMe}
           empty={<EmptyState icon={tab === 'reels' ? 'film-slate' : 'images'} title={tab === 'reels' ? `No ${clips} yet` : 'No photos yet'} />}
         />
       )}

@@ -4,7 +4,7 @@ import { get } from './api';
 import type { Post } from './types';
 
 /** Something happened to a post on another page. The lists that are still open behind it follow. */
-type PostEvent = { type: 'new' } | { type: 'changed'; post: Post } | { type: 'gone'; id: number };
+type PostEvent = { type: 'new' } | /** Pinned or unpinned: profiles have a new order. */ { type: 'order' } | { type: 'changed'; post: Post } | { type: 'gone'; id: number };
 const listeners = new Set<(e: PostEvent) => void>();
 export const announcePost = (e: PostEvent) => listeners.forEach((listen) => listen(e));
 export function onPostEvent(listen: (e: PostEvent) => void) {
@@ -55,10 +55,11 @@ export function usePosts(endpoint: string | null) {
   useEffect(
     () =>
       onPostEvent((e) => {
-        if (e.type === 'new') {
+        if (e.type === 'new' || (e.type === 'order' && endpoint?.startsWith('/users/'))) {
           // Without the new post the list is still right, so a failure here is no error to show.
           if (endpoint) fetchFirstPage(endpoint).then((next) => !next.error && setState((s) => (s.endpoint === endpoint ? next : s)));
-        } else if (e.type === 'gone') setState((s) => ({ ...s, posts: s.posts.filter((x) => x.id !== e.id) }));
+        } else if (e.type === 'order') return;
+        else if (e.type === 'gone') setState((s) => ({ ...s, posts: s.posts.filter((x) => x.id !== e.id) }));
         else setState((s) => (s.posts.some((x) => x.id === e.post.id) ? { ...s, posts: s.posts.map((x) => (x.id === e.post.id ? e.post : x)) } : s));
       }),
     [endpoint, fetchFirstPage],
