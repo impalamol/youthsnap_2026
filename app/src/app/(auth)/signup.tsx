@@ -8,6 +8,7 @@ import { Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { passwordStrength } from '@/lib/format';
 import { INFO_PAGES } from '@/lib/info-pages';
+import type { Gender } from '@/lib/types';
 
 const MIN_AGE = 13;
 
@@ -32,6 +33,7 @@ function ageFrom(iso: string) {
 export default function SignupScreen() {
   const t = useTheme();
   const [form, setForm] = useState({ firstName: '', lastName: '', email: '', mobile: '', snapname: '', password: '', dob: '' });
+  const [gender, setGender] = useState<Gender | null>(null);
   const [accept, setAccept] = useState(false);
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const [snapCheck, setSnapCheck] = useState<{ name: string; available: boolean } | null>(null);
@@ -81,6 +83,7 @@ export default function SignupScreen() {
         ...form,
         snapname: form.snapname.trim().toLowerCase(),
         dob: dobIso,
+        gender: gender ?? undefined,
         acceptTerms: accept,
       });
       router.replace({ pathname: '/verify', params: { userId: String(res.userId), devCode: res.devCode ?? '', to: form.mobile } });
@@ -111,6 +114,15 @@ export default function SignupScreen() {
         keyboardType="numbers-and-punctuation"
         error={tooYoung ? `Sorry — YouthSnap is for people aged ${MIN_AGE} and above.` : null}
       />
+      <View style={{ gap: Spacing.two }}>
+        <AppText variant="label">I am (optional)</AppText>
+        <View style={styles.chips}>
+          {([['female', 'Girl'], ['male', 'Boy'], [null, 'Rather not say']] as const).map(([value, label]) => (
+            <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
+          ))}
+        </View>
+        <AppText variant="caption">Colours the hearts next to names. Everyone who follows you sees your colour.</AppText>
+      </View>
       <Field
         label="Snapname"
         value={form.snapname}

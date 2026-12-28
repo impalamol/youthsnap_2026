@@ -35,6 +35,7 @@ const signupSchema = z.object({
   snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores'),
   password,
   dob: z.iso.date(),
+  gender: z.enum(['female', 'male']).optional(),
   acceptTerms: z.literal(true, { error: 'You must accept the Privacy Policy and Terms' }),
 });
 
@@ -105,10 +106,10 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
     const { lastInsertRowid } = db
       .prepare(
-        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, is_private)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO users (first_name, last_name, email, mobile, snapname, password_hash, dob, is_private, gender)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0); // teens start private
+      .run(input.firstName, input.lastName, input.email, input.mobile, input.snapname, hashPassword(input.password), input.dob, ageOn(input.dob) < 18 ? 1 : 0, input.gender ?? null); // teens start private
     limits.signupNetwork.add(network(req));
     const user = db.prepare('SELECT * FROM users WHERE id = ?').get(lastInsertRowid) as unknown as UserRow;
     res.status(201).json({ userId: user.id, ...sendCode(user, 'verify') });

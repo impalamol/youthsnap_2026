@@ -13,6 +13,7 @@ import { ACTIVITY_STATUSES, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, 
 const updateSchema = z.object({
   nickname: z.string().trim().max(40).nullable().optional(),
   nativeName: z.string().trim().max(60).nullable().optional(),
+  gender: z.enum(['female', 'male']).nullable().optional(),
   bio: z.string().trim().max(300).nullable().optional(),
   avatarUrl: z.string().max(500).regex(UPLOAD_PATH).nullable().optional(),
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
@@ -90,6 +91,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       nickname: input.nickname,
       native_name: input.nativeName,
       bio: input.bio,
+      gender: input.gender,
       avatar_url: input.avatarUrl,
       activity_status: input.activityStatus,
       tag_permission: input.tagPermission,
@@ -173,6 +175,14 @@ export function userRoutes(db: DB, uploadDir: string) {
       .prepare('SELECT u.* FROM blocks b JOIN users u ON u.id = b.blocked_id WHERE b.blocker_id = ? ORDER BY b.rowid DESC LIMIT 500')
       .all(me(req)) as unknown as UserRow[];
     res.json({ users: rows.map(authorView) });
+  });
+
+  /** Whom I follow, with their gender: the colours of the hearts beside their names. Nobody else's gender is ever sent. */
+  r.get('/me/hearts', (req, res) => {
+    const rows = db
+      .prepare('SELECT u.snapname, u.gender FROM follows f JOIN users u ON u.id = f.followee_id WHERE f.follower_id = ?')
+      .all(me(req)) as Pick<UserRow, 'snapname' | 'gender'>[];
+    res.json({ hearts: Object.fromEntries(rows.map((x) => [x.snapname, x.gender])) });
   });
 
   r.get('/me/follow-requests', (req, res) => res.json({ users: requesters(req).map(authorView) }));

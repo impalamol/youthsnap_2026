@@ -8,11 +8,12 @@ import { Icon, type IconName } from '@/components/icon';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
+import { PersonName } from '@/components/person-name';
 import { SurveyBox } from '@/components/survey';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
-import { activity, compact, displayName, timeAgo, tokenize } from '@/lib/format';
+import { activity, compact, timeAgo, tokenize } from '@/lib/format';
 import { topicLabel } from '@/lib/topics';
 import type { Author, Post, PostTag } from '@/lib/types';
 import { VIDEO_FILL } from '@/lib/video';
@@ -53,10 +54,7 @@ export function AuthorLine({ author, createdAt, note, right }: { author: Author;
         <Pressable style={styles.headerLink} accessibilityRole="link">
           <Avatar user={author} size={42} showStatus />
           <View style={{ flex: 1, gap: 1 }}>
-            <AppText variant="label" numberOfLines={1}>
-              {displayName(author)}
-              {author.nativeName ? <AppText variant="small" color="textSecondary">{`  ${author.nativeName}`}</AppText> : null}
-            </AppText>
+            <PersonName user={author} />
             <AppText variant="caption" numberOfLines={1}>
               @{author.snapname}
               {createdAt ? ` · ${timeAgo(createdAt)}` : ''}

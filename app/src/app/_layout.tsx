@@ -7,6 +7,7 @@ import { View } from 'react-native';
 import { Button, EmptyState } from '@/components/ui';
 import { Colors, useTheme } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { HeartsProvider } from '@/lib/hearts';
 import { FONTS, fontFamily } from '@/lib/fonts';
 import { SessionProvider, useSession } from '@/lib/session';
 
@@ -30,7 +31,9 @@ export default function RootLayout() {
         fonts: NAVIGATION_FONTS,
       }}>
       <SessionProvider>
-        <RootNavigator />
+        <HeartsProvider>
+          <RootNavigator />
+        </HeartsProvider>
       </SessionProvider>
     </ThemeProvider>
   );

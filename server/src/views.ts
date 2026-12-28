@@ -14,6 +14,7 @@ export interface UserRow {
   dob: string;
   nickname: string | null;
   native_name: string | null;
+  gender: 'female' | 'male' | null;
   bio: string | null;
   avatar_url: string | null;
   activity_status: string;
@@ -94,6 +95,7 @@ export function selfView(u: UserRow) {
     email: u.email,
     mobile: u.mobile,
     dob: u.dob,
+    gender: u.gender,
     bio: u.bio,
     // 13–17 year olds get a restricted experience (no DMs from strangers, no contests, etc.).
     isMinor: ageOn(u.dob) < 18,

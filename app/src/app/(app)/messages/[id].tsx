@@ -4,6 +4,7 @@ import { Stack, router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
@@ -152,9 +153,7 @@ export default function ChatScreen() {
               accessibilityRole="link">
               <Avatar user={chat.with} size={32} />
               <View>
-                <AppText variant="label" numberOfLines={1}>
-                  {displayName(chat.with)}
-                </AppText>
+                <PersonName user={chat.with} />
                 <AppText variant="caption" numberOfLines={1}>
                   {status.emoji} {status.label}
                 </AppText>

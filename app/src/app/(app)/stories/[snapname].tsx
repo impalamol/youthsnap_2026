@@ -5,6 +5,7 @@ import { useVideoPlayer, VideoView } from 'expo-video';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
@@ -180,9 +181,7 @@ export default function StoryViewer() {
               style={styles.author}
               onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: data.user.snapname } })}>
               <Avatar user={data.user} size={34} />
-              <AppText style={styles.white} variant="label">
-                {displayName(data.user)}
-              </AppText>
+              <PersonName user={data.user} style={styles.white} gap="#fff" />
               <AppText style={styles.dim} variant="small">
                 {data.title ? `${data.title} · ` : ''}
                 {timeAgo(story.createdAt)}

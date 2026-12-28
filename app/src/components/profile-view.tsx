@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { Icon } from '@/components/icon';
 import { CoverPhoto } from '@/components/cover-photo';
 import { HighlightsRow } from '@/components/highlights-row';
@@ -11,7 +12,8 @@ import { Sheet } from '@/components/sheet';
 import { AppText, Avatar, Button, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { api, get, post } from '@/lib/api';
-import { activity, compact, displayName } from '@/lib/format';
+import { activity, compact } from '@/lib/format';
+import { useHearts } from '@/lib/hearts';
 import type { Profile } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 
@@ -33,6 +35,7 @@ const BUDDY_ACTION: Record<Profile['buddy'], string> = {
 
 export function ProfileView({ snapname, actions }: { snapname: string; actions?: ReactNode }) {
   const t = useTheme();
+  const { reload } = useHearts();
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [menu, setMenu] = useState(false);
@@ -52,6 +55,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   const toggleFollow = async () => {
     const res = await api<{ user: Profile }>(profile.isFollowing || profile.followRequested ? 'DELETE' : 'POST', `/users/${snapname}/follow`);
     setProfile(res.user);
+    reload();
   };
 
   const changeBuddy = async (add: boolean) => {
@@ -83,8 +87,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
           </View>
         </View>
         <View style={{ gap: 2 }}>
-          <AppText variant="heading">{displayName(profile)}</AppText>
-          {profile.nativeName && <AppText variant="label" color="textSecondary">{profile.nativeName}</AppText>}
+          <PersonName user={profile} variant="heading" gap={t.background} />
           <AppText variant="small" color="textSecondary">
             @{profile.snapname}
             {profile.isPrivate && ' 🔒'}

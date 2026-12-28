@@ -19,6 +19,7 @@ export default function EditProfileScreen() {
   const { setUser } = useSession();
   const [nickname, setNickname] = useState(me.nickname ?? '');
   const [nativeName, setNativeName] = useState(me.nativeName ?? '');
+  const [gender, setGender] = useState(me.gender);
   const [bio, setBio] = useState(me.bio ?? '');
   const [status, setStatus] = useState(me.activityStatus);
   const [avatarUrl, setAvatarUrl] = useState(me.avatarUrl);
@@ -62,7 +63,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError(null);
     try {
-      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
+      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, gender, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
       setUser(res.user);
       router.back();
     } catch (e) {
@@ -129,8 +130,17 @@ export default function EditProfileScreen() {
             onChangeText={setNativeName}
             maxLength={60}
             placeholder="e.g. आरव देशमुख"
-            hint="Write your name in Devanagari, Gujarati, Bengali, Tamil… English stays the default."
+            hint="Write your name in Devanagari, Gujarati, Bengali, Tamil… It isn’t shown next to your name, but people can find you by it."
           />
+          <View style={{ gap: Spacing.two }}>
+            <AppText variant="label">I am</AppText>
+            <View style={styles.statuses}>
+              {([['female', 'Girl'], ['male', 'Boy'], [null, 'Rather not say']] as const).map(([value, label]) => (
+                <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
+              ))}
+            </View>
+            <AppText variant="caption">Colours the hearts next to names: pink for a girl, blue for a boy, gray if you’d rather not say. Everyone who follows you sees your colour.</AppText>
+          </View>
           <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
 
           <View style={{ gap: Spacing.two }}>

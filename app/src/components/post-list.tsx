@@ -3,11 +3,12 @@ import { useIsFocused } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { PostCard } from '@/components/post-card';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
-import { displayName } from '@/lib/format';
+import { useHearts } from '@/lib/hearts';
 import type { Author, Profile } from '@/lib/types';
 import type { usePosts } from '@/lib/use-posts';
 
@@ -121,6 +122,7 @@ export function PostList({
 }
 
 export function Suggestions({ title = 'People you may know' }: { title?: string }) {
+  const { reload } = useHearts();
   const t = useTheme();
   const [users, setUsers] = useState<Author[]>([]);
   const [followed, setFollowed] = useState<Map<string, 'Following' | 'Requested'>>(new Map());
@@ -144,11 +146,9 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
               <Link href={{ pathname: '/user/[snapname]', params: { snapname: u.snapname } }} asChild>
                 <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
                   <Avatar user={u} size={56} showStatus />
-                  <AppText variant="label" numberOfLines={1}>
-                    {displayName(u)}
-                  </AppText>
+                  <PersonName user={u} gap={t.background} />
                   <AppText variant="caption" numberOfLines={1}>
-                    {u.nativeName ?? `@${u.snapname}`}
+                    @{u.snapname}
                   </AppText>
                 </Pressable>
               </Link>
@@ -159,6 +159,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
                 onPress={async () => {
                   const { user } = await post<{ user: Profile }>(`/users/${u.snapname}/follow`);
                   setFollowed((m) => new Map(m).set(u.snapname, user.isFollowing ? 'Following' : 'Requested'));
+                  reload();
                 }}
                 disabled={!!state}
                 style={{ alignSelf: 'stretch' }}

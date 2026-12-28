@@ -5,13 +5,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, useWindowDimensions, View, type ViewToken } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { PersonName } from '@/components/person-name';
 import { ReelAwards } from '@/components/award-marks';
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
 import { AppText, Avatar, Button } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Spacing } from '@/constants/theme';
 import { api, mediaUri, post as apiPost } from '@/lib/api';
-import { compact, displayName } from '@/lib/format';
+import { compact } from '@/lib/format';
 import type { Post } from '@/lib/types';
 import { usePosts } from '@/lib/use-posts';
 import { VIDEO_FILL, START_MUTED, setPlayerMuted } from '@/lib/video';
@@ -177,9 +178,7 @@ function Reel({
             style={styles.author}
             onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } })}>
             <Avatar user={post.author} size={36} />
-            <AppText style={styles.white} variant="label">
-              {displayName(post.author)}
-            </AppText>
+            <PersonName user={post.author} style={styles.white} gap="#fff" />
           </Pressable>
           {post.body ? <RichText text={post.body} numberOfLines={3} style={styles.white} linkColor={LikedOnMedia} /> : null}
           {post.views !== null && (

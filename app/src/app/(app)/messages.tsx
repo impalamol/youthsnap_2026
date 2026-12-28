@@ -2,10 +2,11 @@ import { Link, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { AppText, Avatar, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
-import { displayName, timeAgo } from '@/lib/format';
+import { timeAgo } from '@/lib/format';
 import type { ConversationSummary } from '@/lib/types';
 
 /** Telepathy inbox. */
@@ -60,9 +61,9 @@ export default function InboxScreen() {
               <Avatar user={c.with} size={52} showStatus />
               <View style={{ flex: 1, gap: 2 }}>
                 <View style={styles.topLine}>
-                  <AppText variant="label" numberOfLines={1} style={{ flex: 1 }}>
-                    {displayName(c.with)}
-                  </AppText>
+                  <View style={{ flex: 1 }}>
+                    <PersonName user={c.with} gap={t.background} />
+                  </View>
                   <AppText variant="caption">{timeAgo(c.lastMessage.createdAt)}</AppText>
                 </View>
                 <View style={styles.topLine}>

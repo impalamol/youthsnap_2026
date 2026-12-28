@@ -7,8 +7,11 @@ export interface Author {
   activityStatus: string;
 }
 
+export type Gender = 'female' | 'male';
+
 export interface Me extends Author {
   id: number;
+  gender: Gender | null;
   firstName: string;
   lastName: string;
   email: string;

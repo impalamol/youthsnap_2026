@@ -2,6 +2,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { FlatList, Pressable, Share, StyleSheet, View } from 'react-native';
 
+import { PersonName } from '@/components/person-name';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
@@ -94,9 +95,7 @@ export default function ShareScreen() {
           <Column style={styles.row}>
             <Avatar user={u} size={44} />
             <View style={{ flex: 1 }}>
-              <AppText variant="label" numberOfLines={1}>
-                {displayName(u)}
-              </AppText>
+              <PersonName user={u} gap={t.background} />
               <AppText variant="caption">@{u.snapname}</AppText>
             </View>
             <Button
