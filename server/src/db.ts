@@ -528,6 +528,9 @@ function migrate(db: DB) {
     db.exec('ALTER TABLE posts ADD COLUMN link_title TEXT');
     db.exec('ALTER TABLE posts ADD COLUMN link_description TEXT');
   }
+  // Followers of a person: profiles, the dashboard and private accounts look this up all the time.
+  db.exec('CREATE INDEX IF NOT EXISTS follows_followee ON follows(followee_id, created_at)');
+  db.exec('CREATE INDEX IF NOT EXISTS follow_requests_target ON follow_requests(target_id)');
   db.exec('CREATE INDEX IF NOT EXISTS messages_post ON messages(post_id) WHERE post_id IS NOT NULL');
   if (!hasColumn('users', 'is_admin')) db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('users', 'is_private')) {

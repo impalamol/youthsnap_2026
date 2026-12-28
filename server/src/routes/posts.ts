@@ -109,6 +109,8 @@ const MAX_PINNED = 3;
 const HISTORY_SIZE = 50;
 const MAX_MENTIONS = 20;
 const RESHARES_IN_FEED = 5;
+/** More than one page, because some of them are hidden from the viewer. */
+const RANKED_POSTS = 500;
 
 const commentSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -232,18 +234,34 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     res.json({ tag, postCount: n, posts });
   });
 
-  /** Posts that reached the most people in the last 7 days, best first, and the newest award winners. */
-  /** What most people saw or shared in the last 7 days, of all posts or only of some topics. */
-  const trendingPosts = (viewerId: number, topics?: string[]) => {
+  /**
+   * Ids of the posts that reached the most people in the last 7 days, best first. The same for everyone, so once
+   * counting gets slow the result is kept for a minute.
+   */
+  const rankings = new Map<string, { ids: string; until: number }>();
+  const ranking = (topics?: string[]) => {
     const now = Date.now();
+    const key = topics?.join() ?? '';
+    const kept = rankings.get(key);
+    if (kept && kept.until > now) return kept.ids;
+    const rows = db
+      .prepare(
+        `SELECT x.post_id id FROM (${REACH}) x JOIN posts p ON p.id = x.post_id
+         WHERE p.archived_at IS NULL AND (?3 IS NULL OR p.topic IN (SELECT value FROM json_each(?3)))
+         GROUP BY x.post_id ORDER BY COUNT(*) DESC, x.post_id DESC LIMIT ${RANKED_POSTS}`,
+      )
+      .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), topics ? JSON.stringify(topics) : null) as { id: number }[];
+    const ids = JSON.stringify(rows.map((x) => x.id));
+    if (Date.now() - now > 100) rankings.set(key, { ids, until: Date.now() + 60_000 });
+    return ids;
+  };
+
+  /** What most people saw or shared in the last 7 days, of all posts or only of some topics, as far as the viewer may see it. */
+  const trendingPosts = (viewerId: number, topics?: string[]) => {
     const order = (
       db
-        .prepare(
-          `SELECT p.id FROM posts p JOIN (${REACH}) x ON x.post_id = p.id
-           WHERE ${CAN_SEE_POST.replaceAll('?1', '?3')} AND (?4 IS NULL OR p.topic IN (SELECT value FROM json_each(?4)))
-           GROUP BY p.id ORDER BY COUNT(*) DESC, p.id DESC LIMIT 30`,
-        )
-        .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), viewerId, topics ? JSON.stringify(topics) : null) as { id: number }[]
+        .prepare(`SELECT p.id FROM json_each(?2) j JOIN posts p ON p.id = j.value WHERE ${CAN_SEE_POST} AND ${WANTS_POST} ORDER BY j.key LIMIT 30`)
+        .all(viewerId, ranking(topics)) as { id: number }[]
     ).map((x) => x.id);
     const posts = loadPosts(db, viewerId, `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST} AND ${WANTS_POST}`, [JSON.stringify(order)], 30);
     return posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
