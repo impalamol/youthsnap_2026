@@ -3,7 +3,7 @@ import { basename, join } from 'node:path';
 import { Router, type Request } from 'express';
 import { z } from 'zod';
 import { tx, type DB } from '../db.ts';
-import { HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
+import { NOTIFICATION_GROUP_NAMES, HttpError, UPLOAD_PATH, containsWord, isBlockedBetween, me, notify, requireAuth, verifyPassword } from '../lib.ts';
 import { Limiter } from '../limits.ts';
 import { TAG_PERMISSIONS } from '../tags.ts';
 import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
@@ -23,6 +23,8 @@ const updateSchema = z.object({
   /** The nickname question was answered or skipped. */
   nicknameAsked: z.literal(true).optional(),
   tagPermission: z.enum(TAG_PERMISSIONS).optional(),
+  /** Groups of notifications to stop. */
+  muted: z.array(z.enum(NOTIFICATION_GROUP_NAMES)).max(NOTIFICATION_GROUP_NAMES.length).optional(),
   hiddenWords: z.array(z.string().trim().min(1).max(40)).max(100, 'You can hide up to 100 words.').optional(),
 });
 
@@ -91,6 +93,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       avatar_url: input.avatarUrl,
       activity_status: input.activityStatus,
       tag_permission: input.tagPermission,
+      muted: input.muted && JSON.stringify([...new Set(input.muted)]),
       cover_urls: input.coverUrls && JSON.stringify(input.coverUrls),
     };
     const entries = Object.entries(columns).filter(([, v]) => v !== undefined) as [string, string | null][];
@@ -107,7 +110,8 @@ export function userRoutes(db: DB, uploadDir: string) {
       tx(db, () => {
         // Only the latest photo change is worth telling, so several in a row don't pile up.
         db.prepare("DELETE FROM notifications WHERE actor_id = ? AND type = 'photo_update'").run(before.id);
-        db.prepare(`INSERT INTO notifications (user_id, actor_id, type) SELECT u.id, ?1, 'photo_update' FROM users u WHERE u.id IN (${people})`).run(before.id);
+        db.prepare(`INSERT INTO notifications (user_id, actor_id, type) SELECT u.id, ?1, 'photo_update' FROM users u WHERE u.id IN (${people})
+          AND NOT EXISTS (SELECT 1 FROM json_each(u.muted) WHERE value = 'photos')`).run(before.id);
       });
     }
     if (input.isPrivate !== undefined) {

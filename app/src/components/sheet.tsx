@@ -1,6 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, PropsWithChildren } from 'react';
-import { KeyboardAvoidingView, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AppText } from '@/components/ui';
@@ -38,7 +38,9 @@ export function Sheet({
               </AppText>
             )}
             {children}
-            {actions?.map((a) => (
+            {actions && (
+            <ScrollView style={{ flexShrink: 1 }} bounces={false}>
+            {actions.map((a) => (
               <Pressable
                 key={a.label}
                 accessibilityRole="button"
@@ -51,6 +53,8 @@ export function Sheet({
                 <AppText color={a.destructive ? 'danger' : 'text'}>{a.label}</AppText>
               </Pressable>
             ))}
+            </ScrollView>
+            )}
           </Pressable>
         </Pressable>
       </KeyboardAvoidingView>
@@ -63,6 +67,7 @@ const styles = StyleSheet.create({
   sheet: {
     width: '100%',
     maxWidth: MaxContentWidth,
+    maxHeight: '90%', // a long menu scrolls
     alignSelf: 'center',
     borderTopLeftRadius: Radius.lg,
     borderTopRightRadius: Radius.lg,

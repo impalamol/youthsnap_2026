@@ -23,7 +23,14 @@ export interface Me extends Author {
   /** True until the first-login nickname question is answered or skipped. */
   askNickname: boolean;
   tagPermission: 'everyone' | 'following' | 'nobody';
+  /** Groups of notifications turned off. */
+  muted: NotificationGroup[];
 }
+
+export type NotificationGroup = 'likes' | 'comments' | 'follows' | 'tags' | 'invites' | 'challenges' | 'photos';
+
+/** Post of the Day / Week / Month / Year, and ViralFire. */
+export type AwardKind = 'day' | 'week' | 'month' | 'year' | 'viral';
 
 export interface Profile extends Author {
   id: number;
@@ -93,6 +100,8 @@ export interface Post {
   createdAt: string;
   edited: boolean;
   pinned: boolean;
+  /** Badges it won, biggest first. */
+  awards: AwardKind[];
   archived: boolean;
   author: Author;
   isAuthor: boolean;

@@ -190,8 +190,26 @@ export function snapnameSuggestions(db: DB, first: string, last: string, count =
   return result;
 }
 
+/** Notifications people can turn off. Requests, logins, reminders and awards always arrive. */
+export const NOTIFICATION_GROUPS = {
+  likes: ['like', 'story_like'],
+  comments: ['comment', 'reply', 'story_reply', 'discussion_reply'],
+  follows: ['follow', 'follow_accepted'],
+  tags: ['tag'],
+  invites: ['challenge', 'discussion_invite', 'meeting'],
+  challenges: ['challenge_entry'],
+  photos: ['photo_update'],
+} as const satisfies Record<string, readonly string[]>;
+export type NotificationGroup = keyof typeof NOTIFICATION_GROUPS;
+export const NOTIFICATION_GROUP_NAMES = Object.keys(NOTIFICATION_GROUPS) as [NotificationGroup, ...NotificationGroup[]];
+
 export function notify(db: DB, userId: number, actorId: number, type: string, entityId?: number) {
   if (userId === actorId) return;
+  const group = NOTIFICATION_GROUP_NAMES.find((g) => (NOTIFICATION_GROUPS[g] as readonly string[]).includes(type));
+  if (group) {
+    const { muted } = db.prepare('SELECT muted FROM users WHERE id = ?').get(userId) as { muted: string };
+    if ((JSON.parse(muted) as string[]).includes(group)) return;
+  }
   db.prepare('INSERT INTO notifications (user_id, actor_id, type, entity_id) VALUES (?, ?, ?, ?)').run(
     userId,
     actorId,

@@ -10,6 +10,7 @@ import { writeLimits } from './limits.ts';
 import { authRoutes } from './routes/auth.ts';
 import { buddyRoutes } from './routes/buddies.ts';
 import { challengeRoutes } from './routes/challenges.ts';
+import { insightRoutes } from './routes/insights.ts';
 import { messageRoutes } from './routes/messages.ts';
 import { postRoutes, searchRoutes } from './routes/posts.ts';
 import { storyRoutes } from './routes/stories.ts';
@@ -61,6 +62,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/buddies', buddyRoutes(db));
   app.use('/reminders', reminderRoutes(db));
   app.use('/tags', tagRoutes(db));
+  app.use('/insights', insightRoutes(db));
   app.use('/reports', reportRoutes(db));
   app.use('/uploads', uploadRoutes(opts.uploadDir));
 

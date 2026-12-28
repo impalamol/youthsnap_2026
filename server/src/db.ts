@@ -164,6 +164,25 @@ CREATE TABLE IF NOT EXISTS post_history (
 );
 CREATE INDEX IF NOT EXISTS post_history_recent ON post_history(user_id, viewed_at DESC);
 
+-- Who has seen each post, once per person. Used for trending, ViralFire and statistics.
+CREATE TABLE IF NOT EXISTS post_viewers (
+  post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  viewer_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  viewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (post_id, viewer_id)
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS post_viewers_time ON post_viewers(viewed_at);
+
+-- One result per ended period; post_id is null when nobody won, or when the winning post is gone.
+CREATE TABLE IF NOT EXISTS awards (
+  kind    TEXT NOT NULL,  -- day | week | month | year | viral
+  period  TEXT NOT NULL,  -- its first day, e.g. 2026-12-28
+  post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL,
+  score   INTEGER NOT NULL,
+  PRIMARY KEY (kind, period)
+);
+CREATE INDEX IF NOT EXISTS awards_post ON awards(post_id) WHERE post_id IS NOT NULL;
+
 CREATE TABLE IF NOT EXISTS discussion_replies (
   id            INTEGER PRIMARY KEY,
   discussion_id INTEGER NOT NULL REFERENCES discussions(id) ON DELETE CASCADE,
@@ -391,6 +410,8 @@ function migrate(db: DB) {
     db.prepare('UPDATE sessions SET last_used_at = ?').run(Date.now());
   }
   if (!hasColumn('users', 'cover_urls')) db.exec("ALTER TABLE users ADD COLUMN cover_urls TEXT NOT NULL DEFAULT '[]'"); // up to 4 photos
+  // Groups of notifications the person turned off (JSON list), see NOTIFICATION_GROUPS in lib.ts.
+  if (!hasColumn('users', 'muted')) db.exec("ALTER TABLE users ADD COLUMN muted TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn('users', 'nickname_asked')) db.exec('ALTER TABLE users ADD COLUMN nickname_asked INTEGER NOT NULL DEFAULT 0');
   if (!hasColumn('posts', 'link_title')) {
     db.exec('ALTER TABLE posts ADD COLUMN link_title TEXT');

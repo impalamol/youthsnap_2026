@@ -22,6 +22,10 @@ export default function AppLayout() {
         <Stack.Screen name="edit-post/[id]" options={{ title: 'Edit post' }} />
         <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
         <Stack.Screen name="reminder-edit" options={{ presentation: 'modal', title: 'Reminder' }} />
+        <Stack.Screen name="trending" options={{ title: 'Trending' }} />
+        <Stack.Screen name="statistics" options={{ title: 'SnapStatistics' }} />
+        <Stack.Screen name="achievements" options={{ title: 'Achievements' }} />
+        <Stack.Screen name="notification-settings" options={{ title: 'Notification settings' }} />
         <Stack.Screen name="buddies" options={{ title: 'B-Buddies' }} />
         <Stack.Screen name="history" options={{ title: 'Last viewed' }} />
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />

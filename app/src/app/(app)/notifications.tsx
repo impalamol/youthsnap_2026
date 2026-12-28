@@ -26,6 +26,16 @@ const MESSAGES: Record<string, string> = {
   challenge_entry: 'entered your challenge',
 };
 
+/** Messages from YouthSnap itself, not from another person. */
+const OWN: Record<string, string> = {
+  login: '🔐 New login to your account. Not you? Tap to log out other devices, then change your password.',
+  award_day: '🏅 Your post is Post of the Day!',
+  award_week: '🏅 Your post is Post of the Week!',
+  award_month: '🏅 Your post is Post of the Month!',
+  award_year: '🏆 Your post is Post of the Year!',
+  award_viral: '🔥 Your post won the ViralFire badge!',
+};
+
 export default function NotificationsScreen() {
   const t = useTheme();
   const [items, setItems] = useState<Notification[] | null>(null);
@@ -64,8 +74,8 @@ export default function NotificationsScreen() {
             <Avatar user={n.actor} size={44} />
             <View style={{ flex: 1 }}>
               <AppText>
-                {n.type === 'login' ? (
-                  '🔐 New login to your account. Not you? Tap to log out other devices, then change your password.'
+                {OWN[n.type] ? (
+                  OWN[n.type]
                 ) : n.type === 'reminder' ? (
                   <>⏰ Reminder: <AppText style={{ fontWeight: '700' }}>{n.detail}</AppText></>
                 ) : (

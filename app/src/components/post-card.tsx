@@ -6,6 +6,7 @@ import { Alert, Linking, Pressable, StyleSheet, Text, View, type StyleProp, type
 
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
+import { AwardBadge } from '@/components/award-badge';
 import { AppText, Avatar } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri } from '@/lib/api';
@@ -136,6 +137,14 @@ export function PostCard({
           </Pressable>
         }
       />
+
+      {post.awards.length > 0 && (
+        <View style={styles.awards}>
+          {post.awards.map((kind) => (
+            <AwardBadge key={kind} kind={kind} />
+          ))}
+        </View>
+      )}
 
       <Pressable onPress={open} disabled={detail} style={{ gap: Spacing.two }}>
         {post.kind === 'dare' && (
@@ -326,6 +335,7 @@ const styles = StyleSheet.create({
   photos: { marginHorizontal: -Spacing.three },
   video: { width: '100%', aspectRatio: 9 / 16, maxHeight: 520, borderRadius: Radius.md, overflow: 'hidden' },
   link: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, padding: Spacing.three, borderRadius: Radius.md, borderWidth: 1 },
+  awards: { alignItems: 'flex-end', gap: Spacing.one },
   dareTag: { alignSelf: 'flex-start', paddingHorizontal: 10, paddingVertical: 3, borderRadius: Radius.pill },
   dareText: { color: '#fff', fontWeight: '800', fontSize: 11, letterSpacing: 1 },
   bar: { flexDirection: 'row', alignItems: 'center', gap: Spacing.four, paddingTop: Spacing.one },

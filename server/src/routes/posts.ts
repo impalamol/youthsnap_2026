@@ -1,5 +1,6 @@
 import { Router, type Request } from 'express';
 import { z } from 'zod';
+import { AWARD_KINDS, REACH, sqlTime } from '../awards.ts';
 import { tx, type DB } from '../db.ts';
 import { containsWord, HttpError, MAX_HASHTAGS, REEL_MAX_MS, TWO_MINUTE_STORY_MAX_MS, UPLOAD_PATH, extractHashtags, me, notify, requireAuth } from '../lib.ts';
 import type { LinkPreviewer } from '../link-preview.ts';
@@ -156,6 +157,27 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       .prepare(`SELECT COUNT(*) n FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ?2 AND ${CAN_SEE_POST}`)
       .get(me(req), tag) as { n: number };
     res.json({ tag, postCount: n, posts });
+  });
+
+  /** Posts that reached the most people in the last 7 days, best first, and the newest award winners. */
+  r.get('/trending', (req, res) => {
+    if (req.query.before) return void res.json({ posts: [] });
+    const now = Date.now();
+    const order = (
+      db
+        .prepare(
+          `SELECT p.id FROM posts p JOIN (${REACH}) x ON x.post_id = p.id
+           WHERE ${CAN_SEE_POST.replaceAll('?1', '?3')} GROUP BY p.id ORDER BY COUNT(*) DESC, p.id DESC LIMIT 30`,
+        )
+        .all(sqlTime(now - 7 * 24 * 60 * 60_000), sqlTime(now + 1000), me(req)) as { id: number }[]
+    ).map((x) => x.id);
+    const posts = loadPosts(db, me(req), `p.id IN (SELECT value FROM json_each(?2)) AND ${CAN_SEE_POST}`, [JSON.stringify(order)], 30);
+    const winners = AWARD_KINDS.flatMap((kind) => {
+      const last = db.prepare('SELECT post_id FROM awards WHERE kind = ? ORDER BY period DESC LIMIT 1').get(kind) as { post_id: number | null } | undefined;
+      const post = last?.post_id ? loadPosts(db, me(req), `p.id = ?2 AND ${CAN_SEE_POST}`, [last.post_id], 1)[0] : undefined;
+      return post ? [{ kind, post }] : [];
+    });
+    res.json({ posts: posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)), winners });
   });
 
   r.get('/trending-hashtags', (req, res) => {
@@ -376,7 +398,10 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
   r.post('/:id/view', (req, res) => {
     const row = getRow(req);
     remember(me(req), [row.id]);
-    if (row.author_id !== me(req)) db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
+    if (row.author_id !== me(req)) {
+      db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
+      db.prepare('INSERT OR IGNORE INTO post_viewers (post_id, viewer_id) VALUES (?, ?)').run(row.id, me(req));
+    }
     res.status(204).end();
   });
 

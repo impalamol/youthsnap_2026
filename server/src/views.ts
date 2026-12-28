@@ -1,5 +1,6 @@
 import type { DB } from './db.ts';
-import { MIN_AGE, ageGroupOf, ageOn } from './lib.ts';
+import { AWARD_KINDS, type AwardKind } from './awards.ts';
+import { MIN_AGE, ageGroupOf, ageOn, type NotificationGroup } from './lib.ts';
 import { tagPermission } from './tags.ts';
 
 export interface UserRow {
@@ -22,6 +23,7 @@ export interface UserRow {
   hidden_words: string;
   cover_urls: string;
   nickname_asked: number;
+  muted: string;
   tag_permission: 'everyone' | 'following' | 'nobody';
   created_at: string;
 }
@@ -98,6 +100,8 @@ export function selfView(u: UserRow) {
     isPrivate: !!u.is_private,
     hiddenWords: JSON.parse(u.hidden_words) as string[],
     tagPermission: tagPermission(u),
+    /** Groups of notifications turned off. */
+    muted: JSON.parse(u.muted) as NotificationGroup[],
     coverUrls: JSON.parse(u.cover_urls) as string[],
     /** Spec: ask for a nickname once, after the first login. */
     askNickname: !u.nickname && !u.nickname_asked,
@@ -223,6 +227,9 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[]) {
   const photos = group<{ post_id: number; url: string; aspect: number }>(
     db.prepare(`SELECT post_id, url, aspect FROM post_photos WHERE post_id IN ${IDS} ORDER BY post_id, position`).all(ids),
   );
+  const awards = group<{ post_id: number; kind: AwardKind }>(
+    db.prepare(`SELECT post_id, kind FROM awards WHERE post_id IN ${IDS}`).all(ids),
+  );
   // Private tags only for the author and the person tagged; nobody across a block with the viewer.
   const tags = group<UserRow & { post_id: number; tag_private: number }>(
     db
@@ -260,12 +267,20 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[]) {
       // Posts from before multi-photo support only have media_url.
       photos: p.kind !== 'photo' ? [] : (photos.get(p.id) ?? (p.media_url ? [{ url: p.media_url, aspect: 1 }] : [])),
       tags: tags.get(p.id) ?? [],
+      awards: topAwards((awards.get(p.id) ?? []).map((a) => a.kind)),
       challenge: (p.challenge_id && challenges.get(p.challenge_id)) || null,
     }),
   );
 }
 
+/** The biggest reward badge, and ViralFire below it. */
+function topAwards(kinds: AwardKind[]): AwardKind[] {
+  const reward = AWARD_KINDS.find((k) => k !== 'viral' && kinds.includes(k));
+  return [...(reward ? [reward] : []), ...(kinds.includes('viral') ? (['viral'] as const) : [])];
+}
+
 interface PostExtras {
+  awards: AwardKind[];
   likes: number;
   dislikes: number;
   mine: number;
@@ -296,6 +311,7 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     createdAt: p.created_at,
     edited: !!p.edited_at,
     pinned: !!p.pinned_at,
+    awards: x.awards,
     archived: !!p.archived_at,
     author: authorView(p),
     isAuthor,

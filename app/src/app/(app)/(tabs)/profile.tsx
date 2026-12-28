@@ -42,6 +42,8 @@ export default function MyProfileScreen() {
           ...(me.isPrivate
             ? [{ label: 'Follow requests', icon: 'person-add-outline' as const, onPress: () => router.push('/follow-requests') }]
             : []),
+          { label: 'Achievements', icon: 'trophy-outline', onPress: () => router.push('/achievements') },
+          { label: 'SnapStatistics', icon: 'stats-chart-outline', onPress: () => router.push('/statistics') },
           { label: 'Reminders', icon: 'alarm-outline', onPress: () => router.push('/reminders') },
           { label: 'B-Buddies', icon: 'heart-circle-outline', onPress: () => router.push('/buddies') },
           { label: 'Archive', icon: 'archive-outline', onPress: () => router.push('/archive') },
@@ -50,6 +52,7 @@ export default function MyProfileScreen() {
           snapTimer
             ? { label: 'Stop SnapTimer', icon: 'timer-outline', onPress: stopSnapTimer }
             : { label: 'Start a SnapTimer', icon: 'timer-outline', onPress: () => setTimerSetup(true) },
+          { label: 'Notification settings', icon: 'notifications-outline', onPress: () => router.push('/notification-settings') },
           { label: 'Safety and account', icon: 'shield-checkmark-outline', onPress: () => router.push('/safety') },
           { label: 'Log out', icon: 'log-out-outline', destructive: true, onPress: signOut },
         ]}>

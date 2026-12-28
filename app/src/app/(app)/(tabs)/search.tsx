@@ -77,13 +77,12 @@ export default function ExploreScreen() {
           feed={feed}
           header={
             <View style={{ gap: Spacing.three, paddingBottom: Spacing.three }}>
-              {trending.length > 0 && (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.trending}>
+                  <Chip label="🔥 Trending" onPress={() => router.push('/trending')} />
                   {trending.map((h) => (
                     <Chip key={h.tag} label={`#${h.tag}`} onPress={() => router.push({ pathname: '/hashtag/[tag]', params: { tag: h.tag } })} />
                   ))}
                 </ScrollView>
-              )}
               <Suggestions />
             </View>
           }
