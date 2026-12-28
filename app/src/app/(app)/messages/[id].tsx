@@ -8,13 +8,15 @@ import { PersonName } from '@/components/person-name';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { Sheet } from '@/components/sheet';
 import { AppText, Avatar, Button, Column, EmptyState, ErrorBanner, Loading, UploadProgress } from '@/components/ui';
 import { VoiceBubble, VoiceRecorder, type VoiceClip } from '@/components/voice-message';
 import { MaxContentWidth, Radius, Spacing, useTheme } from '@/constants/theme';
-import { get, mediaUri, post, uploadMedia } from '@/lib/api';
+import { api, get, mediaUri, post, uploadMedia } from '@/lib/api';
 import { takePhoto } from '@/lib/camera';
 import { activity, displayName, parseServerDate } from '@/lib/format';
-import type { Author, ChatMessage } from '@/lib/types';
+import { copy, tick } from '@/lib/touch';
+import type { Author, ChatMessage, MessageReaction } from '@/lib/types';
 
 /** How often an open chat checks for new messages. Swap for WebSockets when traffic grows. */
 const POLL_MS = 3000;
@@ -25,9 +27,24 @@ interface ChatState {
   canSendMedia: boolean;
   seenUpTo: number;
   messages: ChatMessage[];
+  reactions: Record<number, MessageReaction[]>;
 }
 
+/** The newest messages: brings reactions, and shows which ones were unsent. */
+type Recent = { id: number; unsent: boolean; reactions: MessageReaction[] }[];
+
+function withRecent(messages: ChatMessage[], recent: Recent) {
+  const gone = new Set(recent.filter((x) => x.unsent).map((x) => x.id));
+  return {
+    messages: messages.map((m) => (gone.has(m.id) ? { ...m, kind: 'unsent' as const, body: '', mediaUrl: null, post: null, replyTo: null } : m)),
+    reactions: Object.fromEntries(recent.map((x) => [x.id, x.reactions])),
+  };
+}
+
+const REACTIONS = ['❤️', '😂', '😮', '😢', '😡', '👍'];
+
 interface ChatResponse {
+  recent: Recent;
   conversation: { with: Author; canSend: boolean; canSendMedia: boolean; seenUpTo: number };
   messages: ChatMessage[];
 }
@@ -46,6 +63,8 @@ export default function ChatScreen() {
   const [viewing, setViewing] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [unsent, setUnsent] = useState<VoiceClip | null>(null);
+  const [held, setHeld] = useState<ChatMessage | null>(null);
+  const [replyTo, setReplyTo] = useState<ChatMessage | null>(null);
   const [playingId, setPlayingId] = useState<number | null>(null);
   /** Last message the server gave us. Your own sends don't move it, or it could skip one that arrived just before. */
   const lastId = useRef(0);
@@ -60,7 +79,7 @@ export default function ChatScreen() {
         const known = new Set(cur?.messages.map((m) => m.id));
         // Sorted, because a message that came in just before one of yours can load after it.
         const messages = [...(cur?.messages ?? []), ...res.messages.filter((m) => !known.has(m.id))].sort((a, b) => a.id - b.id);
-        return { ...res.conversation, messages };
+        return { ...res.conversation, ...withRecent(messages, res.recent) };
       });
     };
     get<ChatResponse>(`/messages/${id}`)
@@ -79,7 +98,8 @@ export default function ChatScreen() {
   if (!chat) return <Loading />;
 
   const deliver = async (message: { body?: string; mediaUrl?: string; voiceMs?: number }) => {
-    const res = await post<{ message: ChatMessage }>(`/messages/${id}`, message);
+    const res = await post<{ message: ChatMessage }>(`/messages/${id}`, { ...message, replyTo: replyTo?.id });
+    setReplyTo(null);
     setChat((cur) => {
       if (!cur || cur.messages.some((m) => m.id === res.message.id)) return cur;
       return { ...cur, messages: [...cur.messages, res.message] };
@@ -98,6 +118,24 @@ export default function ChatScreen() {
       setProgress(null);
     }
   };
+
+  const change = async (work: () => Promise<{ recent: Recent }>) => {
+    setError(null);
+    try {
+      const { recent } = await work();
+      setChat((cur) => cur && { ...cur, ...withRecent(cur.messages, recent) });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong.');
+    }
+  };
+  const react = (m: ChatMessage, emoji: string) => {
+    setHeld(null);
+    const mine = chat.reactions[m.id]?.some((x) => x.isMine && x.emoji === emoji);
+    tick();
+    change(() => api('PUT', `/messages/${id}/${m.id}/reaction`, { emoji: mine ? null : emoji }));
+  };
+  const unsend = (m: ChatMessage) =>
+    change(() => api('DELETE', `/messages/${id}/${m.id}`));
 
   const send = () => {
     const body = text.trim();
@@ -176,23 +214,36 @@ export default function ChatScreen() {
           }
           renderItem={({ item: m }) => (
             <View style={[styles.bubbleRow, { justifyContent: m.isMine ? 'flex-end' : 'flex-start' }]}>
-              <View style={{ maxWidth: '80%', alignItems: m.isMine ? 'flex-end' : 'flex-start', gap: 2 }}>
+              <Pressable
+                onLongPress={() => m.kind !== 'unsent' && setHeld(m)}
+                accessibilityActions={[{ name: 'longpress', label: 'Message options' }]}
+                onAccessibilityAction={() => m.kind !== 'unsent' && setHeld(m)}
+                style={{ maxWidth: '80%', alignItems: m.isMine ? 'flex-end' : 'flex-start', gap: 2 }}>
+                {m.replyTo && (
+                  <View style={[styles.quote, { borderLeftColor: t.primary }]}>
+                    <AppText variant="caption" numberOfLines={2}>
+                      {m.replyTo.isMine ? 'You' : displayName(chat.with)}: {m.replyTo.body}
+                    </AppText>
+                  </View>
+                )}
+                {m.kind === 'unsent' && <AppText color="textSecondary" style={{ fontStyle: 'italic' }}>Message unsent</AppText>}
                 {m.kind === 'voice' && m.mediaUrl && (
                   <VoiceBubble
                     url={m.mediaUrl}
                     durationMs={m.durationMs ?? 1}
                     isMine={m.isMine}
                     active={playingId === m.id}
+                    onLongPress={() => setHeld(m)}
                     onStart={() => setPlayingId(m.id)}
                     onEnd={() => setPlayingId((cur) => (cur === m.id ? null : cur))}
                   />
                 )}
                 {m.kind === 'photo' && m.mediaUrl && (
-                  <Pressable onPress={() => setViewing(m.mediaUrl)} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
+                  <Pressable onPress={() => setViewing(m.mediaUrl)} onLongPress={() => setHeld(m)} accessibilityRole="imagebutton" accessibilityLabel="Open photo">
                     <Image source={{ uri: mediaUri(m.mediaUrl) }} style={[styles.photo, { backgroundColor: t.surface }]} contentFit="cover" transition={150} />
                   </Pressable>
                 )}
-                {m.kind === 'post' && <SharedPost post={m.post} />}
+                {m.kind === 'post' && <SharedPost post={m.post} onLongPress={() => setHeld(m)} />}
                 {m.body ? (
                   <View
                     style={[
@@ -208,13 +259,28 @@ export default function ChatScreen() {
                   {time(m.createdAt)}
                   {m.id === lastMine?.id ? (chat.seenUpTo >= m.id ? ' · Seen' : ' · Sent') : ''}
                 </AppText>
-              </View>
+                {!!chat.reactions[m.id]?.length && (
+                  <View style={[styles.reactions, { backgroundColor: t.surface, borderColor: t.border }]}>
+                    <AppText variant="small">{chat.reactions[m.id].map((x) => x.emoji).join(' ')}</AppText>
+                  </View>
+                )}
+              </Pressable>
             </View>
           )}
         />
 
         <Column style={[styles.composer, { borderTopColor: t.border }]}>
           <ErrorBanner message={error} />
+          {replyTo && (
+            <View style={styles.unsent}>
+              <AppText variant="caption" numberOfLines={1} style={{ flex: 1 }}>
+                Replying to {replyTo.isMine ? 'yourself' : displayName(chat.with)}: {replyTo.body || KIND_LABEL[replyTo.kind]}
+              </AppText>
+              <Pressable onPress={() => setReplyTo(null)} hitSlop={10} accessibilityLabel="Cancel reply">
+                <Icon name="x" size={16} color={t.textSecondary} />
+              </Pressable>
+            </View>
+          )}
           <UploadProgress value={progress} />
           {unsent && !sending && !recording && (
             <View style={styles.unsent}>
@@ -283,6 +349,33 @@ export default function ChatScreen() {
           )}
         </Column>
 
+      <Sheet
+        visible={!!held}
+        onClose={() => setHeld(null)}
+        actions={
+          held
+            ? [
+                ...(chat.canSend ? [{ label: 'Reply', icon: 'chat-circle' as const, onPress: () => setReplyTo(held) }] : []),
+                ...(held.body ? [{ label: 'Copy', icon: 'copy' as const, onPress: () => copy(held.body) }] : []),
+                ...(held.isMine ? [{ label: 'Unsend for both of you', icon: 'trash' as const, destructive: true, onPress: () => unsend(held) }] : []),
+              ]
+            : []
+        }>
+        {held && chat.canSend && (
+          <View style={styles.emojis}>
+            {REACTIONS.map((emoji) => (
+              <Pressable
+                key={emoji}
+                onPress={() => react(held, emoji)}
+                style={[styles.emoji, chat.reactions[held.id]?.some((x) => x.isMine && x.emoji === emoji) && { backgroundColor: t.surfaceStrong }]}
+                accessibilityRole="button"
+                accessibilityLabel={`React with ${emoji}`}>
+                <AppText style={{ fontSize: 26, lineHeight: 34 }}>{emoji}</AppText>
+              </Pressable>
+            ))}
+          </View>
+        )}
+      </Sheet>
       <Modal visible={!!viewing} transparent animationType="fade" onRequestClose={() => setViewing(null)}>
         <Pressable style={styles.viewer} onPress={() => setViewing(null)} accessibilityLabel="Close photo">
           {viewing && <Image source={{ uri: mediaUri(viewing) }} style={StyleSheet.absoluteFill} contentFit="contain" />}
@@ -293,7 +386,7 @@ export default function ChatScreen() {
 }
 
 /** Preview of a post shared in the chat. */
-function SharedPost({ post: shared }: { post: ChatMessage['post'] }) {
+function SharedPost({ post: shared, onLongPress }: { post: ChatMessage['post']; onLongPress: () => void }) {
   const t = useTheme();
   if (!shared) {
     return (
@@ -307,6 +400,7 @@ function SharedPost({ post: shared }: { post: ChatMessage['post'] }) {
   return (
     <Pressable
       onPress={() => router.push({ pathname: '/post/[id]', params: { id: shared.id } })}
+      onLongPress={onLongPress}
       style={[styles.shared, { borderColor: t.border, backgroundColor: t.surface }]}
       accessibilityRole="link">
       {shared.coverUrl && <Image source={{ uri: mediaUri(shared.coverUrl) }} style={styles.sharedCover} contentFit="cover" />}
@@ -322,7 +416,13 @@ function SharedPost({ post: shared }: { post: ChatMessage['post'] }) {
   );
 }
 
+const KIND_LABEL = { text: '', photo: 'Photo', post: 'Post', voice: 'Voice message', unsent: '' };
+
 const styles = StyleSheet.create({
+  quote: { borderLeftWidth: 3, paddingLeft: Spacing.two, marginBottom: 2 },
+  reactions: { borderRadius: 12, borderWidth: StyleSheet.hairlineWidth, paddingHorizontal: 8, paddingVertical: 2 },
+  emojis: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: Spacing.two },
+  emoji: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   unsent: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   headerTitle: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, maxWidth: 260 },
   list: { padding: Spacing.three, gap: Spacing.two, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', flexGrow: 1 },

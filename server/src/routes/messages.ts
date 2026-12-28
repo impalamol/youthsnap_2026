@@ -28,6 +28,7 @@ const sendSchema = z
     body: z.string().trim().max(2000).default(''),
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo first.').optional(),
     postId: z.number().int().optional(),
+    replyTo: z.number().int().optional(),
     /** Length of a voice message; `mediaUrl` is then the recording. */
     voiceMs: z.number().int().min(1).max(VOICE_MAX_MS + 1000, 'Voice messages can be up to 2 minutes.').optional(),
   })
@@ -36,24 +37,33 @@ const sendSchema = z
   .refine((m) => (m.voiceMs !== undefined) === VOICE_PATH.test(m.mediaUrl ?? ''), 'That recording can’t be sent.');
 
 /** What the inbox shows for a message without text. */
-const PREVIEW: Record<string, string> = { photo: '📷 Photo', voice: '🎤 Voice message', post: '↗️ Shared a post' };
+const PREVIEW: Record<string, string> = { photo: '📷 Photo', voice: '🎤 Voice message', post: '↗️ Shared a post', unsent: 'Message unsent' };
 
 interface MessageRow {
   id: number;
   sender_id: number;
-  kind: 'text' | 'photo' | 'post' | 'voice';
+  kind: 'text' | 'photo' | 'post' | 'voice' | 'unsent';
   media_url: string | null;
   duration_ms: number | null;
   post_id: number | null;
+  reply_to: number | null;
   body: string;
   created_at: string;
 }
 
+const REACTIONS = ['❤️', '😂', '😮', '😢', '😡', '👍'] as const;
+/** How many of the newest messages the app is told about on every poll, for reactions and unsent messages. */
+const RECENT = 50;
+
 const messageView = (db: DB, m: MessageRow, viewerId: number) => {
   // Loaded as the viewer, so a post they may not see (private, archived, deleted) comes out as null.
   const shared = m.post_id ? loadPost(db, viewerId, m.post_id) : undefined;
+  const replied = m.reply_to
+    ? (db.prepare('SELECT id, sender_id, kind, body FROM messages WHERE id = ?').get(m.reply_to) as unknown as MessageRow | undefined)
+    : undefined;
   return {
     id: m.id,
+    replyTo: replied ? { id: replied.id, body: (replied.body || (PREVIEW[replied.kind] ?? '')).slice(0, 120), isMine: replied.sender_id === viewerId } : null,
     kind: m.kind,
     body: m.body,
     mediaUrl: m.media_url,
@@ -195,12 +205,58 @@ export function messageRoutes(db: DB) {
         seenUpTo: otherRead.last_read_id,
       },
       messages: rows.map((m) => messageView(db, m, me(req))),
+      recent: recent(c.id, me(req)),
     });
+  });
+
+  /** The newest messages, oldest first: their reactions, and whether they were unsent. */
+  const recent = (conversationId: number, viewerId: number) =>
+    (
+      db
+        .prepare(
+          `SELECT m.id, m.kind = 'unsent' unsent, (SELECT json_group_array(json_object('emoji', x.emoji, 'isMine', x.user_id = ?2)) FROM message_reactions x WHERE x.message_id = m.id) reactions
+           FROM messages m WHERE m.conversation_id = ?1 ORDER BY m.id DESC LIMIT ${RECENT}`,
+        )
+        .all(conversationId, viewerId) as { id: number; unsent: number; reactions: string }[]
+    )
+      .reverse()
+      .map((m) => ({ id: m.id, unsent: !!m.unsent, reactions: (JSON.parse(m.reactions) as { emoji: string; isMine: number }[]).map((x) => ({ emoji: x.emoji, isMine: !!x.isMine })) }));
+
+  const getMessage = (req: Request, conversationId: number) => {
+    const message = db.prepare('SELECT * FROM messages WHERE id = ? AND conversation_id = ?').get(Number(req.params.messageId), conversationId) as unknown as
+      | MessageRow
+      | undefined;
+    if (!message || message.kind === 'unsent') throw new HttpError(404, 'This message was unsent.');
+    return message;
+  };
+
+  /** One reaction per person; null takes it back. */
+  r.put('/:id/:messageId/reaction', (req, res) => {
+    const c = getConversation(req);
+    const { emoji } = z.object({ emoji: z.enum(REACTIONS).nullable() }).parse(req.body);
+    const message = getMessage(req, c.id);
+    const reason = messagingBlockReason(db, getUser(me(req)), c.other);
+    if (reason) throw new HttpError(403, reason);
+    if (emoji) db.prepare('INSERT INTO message_reactions (message_id, user_id, emoji) VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET emoji = excluded.emoji').run(message.id, me(req), emoji);
+    else db.prepare('DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?').run(message.id, me(req));
+    res.json({ recent: recent(c.id, me(req)) });
+  });
+
+  /** Unsend: the content is gone for both people. The empty row stays, or its id could be given to the next message. */
+  r.delete('/:id/:messageId', (req, res) => {
+    const c = getConversation(req);
+    const message = getMessage(req, c.id);
+    if (message.sender_id !== me(req)) throw new HttpError(403, 'You can only unsend your own messages.');
+    tx(db, () => {
+      db.prepare("UPDATE messages SET kind = 'unsent', body = '', media_url = NULL, post_id = NULL, duration_ms = NULL, reply_to = NULL WHERE id = ?").run(message.id);
+      db.prepare('DELETE FROM message_reactions WHERE message_id = ?').run(message.id);
+    });
+    res.json({ recent: recent(c.id, me(req)) });
   });
 
   r.post('/:id', (req, res) => {
     const c = getConversation(req);
-    const { body, mediaUrl, postId, voiceMs } = sendSchema.parse(req.body);
+    const { body, mediaUrl, postId, voiceMs, replyTo } = sendSchema.parse(req.body);
     const reason = messagingBlockReason(db, getUser(me(req)), c.other);
     if (reason) throw new HttpError(403, reason);
     if (mediaUrl && !canSendMedia(getUser(me(req)), c.other)) {
@@ -211,11 +267,14 @@ export function messageRoutes(db: DB) {
       if (!shared) throw new HttpError(404, 'Post not found.');
       if (!shared.controls.share && !shared.isAuthor) throw new HttpError(400, 'Sharing is turned off for this post.');
     }
+    if (replyTo && !db.prepare('SELECT 1 FROM messages WHERE id = ? AND conversation_id = ? AND kind != ?').get(replyTo, c.id, 'unsent')) {
+      throw new HttpError(400, 'The message you replied to was unsent.');
+    }
     const kind = postId ? 'post' : voiceMs ? 'voice' : mediaUrl ? 'photo' : 'text';
     const message = tx(db, () => {
       const { lastInsertRowid } = db
-        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id, duration_ms) VALUES (?, ?, ?, ?, ?, ?, ?)')
-        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null);
+        .prepare('INSERT INTO messages (conversation_id, sender_id, body, kind, media_url, post_id, duration_ms, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .run(c.id, me(req), body, kind, mediaUrl ?? null, postId ?? null, voiceMs ?? null, replyTo ?? null);
       const row = db.prepare('SELECT * FROM messages WHERE id = ?').get(lastInsertRowid) as unknown as MessageRow;
       db.prepare('UPDATE conversations SET last_message_at = ? WHERE id = ?').run(row.created_at, c.id);
       // Sending doesn't mark the chat read: a message may have come in that the sender hasn't loaded yet.

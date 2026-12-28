@@ -4,9 +4,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
-import { AppText, Avatar, Button, Chip, Column, EmptyState } from '@/components/ui';
+import { AppText, Avatar, Button, Chip, Column, EmptyState, ErrorBanner, Field } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
-import { get } from '@/lib/api';
+import { api, get } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import type { Author, PostTag, TagGroup } from '@/lib/types';
 
@@ -16,6 +16,39 @@ const MAX_TAGS = 20;
 export function TagPeople({ tags, onChange }: { tags: PostTag[]; onChange: (tags: PostTag[]) => void }) {
   const t = useTheme();
   const [open, setOpen] = useState(false);
+  const [groups, setGroups] = useState<TagGroup[]>([]);
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const [choosing, setChoosing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    get<{ groups: TagGroup[] }>('/tags/groups').then((r) => setGroups(r.groups)).catch(() => {});
+  }, []);
+
+  const inGroup = (g: TagGroup) => g.members.length > 0 && g.members.every((u) => tags.some((x) => x.user.snapname === u.snapname));
+  const add = (users: Author[]) =>
+    onChange([...tags, ...users.filter((u) => !tags.some((x) => x.user.snapname === u.snapname)).map((user) => ({ user, isPrivate: false }))].slice(0, MAX_TAGS));
+  /** Tags everyone in the group, or takes them all out again. */
+  const toggle = (g: TagGroup) => {
+    if (inGroup(g)) onChange(tags.filter((x) => !g.members.some((u) => u.snapname === x.user.snapname)));
+    else add(g.members);
+  };
+  const create = async (members: Author[]) => {
+    setChoosing(false);
+    if (!members.length) return;
+    setError(null);
+    try {
+      const { group } = await api<{ group: TagGroup }>('POST', '/tags/groups', { name: name.trim(), members: members.map((u) => u.snapname) });
+      setGroups((all) => [...all, group]);
+      add(group.members);
+      setNaming(false);
+      setName('');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not make the group.');
+    }
+  };
+
   return (
     <>
       <Pressable onPress={() => setOpen(true)} style={styles.trigger} accessibilityRole="button">
@@ -26,6 +59,29 @@ export function TagPeople({ tags, onChange }: { tags: PostTag[]; onChange: (tags
         </AppText>
         <Icon name="caret-right" size={16} color={t.textSecondary} />
       </Pressable>
+      <View style={styles.chips}>
+        {groups.map((g) => (
+          <Chip key={g.id} label={`👥 ${g.name} (${g.members.length})`} selected={inGroup(g)} onPress={() => toggle(g)} />
+        ))}
+        <Chip label={naming ? 'Cancel' : '＋ New tag group'} onPress={() => setNaming((x) => !x)} />
+      </View>
+      {naming && (
+        <>
+          <Field label="Name of the group" value={name} onChangeText={setName} maxLength={30} placeholder="e.g. College friends" hint="Only you can see your groups." />
+          <Button small title="Choose people" onPress={() => setChoosing(true)} disabled={!name.trim()} />
+        </>
+      )}
+      <ErrorBanner message={error} />
+      {choosing && (
+        <TagPicker
+          plain
+          title={name.trim()}
+          initial={tags.map(({ user }) => ({ user, isPrivate: false }))}
+          max={MAX_TAGS}
+          onDone={(next) => create(next.map((x) => x.user))}
+          onCancel={() => setChoosing(false)}
+        />
+      )}
       {open && (
         <TagPicker
           title="Tag people"

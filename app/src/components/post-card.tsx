@@ -11,6 +11,7 @@ import { InlineAwards, MediaAwards } from '@/components/award-marks';
 import { FollowButton, PersonName } from '@/components/person-name';
 import { SurveyBox } from '@/components/survey';
 import { copy, tick } from '@/lib/touch';
+import { SaveSheet } from '@/components/save-sheet';
 import { AudioCard } from '@/components/voice-message';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
@@ -100,6 +101,7 @@ export function PostCard({
 }) {
   const t = useTheme();
   const [menu, setMenu] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const maxLines = post.format === 'poem' ? 12 : post.format === 'blog' ? 6 : 3;
   const clipped = !detail && !expanded && linesOf(post.body) > maxLines;
@@ -123,8 +125,26 @@ export function PostCard({
   const openLikes = () => router.push({ pathname: '/likes/[id]', params: { id: post.id } });
 
   const toggleSave = async () => {
-    const res = await api<{ post: Post }>(post.savedIn ? 'DELETE' : 'PUT', `/posts/${post.id}/save`, post.savedIn ? undefined : {});
-    onChange(res.post);
+    // Saved already: the sheet moves it to another collection or takes it out.
+    if (post.savedIn) return setSaving(true);
+    try {
+      onChange((await api<{ post: Post }>('PUT', `/posts/${post.id}/save`, {})).post);
+      setSaving(true);
+    } catch (e) {
+      Alert.alert('Not saved', e instanceof Error ? e.message : 'Please try again.');
+    }
+  };
+
+  const reshare = async () => {
+    tick();
+    const on = !post.reshared;
+    onChange({ ...post, reshared: on, reshareCount: post.reshareCount + (on ? 1 : -1) });
+    try {
+      onChange((await api<{ post: Post }>(on ? 'PUT' : 'DELETE', `/posts/${post.id}/reshare`)).post);
+    } catch (e) {
+      onChange(post);
+      Alert.alert('Not reshared', e instanceof Error ? e.message : 'Please try again.');
+    }
   };
 
   const change = async (method: 'PUT' | 'DELETE', what: 'pin' | 'archive') => {
@@ -152,6 +172,15 @@ export function PostCard({
 
   return (
     <View style={[styles.card, { backgroundColor: t.surface }]}>
+      {post.resharedBy && (
+        <Pressable
+          onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: post.resharedBy!.snapname } })}
+          style={styles.reshared}
+          accessibilityRole="link">
+          <Icon name="repeat" size={14} color={t.textSecondary} />
+          <AppText variant="caption">@{post.resharedBy.snapname} reshared this</AppText>
+        </Pressable>
+      )}
       <AuthorLine
         author={post.author}
         gender={post.authorGender}
@@ -297,6 +326,15 @@ export function PostCard({
         {post.controls.comments && (
           <BarButton icon="chat-circle" color={t.text} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
         )}
+        {post.controls.share && !post.isAuthor && (
+          <BarButton
+            icon="repeat"
+            color={post.reshared ? t.primary : t.text}
+            label={post.reshareCount ? compact(post.reshareCount) : undefined}
+            onPress={reshare}
+            accessibilityLabel={post.reshared ? 'Undo reshare' : 'Reshare to your followers'}
+          />
+        )}
         {post.controls.share && <BarButton icon="paper-plane-tilt" color={t.text} label={post.shareCount ? compact(post.shareCount) : undefined} onPress={share} accessibilityLabel="Share" />}
         <View style={{ flex: 1 }} />
         {post.views !== null && (
@@ -309,15 +347,16 @@ export function PostCard({
           icon={post.savedIn ? 'bookmark-fill' : 'bookmark'}
           color={post.savedIn ? t.primary : t.text}
           onPress={toggleSave}
-          accessibilityLabel={post.savedIn ? 'Remove from saved' : 'Save'}
+          accessibilityLabel={post.savedIn ? `Saved in ${post.savedIn}` : 'Save'}
         />
       </View>
 
+      {saving && <SaveSheet post={post} onChange={onChange} onClose={() => setSaving(false)} />}
       <Sheet
         visible={menu}
         onClose={() => setMenu(false)}
         actions={[
-          { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark', onPress: toggleSave },
+          { label: post.savedIn ? `Saved in “${post.savedIn}”` : 'Save to a collection', icon: 'bookmark', onPress: toggleSave },
           { label: `View @${post.author.snapname}`, icon: 'user', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
           ...(post.title || post.body ? [{ label: 'Copy text', icon: 'copy' as const, onPress: () => copy([post.title, post.body].filter(Boolean).join('\n\n')) }] : []),
           ...(post.tags.some((x) => x.isMe) ? [{ label: 'Remove my tag', icon: 'tag' as const, onPress: removeMyTag }] : []),
@@ -399,6 +438,7 @@ function BarButton({
 }
 
 const styles = StyleSheet.create({
+  reshared: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingBottom: 2 },
   // Clear steps: person, words, picture, buttons.
   card: { marginBottom: 10, paddingHorizontal: Spacing.three, paddingTop: Spacing.three, paddingBottom: 12, gap: 14 },
   content: { gap: 10 },

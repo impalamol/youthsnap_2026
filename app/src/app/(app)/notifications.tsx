@@ -17,6 +17,7 @@ const MESSAGES: Record<string, string> = {
   photo_update: 'has a new photo',
   like: 'liked your post',
   mention: 'mentioned you',
+  reshare: 'reshared your post',
   comment_like: 'liked your comment',
   comment: 'commented on your post',
   reply: 'replied to your comment',

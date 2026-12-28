@@ -42,6 +42,7 @@ import { MagnifyingGlassIcon } from 'phosphor-react-native/src/icons/MagnifyingG
 import { MicrophoneIcon } from 'phosphor-react-native/src/icons/Microphone';
 import { MinusIcon } from 'phosphor-react-native/src/icons/Minus';
 import { PaperPlaneRightIcon } from 'phosphor-react-native/src/icons/PaperPlaneRight';
+import { RepeatIcon } from 'phosphor-react-native/src/icons/Repeat';
 import { PaperPlaneTiltIcon } from 'phosphor-react-native/src/icons/PaperPlaneTilt';
 import { PauseIcon } from 'phosphor-react-native/src/icons/Pause';
 import { PencilSimpleIcon } from 'phosphor-react-native/src/icons/PencilSimple';
@@ -126,6 +127,7 @@ const ICONS = {
   minus: MinusIcon,
   'paper-plane-right': PaperPlaneRightIcon,
   'paper-plane-tilt': PaperPlaneTiltIcon,
+  repeat: RepeatIcon,
   pause: PauseIcon,
   'pencil-simple': PencilSimpleIcon,
   play: PlayIcon,

@@ -126,6 +126,7 @@ interface BubbleProps {
   /** Only one voice message plays at a time, so the chat screen decides which. */
   active: boolean;
   onStart: () => void;
+  onLongPress?: () => void;
   onEnd: () => void;
 }
 
@@ -184,12 +185,13 @@ function ActiveVoice(props: BubbleProps) {
   );
 }
 
-function VoiceRow({ isMine, wide, playing, progress, shownMs, onPress }: BubbleProps & { playing: boolean; progress: number; shownMs: number; onPress: () => void }) {
+function VoiceRow({ isMine, wide, onLongPress, playing, progress, shownMs, onPress }: BubbleProps & { playing: boolean; progress: number; shownMs: number; onPress: () => void }) {
   const t = useTheme();
   const color = isMine ? t.primaryText : t.text;
   return (
     <Pressable
       onPress={onPress}
+      onLongPress={onLongPress}
       style={[styles.bubble, wide && { width: '100%', minHeight: 56 }, { backgroundColor: isMine ? t.primary : t.surfaceStrong }]}
       accessibilityRole="button"
       accessibilityLabel={`${playing ? 'Pause' : 'Play'} recording, ${clock(shownMs)}`}>

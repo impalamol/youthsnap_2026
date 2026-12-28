@@ -133,6 +133,10 @@ export interface Post {
   commentCount: number;
   /** Times it was sent in Telepathy. */
   shareCount: number;
+  reshareCount: number;
+  reshared: boolean;
+  /** Someone you follow who reshared it. */
+  resharedBy: { snapname: string; at: string } | null;
   likedByFollowing: string[];
   savedIn: string | null;
   controls: PostControls;
@@ -236,9 +240,15 @@ export interface Notification {
   detail: string | null;
 }
 
+export interface MessageReaction {
+  emoji: string;
+  isMine: boolean;
+}
+
 export interface ChatMessage {
   id: number;
-  kind: 'text' | 'photo' | 'post' | 'voice';
+  replyTo: { id: number; body: string; isMine: boolean } | null;
+  kind: 'text' | 'photo' | 'post' | 'voice' | 'unsent';
   body: string;
   mediaUrl: string | null;
   /** Voice messages only. */

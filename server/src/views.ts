@@ -272,6 +272,19 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fu
     viewerId,
   );
   const shares = count(`SELECT post_id, COUNT(*) n FROM messages WHERE post_id IN ${IDS} GROUP BY post_id`);
+  const reshares = group<{ post_id: number; n: number; mine: number }>(
+    db.prepare(`SELECT post_id, COUNT(*) n, MAX(user_id = ?2) mine FROM reshares WHERE post_id IN ${IDS} GROUP BY post_id`).all(ids, viewerId),
+  );
+  const resharedBy = group<{ post_id: number; snapname: string; at: string }>(
+    db
+      .prepare(
+        `SELECT x.post_id, u.snapname, x.created_at at FROM reshares x
+         JOIN follows f ON f.followee_id = x.user_id AND f.follower_id = ?2
+         JOIN users u ON u.id = x.user_id
+         WHERE x.post_id IN ${IDS} ORDER BY x.created_at DESC, x.rowid DESC`,
+      )
+      .all(ids, viewerId),
+  );
   const saved = group<{ post_id: number; category: string }>(
     db.prepare(`SELECT post_id, category FROM saved_posts WHERE post_id IN ${IDS} AND user_id = ?2`).all(ids, viewerId),
   );
@@ -329,6 +342,9 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fu
       mine: mine.get(p.id) ?? 0,
       comments: comments.get(p.id) ?? 0,
       shares: shares.get(p.id) ?? 0,
+      reshares: reshares.get(p.id)?.[0].n ?? 0,
+      reshared: !!reshares.get(p.id)?.[0].mine,
+      resharedBy: resharedBy.get(p.id)?.[0] ?? null,
       savedIn: saved.get(p.id)?.[0].category ?? null,
       likedByFollowing: (likedByFollowing.get(p.id) ?? []).map((r) => r.snapname),
       // Posts from before multi-photo support only have media_url.
@@ -357,6 +373,9 @@ interface PostExtras {
   mine: number;
   comments: number;
   shares: number;
+  reshares: number;
+  reshared: boolean;
+  resharedBy: { snapname: string; at: string } | null;
   savedIn: string | null;
   likedByFollowing: string[];
   photos: { url: string; aspect: number }[];
@@ -407,6 +426,10 @@ function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
     views: p.allow_views || isAuthor ? p.view_count : null,
     commentCount: x.comments,
     shareCount: x.shares,
+    reshareCount: x.reshares,
+    reshared: x.reshared,
+    /** Someone the viewer follows who reshared it. */
+    resharedBy: x.resharedBy && { snapname: x.resharedBy.snapname, at: x.resharedBy.at },
     likedByFollowing: x.likedByFollowing,
     savedIn: x.savedIn,
     controls: {

@@ -107,6 +107,7 @@ const editSchema = z.object({
 const MAX_PINNED = 3;
 const HISTORY_SIZE = 50;
 const MAX_MENTIONS = 20;
+const RESHARES_IN_FEED = 5;
 
 const commentSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -159,7 +160,25 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       req.query.scope === 'discover'
         ? '1'
         : '(p.author_id = ?1 OR p.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))';
-    res.json({ posts: loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before]) });
+    const posts = loadPosts(db, me(req), `${scope} AND p.id < ?2 AND ${CAN_SEE_POST}`, [before]);
+    if (req.query.scope !== 'discover' && !req.query.before) {
+      // Posts of other people that someone you follow reshared lately, placed by the time of the reshare. Not at the
+      // very end: the app asks for the next page with the id of the last post.
+      const reshared = loadPosts(
+        db,
+        me(req),
+        `p.author_id != ?1 AND p.author_id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1) AND ${CAN_SEE_POST}
+         AND p.id IN (SELECT x.post_id FROM reshares x JOIN follows f ON f.followee_id = x.user_id AND f.follower_id = ?1
+           WHERE x.created_at > datetime('now', '-3 days') ORDER BY x.created_at DESC LIMIT 30)`,
+        [],
+        RESHARES_IN_FEED,
+      );
+      for (const post of reshared) {
+        const at = posts.findIndex((p) => (p.resharedBy && p.author.snapname === post.author.snapname ? p.resharedBy.at : p.createdAt) <= post.resharedBy!.at);
+        posts.splice(at === -1 ? Math.max(0, posts.length - 1) : at, 0, post);
+      }
+    }
+    res.json({ posts });
   });
 
   /** Videos, newest first: reels by default, or ?format=two_minute for TwoMinuteStories. */
@@ -181,6 +200,11 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
   r.get('/archived', (req, res) => {
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
     res.json({ posts: loadPosts(db, me(req), 'p.author_id = ?1 AND p.archived_at IS NOT NULL AND p.id < ?2', [before], 30) });
+  });
+
+  r.get('/save-categories', (req, res) => {
+    const rows = db.prepare('SELECT category, COUNT(*) count FROM saved_posts WHERE user_id = ? GROUP BY category ORDER BY MAX(created_at) DESC').all(me(req));
+    res.json({ categories: rows });
   });
 
   r.get('/saved', (req, res) => {
@@ -497,6 +521,23 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
       db.prepare('INSERT OR IGNORE INTO post_viewers (post_id, viewer_id) VALUES (?, ?)').run(row.id, me(req));
     }
     res.status(204).end();
+  });
+
+  /** Shows the post to the people who follow you. Only posts everyone may see can be reshared. */
+  r.put('/:id/reshare', (req, res) => {
+    const row = getRow(req);
+    if (row.author_id === me(req)) throw new HttpError(400, 'This is your own post.');
+    if (!row.allow_share) throw new HttpError(400, 'Sharing is turned off for this post.');
+    if (getUser(row.author_id).is_private) throw new HttpError(400, 'Posts of private accounts can’t be reshared.');
+    const { changes } = db.prepare('INSERT OR IGNORE INTO reshares (user_id, post_id) VALUES (?, ?)').run(me(req), row.id);
+    if (changes) notify(db, row.author_id, me(req), 'reshare', row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
+  });
+
+  r.delete('/:id/reshare', (req, res) => {
+    const row = getRow(req);
+    db.prepare('DELETE FROM reshares WHERE user_id = ? AND post_id = ?').run(me(req), row.id);
+    res.json({ post: loadPost(db, me(req), row.id) });
   });
 
   r.put('/:id/save', (req, res) => {

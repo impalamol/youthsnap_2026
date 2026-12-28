@@ -129,6 +129,14 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS comments_post ON comments(post_id, id);
 
+CREATE TABLE IF NOT EXISTS reshares (
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id    INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (user_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS reshares_post ON reshares(post_id);
+
 CREATE TABLE IF NOT EXISTS comment_likes (
   comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
   user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -239,6 +247,13 @@ CREATE TABLE IF NOT EXISTS messages (
   created_at      TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS messages_conversation ON messages(conversation_id, id);
+
+CREATE TABLE IF NOT EXISTS message_reactions (
+  message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  emoji      TEXT NOT NULL,
+  PRIMARY KEY (message_id, user_id)
+);
 
 -- SnapStory: photo / video stories that disappear after 24 hours.
 -- Survey: a text post with format 'survey'. One vote per person.
@@ -452,6 +467,7 @@ function migrate(db: DB) {
     db.exec('ALTER TABLE messages ADD COLUMN post_id INTEGER REFERENCES posts(id) ON DELETE SET NULL');
   }
   if (!hasColumn('messages', 'duration_ms')) db.exec('ALTER TABLE messages ADD COLUMN duration_ms INTEGER'); // voice messages
+  if (!hasColumn('messages', 'reply_to')) db.exec('ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id) ON DELETE SET NULL');
   // Text and stickers placed on the story: a JSON list, see overlaySchema in routes/stories.ts.
   if (!hasColumn('stories', 'overlays')) db.exec("ALTER TABLE stories ADD COLUMN overlays TEXT NOT NULL DEFAULT '[]'");
   // Words the author doesn't want in comments on their posts (JSON list), and the comments they hide.

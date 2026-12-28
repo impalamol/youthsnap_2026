@@ -29,3 +29,71 @@ test('comments can be liked by those who can read them, and a post tells who lik
   await call('POST', `/users/${other.snapname}/block`, undefined, author.token);
   assert.equal(await likers(author.token), 1);
 });
+
+test('a reshared post reaches followers, unless its author is private or turned sharing off', async () => {
+  const [author, fan, friend] = [await register('Author'), await register('Fan'), await register('Friend')];
+  await call('POST', `/users/${fan.snapname}/follow`, undefined, friend.token);
+  const add = async (controls = {}) => (await call('POST', '/posts', { kind: 'text', body: 'Look', controls }, author.token)).body.post.id as number;
+  const [id, closed] = [await add(), await add({ share: false })];
+  const own = (await call('POST', '/posts', { kind: 'text', body: 'Mine' }, fan.token)).body.post.id;
+  const reshare = (postId: number, method = 'PUT', token = fan.token) => call(method, `/posts/${postId}/reshare`, undefined, token);
+  const feed = async () => (await call('GET', '/posts/feed', undefined, friend.token)).body.posts as { id: number; resharedBy: { snapname: string } | null }[];
+
+  assert.equal((await reshare(own)).status, 400);
+  assert.equal((await reshare(closed)).status, 400);
+  assert.deepEqual((await feed()).map((p) => p.id), [own]);
+  const { post } = (await reshare(id)).body;
+  assert.deepEqual([post.reshared, post.reshareCount], [true, 1]);
+  await reshare(id);
+  const seen = (await feed()).find((p) => p.id === id);
+  assert.equal(seen?.resharedBy?.snapname, fan.snapname);
+  const told = (await call('GET', '/notifications', undefined, author.token)).body.notifications.filter((n: { type: string }) => n.type === 'reshare');
+  assert.equal(told.length, 1);
+
+  await call('PATCH', '/users/me', { isPrivate: true }, author.token);
+  assert.deepEqual((await feed()).map((p) => p.id), [own]);
+  await call('PATCH', '/users/me', { isPrivate: false }, author.token);
+  assert.equal((await reshare(id, 'DELETE')).body.post.reshareCount, 0);
+  assert.deepEqual((await feed()).map((p) => p.id), [own]);
+});
+
+test('posts are saved in collections with your own names', async () => {
+  const a = await register('Asha');
+  const { post } = (await call('POST', '/posts', { kind: 'text', body: 'Recipe' }, a.token)).body;
+  const save = async (body: object) => (await call('PUT', `/posts/${post.id}/save`, body, a.token)).body.post.savedIn;
+  assert.equal(await save({}), 'Save for later');
+  assert.equal(await save({ category: 'Food' }), 'Food');
+  assert.deepEqual((await call('GET', '/posts/save-categories', undefined, a.token)).body.categories, [{ category: 'Food', count: 1 }]);
+});
+
+test('chat: reply to a message, react to it and unsend it', async () => {
+  const [a, b, c] = [await register('Asha'), await register('Bala'), await register('Chitra')];
+  await call('POST', `/users/${b.snapname}/follow`, undefined, a.token);
+  const chat = (await call('POST', `/messages/with/${b.snapname}`, {}, a.token)).body.conversation.id;
+  const send = async (body: object, token = a.token) => call('POST', `/messages/${chat}`, body, token);
+  const first = (await send({ body: 'Trek on Sunday?' })).body.message.id;
+  const answer = (await send({ body: 'Yes!', replyTo: first }, b.token)).body.message;
+  assert.deepEqual(answer.replyTo, { id: first, body: 'Trek on Sunday?', isMine: false });
+  assert.equal((await send({ body: 'x', replyTo: 9999 })).status, 400);
+
+  const react = (emoji: string | null, token = b.token) => call('PUT', `/messages/${chat}/${first}/reaction`, { emoji }, token);
+  assert.equal((await react('💩')).status, 400);
+  assert.equal((await react('❤️', c.token)).status, 404);
+  await react('😂');
+  assert.deepEqual((await react('❤️')).body.recent[0].reactions, [{ emoji: '❤️', isMine: true }]);
+  // A poll for newer messages still brings reactions to older ones.
+  const poll = async () => (await call('GET', `/messages/${chat}?after=${answer.id}`, undefined, a.token)).body;
+  assert.deepEqual((await poll()).recent[0], { id: first, unsent: false, reactions: [{ emoji: '❤️', isMine: false }] });
+  assert.deepEqual((await react(null)).body.recent[0].reactions, []);
+
+  assert.equal((await call('DELETE', `/messages/${chat}/${first}`, undefined, b.token)).status, 403);
+  assert.equal((await call('DELETE', `/messages/${chat}/${first}`, undefined, a.token)).status, 200);
+  const left = (await call('GET', `/messages/${chat}`, undefined, b.token)).body;
+  assert.deepEqual([left.messages[0].kind, left.messages[0].body, left.recent[0].unsent], ['unsent', '', true]);
+  assert.equal(left.messages[1].replyTo.body, 'Message unsent');
+  assert.equal((await react('❤️')).status, 404);
+  // The newest one as well: the other phone hears of it, and the next message gets a new number.
+  await call('DELETE', `/messages/${chat}/${answer.id}`, undefined, b.token);
+  assert.equal((await poll()).recent[1].unsent, true);
+  assert.equal((await send({ body: 'Hi' })).body.message.id > answer.id, true);
+});

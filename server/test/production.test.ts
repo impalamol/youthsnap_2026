@@ -40,7 +40,7 @@ test('a page of posts matches the posts loaded one by one, in a fixed number of 
   db.prepare = ((sql: string) => (queries++, prepare(sql))) as typeof db.prepare;
   await feed(a);
   db.prepare = prepare;
-  assert.equal(queries <= 15, true, `${queries} queries`);
+  assert.equal(queries <= 17, true, `${queries} queries`);
 });
 
 test('sessions end after 90 days without use, or after a year', async () => {

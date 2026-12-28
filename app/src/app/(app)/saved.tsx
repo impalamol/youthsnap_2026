@@ -12,15 +12,16 @@ export default function SavedScreen() {
   const [categories, setCategories] = useState<{ category: string; count: number }[]>([]);
   const feed = usePosts(category ? `/posts/saved?category=${encodeURIComponent(category)}` : '/posts/saved');
 
+  // Again after every change, so a new collection shows up at once.
   useEffect(() => {
-    get<{ categories: { category: string; count: number }[] }>('/posts/saved').then((r) => setCategories(r.categories)).catch(() => {});
-  }, []);
+    get<{ categories: { category: string; count: number }[] }>('/posts/save-categories').then((r) => setCategories(r.categories)).catch(() => {});
+  }, [feed.posts]);
 
   return (
     <PostList
       feed={feed}
       header={
-        categories.length > 1 ? (
+        categories.length > 0 ? (
           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
             <View style={{ flexDirection: 'row', gap: Spacing.two, padding: Spacing.three }}>
               <Chip label="All" selected={!category} onPress={() => setCategory(null)} />
@@ -31,7 +32,7 @@ export default function SavedScreen() {
           </ScrollView>
         ) : undefined
       }
-      empty={<EmptyState icon="bookmark" title="Nothing saved yet" message="Tap the bookmark on any post to save it for later." />}
+      empty={<EmptyState icon="bookmark" title="Nothing saved yet" message="Tap the bookmark on any post, then choose a collection or make a new one." />}
     />
   );
 }
