@@ -159,6 +159,8 @@ export interface Comment {
   createdAt: string;
   author: Author;
   isMine: boolean;
+  likes: number;
+  liked: boolean;
 }
 
 export interface Discussion {

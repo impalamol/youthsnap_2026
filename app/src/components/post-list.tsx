@@ -1,4 +1,4 @@
-import { Link } from 'expo-router';
+import { Link, useScrollToTop } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
@@ -41,6 +41,7 @@ export function PostList({
 }) {
   const t = useTheme();
   const list = useRef<FlatList<Row>>(null);
+  useScrollToTop(list); // tapping the open tab again
   const firstVisible = useRef(0);
   const focused = useIsFocused();
   const seen = useRef<number[]>([]);

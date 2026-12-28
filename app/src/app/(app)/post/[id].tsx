@@ -11,6 +11,7 @@ import { AppText, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/compo
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { api, get, post as apiPost } from '@/lib/api';
 import { displayName, timeAgo } from '@/lib/format';
+import { copy, tick } from '@/lib/touch';
 import type { Comment, Post } from '@/lib/types';
 
 export default function PostScreen() {
@@ -72,6 +73,18 @@ export default function PostScreen() {
     await loadComments();
   };
 
+  const like = async (c: Comment) => {
+    tick();
+    const show = (liked: boolean) =>
+      setComments((all) => all.map((x) => (x.id === c.id && x.liked !== liked ? { ...x, liked, likes: x.likes + (liked ? 1 : -1) } : x)));
+    show(!c.liked);
+    try {
+      await api(c.liked ? 'DELETE' : 'PUT', `/posts/${id}/comments/${c.id}/like`);
+    } catch {
+      show(c.liked);
+    }
+  };
+
   const topLevel = comments.filter((c) => !c.parentId);
   const repliesOf = (cid: number) => comments.filter((c) => c.parentId === cid);
   const answerInVerse = post.format === 'poem' && !replyTo;
@@ -89,10 +102,10 @@ export default function PostScreen() {
               {post.controls.comments && topLevel.length === 0 && <AppText color="textSecondary">{post.format === 'poem' ? 'No answers yet. Write yours in poetry 🪶' : 'No comments yet. Say something nice 💬'}</AppText>}
               {topLevel.map((c) => (
                 <View key={c.id} style={{ gap: Spacing.two }}>
-                  <CommentItem comment={c} postAuthor={post.isAuthor} onReply={() => setReplyTo(c)} onDelete={() => remove(c)} />
+                  <CommentItem comment={c} postAuthor={post.isAuthor} onReply={() => setReplyTo(c)} onDelete={() => remove(c)} onLike={() => like(c)} />
                   {repliesOf(c.id).map((r) => (
                     <View key={r.id} style={{ marginLeft: Spacing.five }}>
-                      <CommentItem comment={r} postAuthor={post.isAuthor} onDelete={() => remove(r)} />
+                      <CommentItem comment={r} postAuthor={post.isAuthor} onDelete={() => remove(r)} onLike={() => like(r)} />
                     </View>
                   ))}
                 </View>
@@ -144,11 +157,13 @@ function CommentItem({
   postAuthor,
   onReply,
   onDelete,
+  onLike,
 }: {
   comment: Comment;
   postAuthor: boolean;
   onReply?: () => void;
   onDelete: () => void;
+  onLike: () => void;
 }) {
   const t = useTheme();
   const [shown, setShown] = useState(!comment.hidden);
@@ -162,8 +177,25 @@ function CommentItem({
     );
   }
   return (
-    <View style={[styles.comment, { backgroundColor: comment.isPrivate ? t.surfaceStrong : t.surface }]}>
-      <AuthorLine author={comment.author} />
+    <Pressable
+      onLongPress={() => copy(comment.body)}
+      accessible={false}
+      style={[styles.comment, { backgroundColor: comment.isPrivate ? t.surfaceStrong : t.surface }]}>
+      <AuthorLine
+        author={comment.author}
+        right={
+          <Pressable
+            onPress={onLike}
+            hitSlop={10}
+            style={styles.like}
+            accessibilityRole="button"
+            accessibilityState={{ selected: comment.liked }}
+            accessibilityLabel={`${comment.liked ? 'Unlike' : 'Like'} comment, ${comment.likes} ${comment.likes === 1 ? 'like' : 'likes'}`}>
+            <Icon name={comment.liked ? 'heart-fill' : 'heart'} size={16} color={comment.liked ? t.primary : t.textSecondary} />
+            {comment.likes > 0 && <AppText variant="caption">{comment.likes}</AppText>}
+          </Pressable>
+        }
+      />
       <RichText text={comment.body} />
       <View style={styles.commentMeta}>
         <AppText variant="caption">{timeAgo(comment.createdAt)}</AppText>
@@ -184,12 +216,13 @@ function CommentItem({
           </Pressable>
         )}
       </View>
-    </View>
+    </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   comment: { borderRadius: Radius.md, padding: Spacing.three, gap: Spacing.two },
+  like: { flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 24, justifyContent: 'flex-end' },
   commentMeta: { flexDirection: 'row', gap: Spacing.three, alignItems: 'center' },
   composer: { borderTopWidth: StyleSheet.hairlineWidth, padding: Spacing.three, gap: Spacing.two },
   replying: { flexDirection: 'row', alignItems: 'center' },

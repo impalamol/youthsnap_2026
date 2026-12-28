@@ -10,6 +10,7 @@ import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
 import { FollowButton, PersonName } from '@/components/person-name';
 import { SurveyBox } from '@/components/survey';
+import { copy, tick } from '@/lib/touch';
 import { AudioCard } from '@/components/voice-message';
 import { AppText, Avatar } from '@/components/ui';
 import { LogoColors, Radius, Spacing, useTheme } from '@/constants/theme';
@@ -83,6 +84,9 @@ export function AuthorLine({
   );
 }
 
+/** About how many lines a text takes on a phone; exact enough to know whether it needs a "more". */
+const linesOf = (text: string) => text.split('\n').reduce((n, line) => n + Math.max(1, Math.ceil(line.length / 44)), 0);
+
 export function PostCard({
   post,
   onChange,
@@ -96,9 +100,13 @@ export function PostCard({
 }) {
   const t = useTheme();
   const [menu, setMenu] = useState(false);
+  const [expanded, setExpanded] = useState(false);
+  const maxLines = post.format === 'poem' ? 12 : post.format === 'blog' ? 6 : 3;
+  const clipped = !detail && !expanded && linesOf(post.body) > maxLines;
   const [reported, setReported] = useState(false);
 
   const react = async (value: -1 | 0 | 1) => {
+    tick();
     const next = post.myReaction === value ? 0 : value;
     // Optimistic update so the heart responds instantly on slow networks.
     const likes = post.likes + (next === 1 ? 1 : 0) - (post.myReaction === 1 ? 1 : 0);
@@ -111,6 +119,8 @@ export function PostCard({
       onChange(post);
     }
   };
+
+  const openLikes = () => router.push({ pathname: '/likes/[id]', params: { id: post.id } });
 
   const toggleSave = async () => {
     const res = await api<{ post: Post }>(post.savedIn ? 'DELETE' : 'PUT', `/posts/${post.id}/save`, post.savedIn ? undefined : {});
@@ -196,10 +206,15 @@ export function PostCard({
         {post.body ? (
           <RichText
             text={post.body}
-            numberOfLines={detail ? undefined : post.format === 'poem' ? 12 : 6}
+            numberOfLines={clipped ? maxLines : undefined}
             style={post.format === 'poem' ? [styles.poem, { borderLeftColor: t.primary }] : detail && post.format === 'blog' ? styles.article : undefined}
           />
         ) : null}
+        {clipped && post.format !== 'blog' && (
+          <Pressable onPress={() => setExpanded(true)} hitSlop={8} accessibilityRole="button" style={{ alignSelf: 'flex-start' }}>
+            <AppText variant="small" color="textSecondary">more</AppText>
+          </Pressable>
+        )}
         {post.format === 'audio' && post.mediaUrl && <AudioCard url={post.mediaUrl} durationMs={post.durationMs ?? 1} />}
         {post.survey && <SurveyBox postId={post.id} survey={post.survey} onChange={onChange} />}
         {post.format === 'blog' && !detail && (
@@ -250,8 +265,13 @@ export function PostCard({
         )}
       </Pressable>
 
+      {post.likedByFollowing.length === 0 && detail && post.likes > 0 && (
+        <AppText variant="caption" onPress={openLikes} accessibilityRole="link">
+          See who liked this
+        </AppText>
+      )}
       {post.likedByFollowing.length > 0 && (
-        <AppText variant="caption">
+        <AppText variant="caption" onPress={openLikes} accessibilityRole="link">
           Liked by <AppText variant="caption" color="text" style={{ fontWeight: '700' }}>@{post.likedByFollowing[0]}</AppText>
           {post.likes > 1 ? ` and ${compact(post.likes - 1)} ${post.likes === 2 ? 'other' : 'others'}` : ''}
         </AppText>
@@ -299,6 +319,7 @@ export function PostCard({
         actions={[
           { label: post.savedIn ? `Saved in “${post.savedIn}” — remove` : 'Save for later', icon: 'bookmark', onPress: toggleSave },
           { label: `View @${post.author.snapname}`, icon: 'user', onPress: () => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } }) },
+          ...(post.title || post.body ? [{ label: 'Copy text', icon: 'copy' as const, onPress: () => copy([post.title, post.body].filter(Boolean).join('\n\n')) }] : []),
           ...(post.tags.some((x) => x.isMe) ? [{ label: 'Remove my tag', icon: 'tag' as const, onPress: removeMyTag }] : []),
           ...(post.isAuthor
             ? [

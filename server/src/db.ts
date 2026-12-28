@@ -129,6 +129,12 @@ CREATE TABLE IF NOT EXISTS comments (
 );
 CREATE INDEX IF NOT EXISTS comments_post ON comments(post_id, id);
 
+CREATE TABLE IF NOT EXISTS comment_likes (
+  comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (comment_id, user_id)
+);
+
 CREATE TABLE IF NOT EXISTS saved_posts (
   user_id  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   post_id  INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,

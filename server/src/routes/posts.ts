@@ -499,13 +499,15 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const row = getRow(req);
     const comments = db
       .prepare(
-        `SELECT c.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status
+        `SELECT c.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status,
+           (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) likes,
+           EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?2) liked
          FROM comments c JOIN users u ON u.id = c.author_id
          WHERE c.post_id = ?1 AND ${PRIVATE_COMMENT_FILTER}
            AND c.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
          ORDER BY c.id`,
       )
-      .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; hidden: number; author_id: number; created_at: string })[];
+      .all(row.id, me(req)) as unknown as (UserRow & { id: number; parent_id: number | null; body: string; is_private: number; hidden: number; author_id: number; created_at: string; likes: number; liked: number })[];
     res.json({
       comments: comments.map((c) => ({
         id: c.id,
@@ -517,6 +519,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
         createdAt: c.created_at,
         author: authorView(c),
         isMine: c.author_id === me(req),
+        likes: c.likes,
+        liked: !!c.liked,
       })),
     });
   });
@@ -549,6 +553,37 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     if (!hidden) notify(db, row.author_id, me(req), 'comment', row.id);
     if (!hidden && parentAuthor && parentAuthor !== row.author_id) notify(db, parentAuthor, me(req), 'reply', row.id);
     res.status(201).json({ id: Number(lastInsertRowid) });
+  });
+
+  r.put('/:id/comments/:commentId/like', (req, res) => {
+    const row = getRow(req);
+    // Private comments can only be liked by those who can read them.
+    const comment = db
+      .prepare(`SELECT c.id, c.author_id FROM comments c WHERE c.post_id = ?1 AND c.id = ?3 AND ${PRIVATE_COMMENT_FILTER}`)
+      .get(row.id, me(req), Number(req.params.commentId)) as { id: number; author_id: number } | undefined;
+    if (!comment) throw new HttpError(404, 'Comment not found.');
+    const { changes } = db.prepare('INSERT OR IGNORE INTO comment_likes (comment_id, user_id) VALUES (?, ?)').run(comment.id, me(req));
+    if (changes) notify(db, comment.author_id, me(req), 'comment_like', row.id);
+    res.status(204).end();
+  });
+
+  r.delete('/:id/comments/:commentId/like', (req, res) => {
+    db.prepare('DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?').run(Number(req.params.commentId), me(req));
+    res.status(204).end();
+  });
+
+  /** Who liked a post, newest first. */
+  r.get('/:id/likes', (req, res) => {
+    const row = getRow(req);
+    const users = db
+      .prepare(
+        `SELECT u.* FROM post_reactions x JOIN users u ON u.id = x.user_id
+         WHERE x.post_id = ?1 AND x.value = 1
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
+         ORDER BY x.created_at DESC, x.rowid DESC LIMIT 200`,
+      )
+      .all(row.id, me(req)) as unknown as UserRow[];
+    res.json({ users: users.map(authorView) });
   });
 
   r.delete('/:id/comments/:commentId', (req, res) => {

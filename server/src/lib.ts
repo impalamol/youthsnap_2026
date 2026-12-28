@@ -205,7 +205,7 @@ export function snapnameSuggestions(db: DB, first: string, last: string, count =
 
 /** Notifications people can turn off. Requests, logins, reminders and awards always arrive. */
 export const NOTIFICATION_GROUPS = {
-  likes: ['like', 'story_like'],
+  likes: ['like', 'comment_like', 'story_like'],
   comments: ['comment', 'reply', 'story_reply', 'discussion_reply'],
   follows: ['follow', 'follow_accepted'],
   tags: ['tag'],
