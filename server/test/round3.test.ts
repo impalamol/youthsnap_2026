@@ -28,7 +28,7 @@ test('files are deleted when nothing uses them any more, and only then', async (
   const chat = (await call('POST', `/messages/with/${b.snapname}`, {}, a.token)).body.conversation.id as number;
   const sent = await call('POST', `/messages/${chat}`, { mediaUrl: '/uploads/chat.jpg' }, a.token);
   assert.equal(sent.status, 201, JSON.stringify(sent.body));
-  noteUpload(db, '/uploads/draft.jpg');
+  noteUpload(db, '/uploads/draft.jpg', (db.prepare('SELECT id FROM users WHERE snapname = ?').get(a.snapname) as { id: number }).id);
   await clean();
   assert.equal(left().length, 7);
 

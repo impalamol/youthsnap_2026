@@ -26,7 +26,7 @@ test('every column with a file link is known to the clean-up', () => {
   const files = columns.filter((c) => /(url|media|photo|cutout|banner|cover|file|image|avatar)/.test(c.split('.')[1]));
   const known = UPLOAD_COLUMNS.map(([table, column]) => `${table}.${column}`);
   // Not files of ours: links people wrote, kinds, shapes, and the picture a cutout was made of (it is somebody's avatar).
-  const others = ['posts.link_url', 'posts.media_aspect', 'stories.media_type', 'challenges.media_type', 'famebox.cutout_from', 'users.cover_urls', 'old_files.url'];
+  const others = ['posts.link_url', 'posts.media_aspect', 'stories.media_type', 'challenges.media_type', 'famebox.cutout_from', 'users.cover_urls', 'old_files.url', 'upload_owners.url'];
   assert.deepEqual(files.filter((c) => !known.includes(c as never) && !others.includes(c)), []);
 });
 

@@ -137,7 +137,7 @@ export default function SignupScreen() {
         onChangeText={(v) => set('snapname')(v.toLowerCase().replace(/\s/g, ''))}
         autoCapitalize="none"
         placeholder="your.snapname"
-        error={snapAvailable === false ? 'Not available — try another.' : null}
+        error={/^[\d._]{3,}$/.test(snapname) ? 'Use at least one letter.' : snapAvailable === false ? 'Not available — try another.' : null}
         hint={
           <View style={{ gap: Spacing.two }}>
             <AppText variant="caption">

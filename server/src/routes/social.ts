@@ -334,7 +334,7 @@ export function uploadRoutes(db: DB, uploadDir: string) {
       await unlink(req.file.path).catch(() => {});
       throw new HttpError(400, 'That file looks damaged. Try another one.');
     }
-    noteUpload(db, `/uploads/${req.file.filename}`);
+    noteUpload(db, `/uploads/${req.file.filename}`, me(req));
     res.status(201).json({ url: `/uploads/${req.file.filename}`, type: req.file.mimetype });
   });
   return r;

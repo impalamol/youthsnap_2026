@@ -97,6 +97,8 @@ export function runContests(db: DB, now = Date.now()) {
   const over = db.prepare('SELECT id FROM contests WHERE closed = 0 AND ends_at <= ?').all(sqlTime(now)) as { id: number }[];
   for (const { id } of over) {
     tx(db, () => {
+      // Accounts that were suspended don't decide who wins.
+      db.prepare("DELETE FROM contest_votes WHERE contest_id = ? AND voter_id IN (SELECT id FROM users WHERE suspended_until > datetime('now'))").run(id);
       for (const category of CATEGORIES) {
         // The most votes win; with the same number, whoever was followed more when it began.
         const winner = db

@@ -1,6 +1,8 @@
 import { rm } from 'node:fs/promises';
 import { basename, join } from 'node:path';
+import type { NextFunction, Request, Response } from 'express';
 import type { DB } from './db.ts';
+import { HttpError, UPLOAD_PATH } from './lib.ts';
 
 /** Every column that holds an uploaded file: table, column, and the owner's id column (or a way to reach it). */
 export const UPLOAD_COLUMNS = [
@@ -28,6 +30,9 @@ const DELETED = "'+5 minutes'";
  */
 export function watchFiles(db: DB) {
   db.exec('CREATE TABLE IF NOT EXISTS old_files (url TEXT PRIMARY KEY, due TEXT NOT NULL) WITHOUT ROWID');
+  // Files from before this table have no owner here and are left alone.
+  db.exec('CREATE TABLE IF NOT EXISTS upload_owners (url TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE) WITHOUT ROWID');
+  db.exec('CREATE INDEX IF NOT EXISTS upload_owners_user ON upload_owners(user_id)');
   const note = `INSERT INTO old_files (url, due) SELECT value, datetime('now', ${DELETED})`;
   const upsert = 'ON CONFLICT DO UPDATE SET due = excluded.due';
   for (const [table, column] of UPLOAD_COLUMNS) {
@@ -42,7 +47,25 @@ export function watchFiles(db: DB) {
 }
 
 /** A new upload belongs to nothing yet. */
-export const noteUpload = (db: DB, url: string) => db.prepare(`INSERT OR IGNORE INTO old_files (url, due) VALUES (?, datetime('now', ${UNUSED}))`).run(url);
+export function noteUpload(db: DB, url: string, userId: number) {
+  db.prepare(`INSERT OR IGNORE INTO old_files (url, due) VALUES (?, datetime('now', ${UNUSED}))`).run(url);
+  db.prepare('INSERT OR IGNORE INTO upload_owners (url, user_id) VALUES (?, ?)').run(url, userId);
+}
+
+const filesIn = (value: unknown): string[] =>
+  typeof value === 'string' ? (UPLOAD_PATH.test(value) ? [value] : []) : value && typeof value === 'object' ? Object.values(value).flatMap(filesIn) : [];
+
+/**
+ * Being shown a photo doesn't make it yours: nobody can put somebody else's file into their own post or message, where
+ * it would stay after the owner deletes it. Admins change banners that another admin uploaded.
+ */
+export function ownFilesOnly(db: DB) {
+  const foreign = db.prepare('SELECT 1 FROM upload_owners WHERE url = ?1 AND user_id != ?2 AND NOT EXISTS (SELECT 1 FROM users WHERE id = ?2 AND is_admin = 1)');
+  return (req: Request, _res: Response, next: NextFunction) => {
+    if (req.userId && filesIn(req.body).some((url) => foreign.get(url, req.userId!))) throw new HttpError(403, 'You can only use photos and videos you uploaded yourself.');
+    next();
+  };
+}
 
 /** Someone else's post can point at the same file. */
 export const isUsed = (db: DB, url: string) =>
@@ -53,7 +76,10 @@ export const isUsed = (db: DB, url: string) =>
 export async function removeOldFiles(db: DB, uploadDir: string) {
   const due = db.prepare("SELECT url FROM old_files WHERE due <= datetime('now') LIMIT 500").all() as { url: string }[];
   for (const { url } of due) {
-    if (FILE.test(url) && !isUsed(db, url)) await rm(join(uploadDir, basename(url)), { force: true });
+    if (FILE.test(url) && !isUsed(db, url)) {
+      await rm(join(uploadDir, basename(url)), { force: true });
+      db.prepare('DELETE FROM upload_owners WHERE url = ?').run(url);
+    }
     db.prepare('DELETE FROM old_files WHERE url = ?').run(url);
   }
 }

@@ -209,7 +209,8 @@ export function containsWord(text: string, words: string[]): boolean {
   return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])(?:${escaped.join('|')})(?![\\p{L}\\p{M}\\p{N}])`, 'iu').test(text.normalize('NFC'));
 }
 
-export const SNAPNAME_PATTERN = /^[a-z0-9._]{3,30}$/;
+/** With a letter: a name of digits only could be somebody else's mobile number, and people log in with both. */
+export const SNAPNAME_PATTERN = /^(?=.*[a-z])[a-z0-9._]{3,30}$/;
 
 export function snapnameSuggestions(db: DB, first: string, last: string, count = 4): string[] {
   const clean = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');

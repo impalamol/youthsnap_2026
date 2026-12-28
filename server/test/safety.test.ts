@@ -71,6 +71,9 @@ test('deleting an account needs the password and removes its content and files, 
   const photo = (u: User, url: string) => call('POST', '/posts', { kind: 'photo', photos: [{ url, aspect: 1 }] }, u.token);
   const postId = (await photo(a, own)).body.post.id;
   await photo(a, shared);
+  assert.equal((await photo(b, shared)).status, 403);
+  // Before uploads had an owner, two people could use one file.
+  db.prepare('DELETE FROM upload_owners WHERE url = ?').run(shared);
   const theirs = (await photo(b, shared)).body.post.id;
   await call('POST', `/posts/${theirs}/comments`, { body: 'hi' }, a.token);
   const chat = (await call('POST', `/messages/with/${b.snapname}`, {}, a.token)).body.conversation.id;

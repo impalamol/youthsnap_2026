@@ -49,7 +49,7 @@ const signupSchema = z.object({
   lastName: z.string().trim().min(1).max(40),
   email: z.email(),
   mobile,
-  snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores'),
+  snapname: z.string().trim().toLowerCase().regex(SNAPNAME_PATTERN, '3–30 letters, numbers, dots or underscores, with at least one letter'),
   password,
   dob: z.iso.date(),
   gender: z.enum(['female', 'male']).optional(),
@@ -84,7 +84,7 @@ export function authRoutes(db: DB, opts: AuthOptions) {
 
   const findByIdentifier = (identifier: string) =>
     db
-      .prepare('SELECT * FROM users WHERE email = ?1 OR mobile = ?2 OR snapname = ?1')
+      .prepare('SELECT * FROM users WHERE email = ?1 OR mobile = ?2 OR snapname = ?1 ORDER BY mobile = ?2 DESC')
       .get(identifier.trim(), mobileNumber(identifier)) as UserRow | undefined;
 
   const sendCode = (user: UserRow, purpose: 'verify' | 'reset') => {
@@ -258,6 +258,9 @@ export function authRoutes(db: DB, opts: AuthOptions) {
     }
     db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), user.id);
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id); // sign out other devices
+    // Strangers guessing the old password must not keep the owner out.
+    limits.loginAnywhere.clear(String(user.id));
+    limits.loginHere.clear(`${user.id}|${network(req)}`);
     res.json({ ok: true });
   });
 

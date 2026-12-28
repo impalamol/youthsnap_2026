@@ -8,6 +8,7 @@ import { HttpError, authenticate, consoleOtpSender, type OtpSender } from './lib
 import { fetchLinkPreview, type LinkPreviewer } from './link-preview.ts';
 import { writeLimits } from './limits.ts';
 import { evidenceDir } from './evidence.ts';
+import { ownFilesOnly } from './old-files.ts';
 import { mediaLinks } from './media-links.ts';
 import { smallPhotos } from './small-photos.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -69,6 +70,7 @@ export function createApp(db: DB, opts: AppOptions) {
   app.get('/uploads/:name', (_req, res) => void res.status(404).json({ error: 'Not found.' }));
   app.use(authenticate(db));
   app.use(writeLimits());
+  app.use(ownFilesOnly(db));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
   app.use('/auth', authRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
