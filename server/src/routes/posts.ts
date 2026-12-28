@@ -70,6 +70,7 @@ const editSchema = z.object({
 });
 
 const MAX_PINNED = 3;
+const HISTORY_SIZE = 50;
 
 const commentSchema = z.object({
   body: z.string().trim().min(1).max(1000),
@@ -215,6 +216,21 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     res.status(201).json({ post: loadPost(db, me(req), id) });
   });
 
+  /** The viewer's last viewed posts, newest first. One page only. */
+  r.get('/history', (req, res) => {
+    if (req.query.before) return void res.json({ posts: [] });
+    const order = (
+      db.prepare('SELECT post_id FROM post_history WHERE user_id = ? ORDER BY viewed_at DESC').all(me(req)) as { post_id: number }[]
+    ).map((x) => x.post_id);
+    const posts = loadPosts(db, me(req), `p.id IN (SELECT post_id FROM post_history WHERE user_id = ?1) AND ${CAN_OPEN_POST}`, [], HISTORY_SIZE);
+    res.json({ posts: posts.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id)) });
+  });
+
+  r.delete('/history', (req, res) => {
+    db.prepare('DELETE FROM post_history WHERE user_id = ?').run(me(req));
+    res.status(204).end();
+  });
+
   r.get('/:id', (req, res) => res.json({ post: loadPost(db, me(req), getRow(req).id) }));
 
   r.patch('/:id/controls', (req, res) => {
@@ -336,8 +352,30 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     res.json({ post: loadPost(db, me(req), row.id) });
   });
 
+  /** Adds to the viewer's own "Last viewed" list, which keeps the newest 50. */
+  const remember = (userId: number, postIds: number[]) => {
+    const add = db.prepare(
+      `INSERT INTO post_history (user_id, post_id, viewed_at) SELECT ?1, p.id, ?3 FROM posts p WHERE p.id = ?2 AND ${CAN_OPEN_POST}
+       ON CONFLICT (user_id, post_id) DO UPDATE SET viewed_at = excluded.viewed_at`,
+    );
+    const now = Date.now();
+    postIds.forEach((id, i) => add.run(userId, id, now + i)); // later in the list = seen later
+    db.prepare(
+      `DELETE FROM post_history WHERE user_id = ?1
+         AND post_id NOT IN (SELECT post_id FROM post_history WHERE user_id = ?1 ORDER BY viewed_at DESC LIMIT ${HISTORY_SIZE})`,
+    ).run(userId);
+  };
+
+  /** Posts that were on screen in a feed, in the order they were seen. */
+  r.post('/history', (req, res) => {
+    const { ids } = z.object({ ids: z.array(z.number().int()).max(50) }).parse(req.body);
+    tx(db, () => remember(me(req), ids));
+    res.status(204).end();
+  });
+
   r.post('/:id/view', (req, res) => {
     const row = getRow(req);
+    remember(me(req), [row.id]);
     if (row.author_id !== me(req)) db.prepare('UPDATE posts SET view_count = view_count + 1 WHERE id = ?').run(row.id);
     res.status(204).end();
   });

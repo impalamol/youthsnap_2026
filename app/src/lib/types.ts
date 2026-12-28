@@ -124,6 +124,10 @@ export interface Discussion {
   topic: string;
   description: string;
   category: string;
+  /** e.g. "Maharashtra" for the Region category. */
+  categoryDetail: string;
+  ageGroup: 'all' | '13-17' | '18-25' | '26+';
+  invited: number;
   visibility: 'public' | 'followers';
   ended: boolean;
   createdAt: string;

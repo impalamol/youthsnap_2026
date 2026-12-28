@@ -15,6 +15,7 @@ const MESSAGES: Record<string, string> = {
   like: 'liked your post',
   comment: 'commented on your post',
   reply: 'replied to your comment',
+  discussion_invite: 'invited you to a discussion',
   discussion_reply: 'replied in your discussion',
   tag: 'tagged you in a post',
   challenge: 'challenged you! 🏆 Will you accept?',
@@ -37,7 +38,7 @@ export default function NotificationsScreen() {
   const open = (n: Notification) => {
     if (n.type === 'follow_request') router.push('/follow-requests');
     else if (n.type === 'follow' || !n.entityId) router.push({ pathname: '/user/[snapname]', params: { snapname: n.actor.snapname } });
-    else if (n.type === 'discussion_reply') router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
+    else if (n.type.startsWith('discussion')) router.push({ pathname: '/discussion/[id]', params: { id: n.entityId } });
     else if (n.type.startsWith('challenge')) router.push({ pathname: '/challenge/[id]', params: { id: n.entityId } });
     else router.push({ pathname: '/post/[id]', params: { id: n.entityId } });
   };

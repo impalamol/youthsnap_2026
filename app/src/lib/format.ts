@@ -77,3 +77,14 @@ export function passwordStrength(pw: string): { score: 0 | 1 | 2 | 3 | 4; label:
   const labels = ['Too weak', 'Weak', 'Okay', 'Strong', 'Very strong'];
   return { score: score as 0 | 1 | 2 | 3 | 4, label: labels[score] };
 }
+
+export type AgeGroup = '13-17' | '18-25' | '26+';
+
+/** The viewer's own age group, from their "YYYY-MM-DD" birth date. The server has the final say. */
+export function ageGroupOf(dob: string): AgeGroup {
+  const [y, m, d] = dob.split('-').map(Number);
+  const now = new Date();
+  const hadBirthday = now.getMonth() + 1 > m || (now.getMonth() + 1 === m && now.getDate() >= d);
+  const age = now.getFullYear() - y - (hadBirthday ? 0 : 1);
+  return age < 18 ? '13-17' : age <= 25 ? '18-25' : '26+';
+}

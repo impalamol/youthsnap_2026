@@ -12,6 +12,7 @@ export default function AppLayout() {
         <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
         <Stack.Screen name="user/[snapname]" options={{ title: '' }} />
         <Stack.Screen name="edit-post/[id]" options={{ title: 'Edit post' }} />
+        <Stack.Screen name="history" options={{ title: 'Last viewed' }} />
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="share/[id]" options={{ title: 'Share' }} />
         <Stack.Screen name="highlight-edit" options={{ title: 'Highlight' }} />

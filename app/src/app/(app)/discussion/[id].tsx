@@ -6,11 +6,12 @@ import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native
 import { KeyboardScreen } from '@/components/keyboard-screen';
 import { AuthorLine } from '@/components/post-card';
 import { ReportLink } from '@/components/report-link';
+import { TagPicker } from '@/components/tag-picker';
 import { AppText, Button, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
 import { useMe } from '@/lib/session';
-import type { Discussion, DiscussionReply } from '@/lib/types';
+import type { Author, Discussion, DiscussionReply } from '@/lib/types';
 
 export default function DiscussionScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -22,6 +23,7 @@ export default function DiscussionScreen() {
   const [text, setText] = useState('');
   const [stance, setStance] = useState<'with' | 'against' | null>(null);
   const [sending, setSending] = useState(false);
+  const [inviting, setInviting] = useState(false);
 
   const load = useCallback(
     () =>
@@ -54,6 +56,18 @@ export default function DiscussionScreen() {
     }
   };
 
+  const invite = async (people: Author[]) => {
+    setInviting(false);
+    if (people.length === 0) return;
+    setError(null);
+    try {
+      const res = await post<{ discussion: Discussion }>(`/discussions/${id}/invites`, { invite: people.map((u) => u.snapname) });
+      setData((cur) => cur && { ...cur, discussion: res.discussion });
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not invite.');
+    }
+  };
+
   const vote = async (r: DiscussionReply) => {
     const res = await post<{ voted: boolean }>(`/discussions/${id}/replies/${r.id}/vote`);
     setData((cur) =>
@@ -70,6 +84,7 @@ export default function DiscussionScreen() {
           <Column style={{ padding: Spacing.three, gap: Spacing.three }}>
             <AppText variant="caption" color="primary" style={{ fontWeight: '800' }}>
               {isDebate ? '⚖️ DEBATE' : '💬 DISCUSSION'} · {d.category}
+              {d.ageGroup !== 'all' ? `: ${d.ageGroup}` : d.categoryDetail ? `: ${d.categoryDetail}` : ''}
             </AppText>
             <AppText variant="title" style={{ fontSize: 24, lineHeight: 30 }}>
               {d.topic}
@@ -90,6 +105,8 @@ export default function DiscussionScreen() {
             )}
             {!d.isAuthor && <ReportLink type="discussion" id={d.id} />}
             {d.isAuthor && !d.ended && (
+              <View style={{ flexDirection: 'row', gap: Spacing.two }}>
+              <Button small icon="person-add-outline" title={d.invited ? `Invite (${d.invited})` : 'Invite'} onPress={() => setInviting(true)} />
               <Button
                 small
                 variant="secondary"
@@ -98,8 +115,8 @@ export default function DiscussionScreen() {
                   await post(`/discussions/${id}/end`);
                   load();
                 }}
-                style={{ alignSelf: 'flex-start' }}
               />
+              </View>
             )}
 
             <AppText variant="heading" style={{ marginTop: Spacing.two }}>
@@ -169,6 +186,9 @@ export default function DiscussionScreen() {
             </View>
           </Column>
         )}
+      {inviting && (
+        <TagPicker plain contacts title="Invite people" initial={[]} max={50} onCancel={() => setInviting(false)} onDone={(people) => invite(people.map((x) => x.user))} />
+      )}
     </KeyboardScreen>
   );
 }

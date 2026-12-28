@@ -47,6 +47,7 @@ export function TagPicker({
   initial,
   max,
   plain,
+  contacts,
   onDone,
   onCancel,
 }: {
@@ -54,6 +55,8 @@ export function TagPicker({
   initial: PostTag[];
   max: number;
   plain?: boolean;
+  /** Offer people the viewer can message, instead of people they can tag. */
+  contacts?: boolean;
   onDone: (tags: PostTag[]) => void;
   onCancel: () => void;
 }) {
@@ -61,7 +64,7 @@ export function TagPicker({
   const insets = useSafeAreaInsets();
   const [tags, setTags] = useState(initial);
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState<{ query: string; users: Author[] } | null>(null);
+  const [found, setFound] = useState<{ users: Author[] } | null>(null);
   const [groups, setGroups] = useState<TagGroup[]>([]);
   const [isPrivate, setPrivate] = useState(false);
 
@@ -69,20 +72,24 @@ export function TagPicker({
     let cancelled = false;
     const timer = setTimeout(
       () =>
-        get<{ users: Author[] }>(`/tags/people?q=${encodeURIComponent(query.trim())}`)
-          .then((r) => !cancelled && setFound({ query, users: r.users }))
-          .catch(() => !cancelled && setFound({ query, users: [] })),
+        get<{ users: Author[] }>(contacts ? '/messages/contacts' : `/tags/people?q=${encodeURIComponent(query.trim())}`)
+          .then((r) => !cancelled && setFound({ users: r.users }))
+          .catch(() => !cancelled && setFound({ users: [] })),
       query ? 300 : 0,
     );
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, contacts]);
 
   useEffect(() => {
     if (!plain) get<{ groups: TagGroup[] }>('/tags/groups').then((r) => setGroups(r.groups)).catch(() => {});
   }, [plain]);
+
+  // The contacts list comes whole, so it is searched here.
+  const q = contacts ? query.trim().toLowerCase() : '';
+  const shown = (found?.users ?? []).filter((u) => !q || [u.snapname, u.name, u.nickname, u.nativeName].some((x) => x?.toLowerCase().includes(q)));
 
   const has = (snapname: string) => tags.some((x) => x.user.snapname === snapname);
   const add = (users: Author[]) =>
@@ -139,11 +146,11 @@ export function TagPicker({
           {tags.length >= max && <AppText variant="caption">That’s the most you can add ({max}).</AppText>}
         </Column>
         <FlatList
-          data={found?.users ?? []}
+          data={shown}
           keyExtractor={(u) => u.snapname}
           keyboardShouldPersistTaps="handled"
           ListEmptyComponent={
-            found ? <EmptyState icon="people-outline" title="No one to show" message={query ? 'Nobody with that name can be tagged by you.' : 'People you follow and your followers show up here.'} /> : null
+            found ? <EmptyState icon="people-outline" title="No one to show" message={query ? contacts ? 'Nobody with that name in your chats or following.' : 'Nobody with that name can be tagged by you.' : contacts ? 'People you follow and chat with show up here.' : 'People you follow and your followers show up here.'} /> : null
           }
           renderItem={({ item: u }) => (
             <Column>

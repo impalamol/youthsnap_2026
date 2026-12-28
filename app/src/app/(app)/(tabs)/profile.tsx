@@ -43,6 +43,7 @@ export default function MyProfileScreen() {
             ? [{ label: 'Follow requests', icon: 'person-add-outline' as const, onPress: () => router.push('/follow-requests') }]
             : []),
           { label: 'Archive', icon: 'archive-outline', onPress: () => router.push('/archive') },
+          { label: 'Last viewed posts', icon: 'time-outline', onPress: () => router.push('/history') },
           { label: 'Saved posts', icon: 'bookmark-outline', onPress: () => router.push('/saved') },
           snapTimer
             ? { label: 'Stop SnapTimer', icon: 'timer-outline', onPress: stopSnapTimer }

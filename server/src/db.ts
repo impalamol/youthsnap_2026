@@ -149,6 +149,21 @@ CREATE TABLE IF NOT EXISTS discussions (
   created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+CREATE TABLE IF NOT EXISTS discussion_invites (
+  discussion_id INTEGER NOT NULL REFERENCES discussions(id) ON DELETE CASCADE,
+  user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  PRIMARY KEY (discussion_id, user_id)
+);
+
+-- "Last viewed": the posts each person looked at most recently. Only they can see it.
+CREATE TABLE IF NOT EXISTS post_history (
+  user_id   INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  viewed_at INTEGER NOT NULL, -- epoch ms
+  PRIMARY KEY (user_id, post_id)
+);
+CREATE INDEX IF NOT EXISTS post_history_recent ON post_history(user_id, viewed_at DESC);
+
 CREATE TABLE IF NOT EXISTS discussion_replies (
   id            INTEGER PRIMARY KEY,
   discussion_id INTEGER NOT NULL REFERENCES discussions(id) ON DELETE CASCADE,
@@ -331,6 +346,10 @@ function migrate(db: DB) {
   // Words the author doesn't want in comments on their posts (JSON list), and the comments they hide.
   if (!hasColumn('users', 'hidden_words')) db.exec("ALTER TABLE users ADD COLUMN hidden_words TEXT NOT NULL DEFAULT '[]'");
   if (!hasColumn('comments', 'hidden')) db.exec('ALTER TABLE comments ADD COLUMN hidden INTEGER NOT NULL DEFAULT 0');
+  if (!hasColumn('discussions', 'age_group')) {
+    db.exec("ALTER TABLE discussions ADD COLUMN age_group TEXT NOT NULL DEFAULT 'all'");
+    db.exec("ALTER TABLE discussions ADD COLUMN category_detail TEXT NOT NULL DEFAULT ''"); // e.g. the region's name
+  }
   // everyone | following (people they follow) | nobody
   if (!hasColumn('users', 'tag_permission')) db.exec("ALTER TABLE users ADD COLUMN tag_permission TEXT NOT NULL DEFAULT 'everyone'");
   if (!hasColumn('users', 'cover_urls')) db.exec("ALTER TABLE users ADD COLUMN cover_urls TEXT NOT NULL DEFAULT '[]'"); // up to 4 photos

@@ -3,9 +3,10 @@ import { extname } from 'node:path';
 import { Router, type Request } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
-import type { DB } from '../db.ts';
-import { HttpError, me, notify, requireAuth } from '../lib.ts';
-import { authorView, type UserRow } from '../views.ts';
+import { tx, type DB } from '../db.ts';
+import { HttpError, ageGroupOf, me, notify, requireAuth, type AgeGroup } from '../lib.ts';
+import { authorView, viewerAgeGroup, type UserRow } from '../views.ts';
+import { messagingBlockReason } from './messages.ts';
 
 export const DISCUSSION_CATEGORIES = ['Open Discussion', 'Age Group', 'Community', 'Gender', 'Country', 'Region'] as const;
 
@@ -16,6 +17,8 @@ interface DiscussionRow {
   topic: string;
   description: string;
   category: string;
+  category_detail: string;
+  age_group: AgeGroup | 'all';
   visibility: 'public' | 'followers';
   ended_at: string | null;
   created_at: string;
@@ -23,9 +26,21 @@ interface DiscussionRow {
 
 const AUTHOR_COLUMNS = 'u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status';
 
-/** Public discussions, or followers-only ones where the viewer follows the author (or is the author). */
-const CAN_SEE_DISCUSSION = `(d.visibility = 'public' OR d.author_id = ?1
-  OR d.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1))`;
+/**
+ * Public discussions, or followers-only ones where the viewer follows the author or was invited.
+ * Always inside the discussion's age group, and never across a block. Binds the viewer id as ?1 and
+ * their age group as ?2.
+ */
+const CAN_SEE_DISCUSSION = `(d.author_id = ?1 OR (
+  d.age_group IN ('all', ?2)
+  AND (d.visibility = 'public'
+    OR d.author_id IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+    OR d.id IN (SELECT discussion_id FROM discussion_invites WHERE user_id = ?1))
+  AND d.author_id NOT IN (
+    SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)))`;
+
+const MAX_INVITES = 50;
+const inviteSchema = z.array(z.string().max(30)).max(MAX_INVITES, `You can invite up to ${MAX_INVITES} people at once.`);
 
 export function discussionRoutes(db: DB) {
   const r = Router();
@@ -44,6 +59,9 @@ export function discussionRoutes(db: DB) {
       topic: d.topic,
       description: d.description,
       category: d.category,
+      categoryDetail: d.category_detail,
+      ageGroup: d.age_group,
+      invited: (db.prepare('SELECT COUNT(*) n FROM discussion_invites WHERE discussion_id = ?').get(d.id) as { n: number }).n,
       visibility: d.visibility,
       ended: !!d.ended_at,
       createdAt: d.created_at,
@@ -55,10 +73,24 @@ export function discussionRoutes(db: DB) {
 
   const getRow = (req: Request, id = Number(req.params.id)) => {
     const row = db
-      .prepare(`SELECT d.*, ${AUTHOR_COLUMNS} FROM discussions d JOIN users u ON u.id = d.author_id WHERE d.id = ?2 AND ${CAN_SEE_DISCUSSION}`)
-      .get(me(req), id) as (DiscussionRow & UserRow) | undefined;
+      .prepare(`SELECT d.*, ${AUTHOR_COLUMNS} FROM discussions d JOIN users u ON u.id = d.author_id WHERE d.id = ?3 AND ${CAN_SEE_DISCUSSION}`)
+      .get(me(req), viewerAgeGroup(db, me(req)), id) as (DiscussionRow & UserRow) | undefined;
     if (!row) throw new HttpError(404, 'Discussion not found.');
     return row;
+  };
+
+  /** Invites reach people directly, so they follow the messaging rules (blocks, teen safety). */
+  const invite = (discussion: { id: number; age_group: string }, authorId: number, snapnames: string[]) => {
+    const author = db.prepare('SELECT * FROM users WHERE id = ?').get(authorId) as unknown as UserRow;
+    for (const snapname of new Set(snapnames)) {
+      const user = db.prepare('SELECT * FROM users WHERE snapname = ? AND verified = 1').get(snapname) as UserRow | undefined;
+      if (!user || user.id === authorId || messagingBlockReason(db, author, user) !== null) throw new HttpError(400, `You can't invite @${snapname}.`);
+      if (discussion.age_group !== 'all' && ageGroupOf(user.dob) !== discussion.age_group) {
+        throw new HttpError(400, `@${snapname} is outside this discussion's age group.`);
+      }
+      const { changes } = db.prepare('INSERT OR IGNORE INTO discussion_invites (discussion_id, user_id) VALUES (?, ?)').run(discussion.id, user.id);
+      if (changes) notify(db, user.id, authorId, 'discussion_invite', discussion.id);
+    }
   };
 
   r.get('/', (req, res) => {
@@ -66,9 +98,9 @@ export function discussionRoutes(db: DB) {
     const rows = db
       .prepare(
         `SELECT d.*, ${AUTHOR_COLUMNS} FROM discussions d JOIN users u ON u.id = d.author_id
-         WHERE ${CAN_SEE_DISCUSSION} AND (?2 IS NULL OR d.kind = ?2) ORDER BY d.id DESC LIMIT 50`,
+         WHERE ${CAN_SEE_DISCUSSION} AND (?3 IS NULL OR d.kind = ?3) ORDER BY d.id DESC LIMIT 50`,
       )
-      .all(me(req), kind) as unknown as (DiscussionRow & UserRow)[];
+      .all(me(req), viewerAgeGroup(db, me(req)), kind) as unknown as (DiscussionRow & UserRow)[];
     res.json({ discussions: rows.map((d) => view(d, me(req))), categories: DISCUSSION_CATEGORIES });
   });
 
@@ -79,13 +111,32 @@ export function discussionRoutes(db: DB) {
         topic: z.string().trim().min(5).max(150),
         description: z.string().trim().max(2000).default(''),
         category: z.enum(DISCUSSION_CATEGORIES).default('Open Discussion'),
+        /** What the category is about, e.g. "Maharashtra" for Region. */
+        categoryDetail: z.string().trim().max(40).default(''),
+        ageGroup: z.enum(['all', '13-17', '18-25', '26+']).default('all'),
         visibility: z.enum(['public', 'followers']).default('public'),
+        invite: inviteSchema.default([]),
       })
       .parse(req.body);
-    const { lastInsertRowid } = db
-      .prepare('INSERT INTO discussions (author_id, kind, topic, description, category, visibility) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(me(req), input.kind, input.topic, input.description, input.category, input.visibility);
-    res.status(201).json({ discussion: view(getRow(req, Number(lastInsertRowid)), me(req)) });
+    const id = tx(db, () => {
+      const { lastInsertRowid } = db
+        .prepare(
+          'INSERT INTO discussions (author_id, kind, topic, description, category, category_detail, age_group, visibility) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .run(me(req), input.kind, input.topic, input.description, input.category, input.categoryDetail, input.ageGroup, input.visibility);
+      invite({ id: Number(lastInsertRowid), age_group: input.ageGroup }, me(req), input.invite);
+      return Number(lastInsertRowid);
+    });
+    res.status(201).json({ discussion: view(getRow(req, id), me(req)) });
+  });
+
+  r.post('/:id/invites', (req, res) => {
+    const d = getRow(req);
+    if (d.author_id !== me(req)) throw new HttpError(403, 'Only the creator can invite people.');
+    if (d.ended_at) throw new HttpError(400, 'This discussion has ended.');
+    const { invite: people } = z.object({ invite: inviteSchema.min(1, 'Choose who to invite.') }).parse(req.body);
+    tx(db, () => invite(d, me(req), people));
+    res.json({ discussion: view(d, me(req)) });
   });
 
   r.get('/:id', (req, res) => {
@@ -97,7 +148,7 @@ export function discussionRoutes(db: DB) {
            EXISTS (SELECT 1 FROM reply_votes v WHERE v.reply_id = dr.id AND v.user_id = ?2) voted
          FROM discussion_replies dr JOIN users u ON u.id = dr.author_id
          WHERE dr.discussion_id = ?1
-           AND dr.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2)
+           AND dr.author_id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?2 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?2)
          ORDER BY dr.id`,
       )
       .all(d.id, me(req)) as unknown as (UserRow & { id: number; stance: string | null; body: string; created_at: string; votes: number; voted: number })[];

@@ -14,6 +14,7 @@ import type { usePosts } from '@/lib/use-posts';
 /** Spec: user & page suggestions appear after every 15 posts on the SnapLine and profiles. */
 const SUGGESTION_INTERVAL = 15;
 
+const HISTORY_MS = 10_000;
 const VIEWABILITY = { itemVisiblePercentThreshold: 10 };
 
 type Row = { type: 'post'; index: number } | { type: 'suggestions'; key: string };
@@ -23,20 +24,47 @@ export function PostList({
   header,
   empty,
   autoScroll = null,
+  remember = false,
 }: {
   feed: ReturnType<typeof usePosts>;
   header?: ReactElement;
   empty?: ReactElement;
   /** Auto Scroller: seconds per post, or null when it's off. */
   autoScroll?: number | null;
+  /** Adds posts seen here to the viewer's Last viewed list. */
+  remember?: boolean;
 }) {
   const t = useTheme();
   const list = useRef<FlatList<Row>>(null);
   const firstVisible = useRef(0);
   const focused = useIsFocused();
+  const seen = useRef<number[]>([]);
+  const posts = useRef(feed.posts);
+  useEffect(() => {
+    posts.current = feed.posts;
+  }, [feed.posts]);
   const onViewableItemsChanged = useCallback(({ viewableItems }: { viewableItems: ViewToken<Row>[] }) => {
     if (viewableItems.length) firstVisible.current = Math.min(...viewableItems.map((v) => v.index ?? 0));
+    // The post at the top of the screen is the one being looked at.
+    const top = viewableItems[0]?.item;
+    const id = top?.type === 'post' ? posts.current[top.index]?.id : undefined;
+    if (id !== undefined) seen.current = [...seen.current.filter((x) => x !== id), id].slice(-50);
   }, []);
+
+  // Sent in batches, to go easy on the battery and mobile data.
+  useEffect(() => {
+    if (!remember) return;
+    const send = () => {
+      const ids = seen.current;
+      seen.current = [];
+      if (ids.length) post('/posts/history', { ids }).catch(() => {});
+    };
+    const timer = setInterval(send, HISTORY_MS);
+    return () => {
+      clearInterval(timer);
+      send();
+    };
+  }, [remember]);
   const rows: Row[] = [];
   feed.posts.forEach((_, index) => {
     rows.push({ type: 'post', index });

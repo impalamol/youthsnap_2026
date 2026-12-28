@@ -51,6 +51,7 @@ export default function SnapLineScreen() {
       <PostList
         feed={feed}
         autoScroll={autoScroll}
+        remember
         header={
           <View>
             <StoriesTray />
