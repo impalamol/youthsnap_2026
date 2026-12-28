@@ -81,7 +81,7 @@ export default function ReelsScreen() {
               {section === 'reels' ? `No ${clips} yet` : 'No 2-minute stories yet'}
             </AppText>
             <AppText style={[styles.dim, { textAlign: 'center' }]}>Show the world your talent — dance, acting, comedy, anything!</AppText>
-            <Button title={`Create a ${CLIP.toLowerCase()}`} icon="video-camera-fill" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
+            <Button title={`Post a ${CLIP.toLowerCase()}`} icon="video-camera-fill" onPress={() => router.push({ pathname: '/compose', params: { kind: 'video' } })} />
           </View>
         ) : (
           <FlatList
