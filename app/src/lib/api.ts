@@ -8,8 +8,10 @@ import { Platform } from 'react-native';
  * on the same Wi-Fi works with no setup.
  */
 function devApiUrl() {
+  // In a browser, also one on another device: the PC that served the page.
+  if (Platform.OS === 'web') return `http://${window.location.hostname}:4000`;
   const host = Constants.expoConfig?.hostUri?.split(':')[0];
-  if (Platform.OS !== 'web' && host && /^\d+\.\d+\.\d+\.\d+$/.test(host) && host !== '127.0.0.1') return `http://${host}:4000`;
+  if (host && /^\d+\.\d+\.\d+\.\d+$/.test(host) && host !== '127.0.0.1') return `http://${host}:4000`;
   // The Android emulator reaches the host machine at 10.0.2.2.
   return Platform.OS === 'android' ? 'http://10.0.2.2:4000' : 'http://localhost:4000';
 }
