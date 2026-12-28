@@ -4,7 +4,6 @@ import type { ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Column, ErrorBanner, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -17,7 +16,6 @@ const COLUMNS = 3;
 /** Three-column photo and video grid, used on profiles and Explore. */
 export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof usePosts>; header?: ReactElement; empty?: ReactElement }) {
   const t = useTheme();
-  const bottom = useTabBarSpace();
   return (
     <FlatList
       data={feed.posts}
@@ -40,7 +38,7 @@ export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof useP
       onEndReachedThreshold={0.5}
       keyboardShouldPersistTaps="handled"
       refreshControl={<RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} tintColor={t.primary} colors={[t.primary]} />}
-      contentContainerStyle={{ paddingBottom: bottom }}
+      contentContainerStyle={{ paddingBottom: Spacing.six }}
       style={{ backgroundColor: t.background }}
     />
   );

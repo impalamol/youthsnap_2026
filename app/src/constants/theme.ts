@@ -52,13 +52,10 @@ export const Fonts = Platform.select({
   default: { sans: undefined, mono: 'monospace' },
 });
 
-/** Brand gradient, light to deep blue. */
-export const Gradient = ['#4DB5FF', '#0B76E0'] as const;
+/** The soft colours inside the letters of the logo. Black (#101214) reads well on all of them. */
+export const LogoColors = ['#BAF4D7', '#F4ECB1', '#F3CDAD', '#DAE0F7', '#EAE0F3', '#C9F5E1', '#DDE9F5', '#F4C0BD'] as const;
 /** Bright blue for liked hearts and links on top of photos and videos. */
 export const LikedOnMedia = '#4DB5FF';
-/** Soft sky behind the top of SnapLine, fading into the background. */
-export const Sky = { light: ['#A6D6FF', '#D9EDFF', '#F3F5F7'], dark: ['#0C3154', '#0D1C2C', '#0B0C0E'] } as const;
-
 export const Spacing = {
   half: 2,
   one: 4,
@@ -69,6 +66,6 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const Radius = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 } as const;
+export const Radius = { sm: 8, md: 12, lg: 18, pill: 999 } as const;
 
 export const MaxContentWidth = 640;

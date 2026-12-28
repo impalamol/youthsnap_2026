@@ -2,20 +2,18 @@ import type { PropsWithChildren } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { Logo } from '@/components/logo';
 import { AppText, Column } from '@/components/ui';
-import { Spacing, useTheme } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 
 export function AuthShell({ title, subtitle, children, brand }: PropsWithChildren<{ title: string; subtitle?: string; brand?: boolean }>) {
-  const t = useTheme();
   return (
     <KeyboardScreen>
         <ScrollView contentContainerStyle={styles.scroll} keyboardShouldPersistTaps="handled">
           <Column style={{ maxWidth: 440, gap: Spacing.three }}>
             {brand && (
               <View style={styles.brand}>
-                <AppText style={[styles.logo, { color: t.text }]}>
-                  Youth<AppText style={[styles.logo, { color: t.primary }]}>Snap</AppText>
-                </AppText>
+                <Logo height={64} />
                 <AppText color="textSecondary">Share moments, share happiness ✨</AppText>
               </View>
             )}
@@ -33,5 +31,4 @@ export function AuthShell({ title, subtitle, children, brand }: PropsWithChildre
 const styles = StyleSheet.create({
   scroll: { flexGrow: 1, justifyContent: 'center', padding: Spacing.four },
   brand: { alignItems: 'center', gap: Spacing.one, marginBottom: Spacing.four, marginTop: Spacing.five },
-  logo: { fontSize: 40, lineHeight: 48, fontWeight: '900', letterSpacing: -1 },
 });

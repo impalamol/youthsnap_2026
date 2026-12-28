@@ -15,7 +15,7 @@ import {
 } from 'react-native';
 
 import { Icon, type IconName } from '@/components/icon';
-import { Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
+import { LogoColors, Fonts, MaxContentWidth, Radius, Spacing, useTheme, type Palette } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
 import { activity } from '@/lib/format';
 import type { Author } from '@/lib/types';
@@ -188,6 +188,12 @@ export function Chip({ label, selected, onPress }: { label: string; selected?: b
   );
 }
 
+/** Rounded squares, like the counters of the logo's letters, instead of circles. */
+export const avatarRadius = (size: number) => size * 0.34;
+
+/** Everyone without a photo keeps one colour of the logo, picked from their name. */
+const avatarColor = (name: string) => LogoColors[[...name].reduce((sum, c) => sum + c.codePointAt(0)!, 0) % LogoColors.length];
+
 export function Avatar({ user, size = 40, showStatus }: { user: Pick<Author, 'name' | 'avatarUrl' | 'activityStatus'>; size?: number; showStatus?: boolean }) {
   const t = useTheme();
   const initials = user.name
@@ -199,10 +205,10 @@ export function Avatar({ user, size = 40, showStatus }: { user: Pick<Author, 'na
   return (
     <View style={{ width: size, height: size }}>
       {user.avatarUrl ? (
-        <Image source={{ uri: mediaUri(user.avatarUrl) }} style={{ width: size, height: size, borderRadius: size / 2 }} contentFit="cover" />
+        <Image source={{ uri: mediaUri(user.avatarUrl) }} style={{ width: size, height: size, borderRadius: avatarRadius(size) }} contentFit="cover" />
       ) : (
-        <View style={[styles.avatarFallback, { width: size, height: size, borderRadius: size / 2, backgroundColor: t.accent }]}>
-          <Text style={{ color: '#fff', fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
+        <View style={[styles.avatarFallback, { width: size, height: size, borderRadius: avatarRadius(size), backgroundColor: avatarColor(user.name) }]}>
+          <Text style={{ color: '#101214', fontWeight: '700', fontSize: size * 0.38 }}>{initials}</Text>
         </View>
       )}
       {showStatus && (

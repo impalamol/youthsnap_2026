@@ -113,23 +113,19 @@ export function storyRoutes(db: DB) {
     const rows = db
       .prepare(
         `SELECT u.*, MAX(s.created_at) latest,
-           SUM(NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story_id = s.id AND v.viewer_id = ?1)) unseen,
-           (SELECT c.media_url FROM stories c WHERE c.author_id = u.id AND c.media_type = 'image' AND c.expires_at > datetime('now')
-            ORDER BY c.id DESC LIMIT 1) cover_url
+           SUM(NOT EXISTS (SELECT 1 FROM story_views v WHERE v.story_id = s.id AND v.viewer_id = ?1)) unseen
          FROM stories s JOIN users u ON u.id = s.author_id
          WHERE ${ACTIVE} AND ${VISIBLE_AUTHOR}
          GROUP BY u.id
          ORDER BY u.id = ?1 DESC, (unseen > 0 AND u.id != ?1) DESC, latest DESC`,
       )
-      .all(me(req)) as unknown as (UserRow & { latest: string; unseen: number; cover_url: string | null })[];
+      .all(me(req)) as unknown as (UserRow & { latest: string; unseen: number })[];
     res.json({
       tray: rows.map((u) => ({
         user: authorView(u),
         isMe: u.id === me(req),
         hasUnseen: u.id !== me(req) && u.unseen > 0,
         latestAt: u.latest,
-        /** Their newest photo story, for the card in the tray. */
-        coverUrl: u.cover_url,
       })),
     });
   });

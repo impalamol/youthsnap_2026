@@ -7,7 +7,6 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Icon, type IconName } from '@/components/icon';
 import { RichText } from '@/components/post-card';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Avatar, Button } from '@/components/ui';
 import { LikedOnMedia, MaxContentWidth, Spacing } from '@/constants/theme';
 import { api, mediaUri, post as apiPost } from '@/lib/api';
@@ -131,7 +130,6 @@ function Reel({
   onToggleMute: () => void;
   onChange: (p: Post) => void;
 }) {
-  const bottom = useTabBarSpace();
   const like = async () => {
     const next = post.myReaction === 1 ? 0 : 1;
     onChange({ ...post, myReaction: next, likes: post.likes + (next === 1 ? 1 : -1) });
@@ -150,7 +148,7 @@ function Reel({
         <Pressable style={StyleSheet.absoluteFill} onPress={onToggleMute} accessibilityLabel={muted ? 'Unmute' : 'Mute'} />
 
         {/* Right-side actions */}
-        <View style={[styles.actions, { bottom: bottom + Spacing.three }]}>
+        <View style={styles.actions}>
           <Action icon={post.myReaction === 1 ? 'heart-fill' : 'heart'} color={post.myReaction === 1 ? LikedOnMedia : '#fff'} label={compact(post.likes)} onPress={like} accessibilityLabel="Like" />
           {post.controls.comments && (
             <Action
@@ -172,7 +170,7 @@ function Reel({
         </View>
 
         {/* Author + caption */}
-        <View style={[styles.info, { bottom }]} pointerEvents="box-none">
+        <View style={styles.info} pointerEvents="box-none">
           <Pressable
             style={styles.author}
             onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: post.author.snapname } })}>
@@ -240,9 +238,9 @@ const styles = StyleSheet.create({
   section: { color: 'rgba(255,255,255,0.75)', fontSize: 15, fontWeight: '600', paddingBottom: 4, ...SHADOW },
   sectionSelected: { color: '#fff', fontWeight: '800', borderBottomWidth: 2, borderBottomColor: '#fff' },
   frame: { flex: 1, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' },
-  actions: { position: 'absolute', right: Spacing.three, gap: Spacing.four, alignItems: 'center' },
+  actions: { position: 'absolute', right: Spacing.three, bottom: Spacing.six, gap: Spacing.four, alignItems: 'center' },
   action: { alignItems: 'center', gap: 2 },
-  info: { position: 'absolute', left: Spacing.three, right: 80, gap: Spacing.two },
+  info: { position: 'absolute', left: Spacing.three, right: 80, bottom: Spacing.four, gap: Spacing.two },
   author: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   white: { color: '#fff' },
   dim: { color: 'rgba(255,255,255,0.75)' },

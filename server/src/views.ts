@@ -159,15 +159,15 @@ export const CAN_OPEN_POST = `(p.author_id = ?1 OR ${CAN_SEE_POST})`;
  * Loads posts matching `where` (which may reference the viewer id as ?1) and hydrates
  * counts, the viewer's own state, and "liked by people you follow".
  */
-export function loadPosts(db: DB, viewerId: number, where: string, params: (string | number | null)[] = [], limit = 20) {
+export function loadPosts(db: DB, viewerId: number, where: string, params: (string | number | null)[] = [], limit = 20, fullText = false) {
   const rows = db
     .prepare(`${POST_SELECT} WHERE ${where} ORDER BY p.id DESC LIMIT ${Math.min(limit, 50)}`)
     .all(viewerId, ...params) as unknown as (PostRow & UserRow)[];
-  return hydratePosts(db, viewerId, rows);
+  return hydratePosts(db, viewerId, rows, fullText);
 }
 
 export function loadPost(db: DB, viewerId: number, postId: number) {
-  return loadPosts(db, viewerId, `p.id = ?2 AND ${CAN_OPEN_POST}`, [postId], 1)[0];
+  return loadPosts(db, viewerId, `p.id = ?2 AND ${CAN_OPEN_POST}`, [postId], 1, true)[0];
 }
 
 /**
@@ -187,7 +187,7 @@ export function viewerAgeGroup(db: DB, viewerId: number) {
 }
 
 /** Adds counts, photos, tags and so on. Every query covers the whole page, so their number doesn't grow with it. */
-function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[]) {
+function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[], fullText: boolean) {
   if (posts.length === 0) return [];
   const ids = JSON.stringify(posts.map((p) => p.id));
   const IDS = '(SELECT value FROM json_each(?1))';
@@ -257,6 +257,7 @@ function hydratePosts(db: DB, viewerId: number, posts: (PostRow & UserRow)[]) {
 
   return posts.map((p) =>
     postView(p, viewerId, {
+      fullText,
       likes: likes.get(p.id) ?? 0,
       dislikes: dislikes.get(p.id) ?? 0,
       mine: mine.get(p.id) ?? 0,
@@ -282,6 +283,7 @@ function topAwards(kinds: AwardKind[]): AwardKind[] {
 interface PostExtras {
   awards: AwardKind[];
   likes: number;
+  fullText: boolean;
   dislikes: number;
   mine: number;
   comments: number;
@@ -293,12 +295,23 @@ interface PostExtras {
   challenge: { id: number; title: string } | null;
 }
 
+const EXCERPT = 400;
+
+/** The start of a long text, ending at a whole word. */
+function excerpt(text: string) {
+  if (text.length <= EXCERPT) return text;
+  const cut = text.slice(0, EXCERPT);
+  return `${cut.slice(0, Math.max(cut.search(/\s\S*$/), EXCERPT / 2))}…`;
+}
+
 function postView(p: PostRow & UserRow, viewerId: number, x: PostExtras) {
   const isAuthor = p.author_id === viewerId;
   return {
     id: p.id,
     kind: p.kind,
-    body: p.body,
+    // Lists carry only the start of a blog, so a page of the feed stays small on slow networks.
+    body: p.format === 'blog' && !x.fullText ? excerpt(p.body) : p.body,
+    readMinutes: p.format === 'blog' ? Math.max(1, Math.round(p.body.split(/\s+/).length / 200)) : null,
     title: p.title,
     mediaUrl: p.media_url,
     photos: x.photos.map(({ url, aspect }) => ({ url, aspect })),

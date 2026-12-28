@@ -94,7 +94,9 @@ export interface Post {
   tags: PostTag[];
   /** Video length for reels. */
   durationMs: number | null;
-  format: 'two_minute' | null;
+  format: 'two_minute' | 'poem' | 'blog' | null;
+  /** For a blog. In lists its `body` is only the beginning. */
+  readMinutes: number | null;
   /** Set when the post is a challenge entry and the viewer may open that challenge. */
   challenge: { id: number; title: string } | null;
   createdAt: string;
@@ -245,8 +247,6 @@ export interface StoryTrayItem {
   isMe: boolean;
   hasUnseen: boolean;
   latestAt: string;
-  /** Newest photo story, or null when there are only videos. */
-  coverUrl: string | null;
 }
 
 export interface Reminder {

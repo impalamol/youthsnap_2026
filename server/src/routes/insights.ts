@@ -17,7 +17,7 @@ const GEMS = [
   { name: 'Kohinoor', credits: 50_000 },
   { name: 'YS Celebrity', credits: 10_000_000 },
 ];
-const CREDITS = { photo: 10, video: 20, challenge: 50, won: 100 };
+const CREDITS = { photo: 10, video: 20, blog: 30, challenge: 50, won: 100 };
 /** Only the first posts of a day earn credits, so posting junk doesn't pay. */
 const PAID_POSTS_PER_DAY = 10;
 
@@ -63,12 +63,12 @@ export function insightRoutes(db: DB) {
     const paid = db
       .prepare(
         `SELECT type, COUNT(*) n FROM (
-           SELECT CASE WHEN challenge_id IS NOT NULL THEN 'challenge' ELSE kind END type,
+           SELECT CASE WHEN challenge_id IS NOT NULL THEN 'challenge' WHEN format = 'blog' THEN 'blog' ELSE kind END type,
              ROW_NUMBER() OVER (PARTITION BY date(created_at, '+330 minutes') ORDER BY id) place
-           FROM posts WHERE author_id = ? AND (kind IN ('photo', 'video') OR challenge_id IS NOT NULL))
+           FROM posts WHERE author_id = ? AND (kind IN ('photo', 'video') OR format = 'blog' OR challenge_id IS NOT NULL))
          WHERE place <= ${PAID_POSTS_PER_DAY} GROUP BY type`,
       )
-      .all(me(req)) as { type: 'photo' | 'video' | 'challenge'; n: number }[];
+      .all(me(req)) as { type: 'photo' | 'video' | 'blog' | 'challenge'; n: number }[];
     const { n: won } = db
       .prepare(
         `SELECT COUNT(*) n FROM (
@@ -85,6 +85,7 @@ export function insightRoutes(db: DB) {
     const earned = [
       { label: 'Photo posts', count: count('photo'), each: CREDITS.photo },
       { label: 'Videos', count: count('video'), each: CREDITS.video },
+      { label: 'Blogs', count: count('blog'), each: CREDITS.blog },
       { label: 'Challenge entries', count: count('challenge'), each: CREDITS.challenge },
       { label: 'Challenges won', count: won, each: CREDITS.won },
     ];

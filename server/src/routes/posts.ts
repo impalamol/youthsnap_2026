@@ -30,12 +30,29 @@ const controlsSchema = z
   })
   .partial();
 
-const videoLimit = (format?: 'two_minute') => (format ? TWO_MINUTE_STORY_MAX_MS : REEL_MAX_MS);
+const videoLimit = (format?: string) => (format === 'two_minute' ? TWO_MINUTE_STORY_MAX_MS : REEL_MAX_MS);
+
+const BODY_MAX = 2000;
+const BLOG_MAX = 20_000;
+const isVerse = (text: string) => text.split('\n').filter((line) => line.trim()).length >= 2;
+
+/** What is wrong with a post's words, or null. The same rules hold when posting and when editing. */
+function textProblem(kind: string, format: string | null | undefined, title: string, body: string) {
+  if (format === 'blog') {
+    if (!title) return 'Give your blog a title.';
+    return body ? null : 'Write your blog first.';
+  }
+  if (body.length > BODY_MAX) return `Text can be up to ${BODY_MAX} characters.`;
+  if (format === 'poem' && !isVerse(body)) return 'A poem needs at least two lines.';
+  if (kind === 'text' && !body) return 'Write something to post.';
+  if (kind === 'dare' && (!body || body.length > 300)) return 'A dare must be 1–300 characters.';
+  return null;
+}
 
 const createSchema = z
   .object({
     kind: z.enum(['text', 'photo', 'video', 'link', 'dare']),
-    body: z.string().trim().max(2000).default(''),
+    body: z.string().trim().max(BLOG_MAX, 'A blog can be up to 20,000 characters.').default(''),
     title: z.string().trim().max(200).optional(), // spec: captions / titles up to 200 characters
     mediaUrl: z.string().max(500).regex(UPLOAD_PATH, 'Upload the photo or video first.').optional(),
     photos: z
@@ -45,29 +62,33 @@ const createSchema = z
       .optional(),
     linkUrl: z.url({ protocol: /^https?$/, error: 'Enter a link that starts with http:// or https://.' }).max(2000).optional(),
     durationMs: z.number().int().positive().optional(), // video length, from the picker
-    format: z.enum(['two_minute']).optional(), // TwoMinuteStory; plain videos are reels
+    // TwoMinuteStory (plain videos are reels), Speak in Poetry, or a blog with an optional cover photo.
+    format: z.enum(['two_minute', 'poem', 'blog']).optional(),
     challengeId: z.number().int().optional(), // enter this post in a challenge
     controls: controlsSchema.default({}),
     tags: tagsSchema.default([]),
   })
   .superRefine((p, ctx) => {
     const need = (ok: boolean, message: string) => ok || ctx.addIssue({ code: 'custom', message });
-    need(p.kind !== 'text' || p.body.length > 0, 'Write something to post.');
+    const problem = textProblem(p.kind, p.format, p.title ?? '', p.body);
+    need(!problem, problem ?? '');
     need(!['photo', 'video'].includes(p.kind) || !!p.mediaUrl || (p.kind === 'photo' && !!p.photos), 'Attach a photo or video.');
     // Spec #ShowTheWorld: Entertainment & Acts videos are limited to 1 minute.
     // TwoMinuteStory gets 2 minutes.
-    need(!p.format || p.kind === 'video', 'A TwoMinuteStory must be a video.');
+    need(p.format !== 'two_minute' || p.kind === 'video', 'A TwoMinuteStory must be a video.');
+    need(p.format !== 'poem' || p.kind === 'text', 'A poem is a text post.');
+    need(p.format !== 'blog' || p.kind === 'text' || p.kind === 'photo', 'A blog is text with an optional cover photo.');
+    need(p.format !== 'blog' || !p.challengeId, 'A blog cannot enter a challenge.');
     need(
       p.kind !== 'video' || (!!p.durationMs && p.durationMs <= videoLimit(p.format) + 500),
-      p.format ? 'A TwoMinuteStory can be at most 2 minutes.' : 'Reels can be at most 60 seconds.',
+      p.format === 'two_minute' ? 'A TwoMinuteStory can be at most 2 minutes.' : 'Reels can be at most 60 seconds.',
     );
     need(p.kind !== 'link' || !!p.linkUrl, 'Add a link.');
-    need(p.kind !== 'dare' || (p.body.length > 0 && p.body.length <= 300), 'A dare must be 1–300 characters.');
   });
 
 const editSchema = z.object({
   title: z.string().trim().max(200).default(''),
-  body: z.string().trim().max(2000),
+  body: z.string().trim().max(BLOG_MAX, 'A blog can be up to 20,000 characters.'),
 });
 
 const MAX_PINNED = 3;
@@ -286,8 +307,8 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const row = getOwnRow(req);
     const input = editSchema.parse(req.body);
     const title = input.title || null;
-    if (['text', 'dare'].includes(row.kind) && !input.body) throw new HttpError(400, 'Write something first.');
-    if (row.kind === 'dare' && input.body.length > 300) throw new HttpError(400, 'A dare must be 1–300 characters.');
+    const problem = textProblem(row.kind, row.format, input.title, input.body);
+    if (problem) throw new HttpError(400, problem);
     const entry = row.challenge_id
       ? (db.prepare('SELECT hashtags FROM challenges WHERE id = ?').get(row.challenge_id) as { hashtags: string } | undefined)
       : undefined;
@@ -453,6 +474,11 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     if (!row.allow_comments) throw new HttpError(400, 'Comments are turned off for this post.');
     if (input.isPrivate && !row.allow_private_comments) throw new HttpError(400, 'Private comments are turned off.');
     if (!input.isPrivate && !row.allow_public_comments) throw new HttpError(400, 'Only private comments are allowed here.');
+
+    // Speak in Poetry: a poem is answered in poetry. Replies under a comment can be plain talk.
+    if (row.format === 'poem' && !input.parentId && !isVerse(input.body)) {
+      throw new HttpError(400, 'Answer this poem in poetry: write at least two lines.');
+    }
 
     let parentAuthor: number | undefined;
     if (input.parentId) {

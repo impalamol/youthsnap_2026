@@ -46,7 +46,7 @@ export default function PostScreen() {
     apiPost(`/posts/${id}/view`).catch(() => {});
   }, [id, loadComments]);
 
-  if (error) return <EmptyState icon="warning-circle" title="Post unavailable" message={error} />;
+  if (error && !post) return <EmptyState icon="warning-circle" title="Post unavailable" message={error} />;
   if (!post) return <Loading />;
 
   const send = async () => {
@@ -73,6 +73,8 @@ export default function PostScreen() {
 
   const topLevel = comments.filter((c) => !c.parentId);
   const repliesOf = (cid: number) => comments.filter((c) => c.parentId === cid);
+  const answerInVerse = post.format === 'poem' && !replyTo;
+  const ready = answerInVerse ? text.split('\n').filter((line) => line.trim()).length >= 2 : !!text.trim();
   const canComment = post.controls.comments && (post.controls.publicComments || post.controls.privateComments);
 
   return (
@@ -83,7 +85,7 @@ export default function PostScreen() {
             <View style={{ padding: Spacing.three, gap: Spacing.three }}>
               <AppText variant="heading">Comments</AppText>
               {!post.controls.comments && <AppText color="textSecondary">The author turned off comments.</AppText>}
-              {post.controls.comments && topLevel.length === 0 && <AppText color="textSecondary">No comments yet. Say something nice 💬</AppText>}
+              {post.controls.comments && topLevel.length === 0 && <AppText color="textSecondary">{post.format === 'poem' ? 'No answers yet. Write yours in poetry 🪶' : 'No comments yet. Say something nice 💬'}</AppText>}
               {topLevel.map((c) => (
                 <View key={c.id} style={{ gap: Spacing.two }}>
                   <CommentItem comment={c} postAuthor={post.isAuthor} onReply={() => setReplyTo(c)} onDelete={() => remove(c)} />
@@ -119,15 +121,15 @@ export default function PostScreen() {
               <TextInput
                 value={text}
                 onChangeText={setText}
-                placeholder={isPrivate ? 'Private comment — only you and the author see it' : 'Add a comment…'}
+                placeholder={answerInVerse ? 'Answer in poetry, two lines or more…' : isPrivate ? 'Private comment — only you and the author see it' : 'Add a comment…'}
                 placeholderTextColor={t.textSecondary}
                 style={[styles.input, { color: t.text }]}
                 multiline
                 maxLength={1000}
                 accessibilityLabel="Comment"
               />
-              <Pressable onPress={send} disabled={sending || !text.trim()} hitSlop={8} accessibilityLabel="Send comment">
-                <Icon name="paper-plane-right-fill" size={22} color={text.trim() ? t.primary : t.textSecondary} />
+              <Pressable onPress={send} disabled={sending || !ready} hitSlop={8} accessibilityLabel="Send comment">
+                <Icon name="paper-plane-right-fill" size={22} color={ready ? t.primary : t.textSecondary} />
               </Pressable>
             </View>
           </Column>

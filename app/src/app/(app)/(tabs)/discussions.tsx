@@ -2,7 +2,6 @@ import { Link, Stack, router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
-import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Avatar, Button, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get } from '@/lib/api';
@@ -11,7 +10,6 @@ import type { Discussion } from '@/lib/types';
 
 export default function DiscussionsScreen() {
   const t = useTheme();
-  const bottom = useTabBarSpace();
   const [kind, setKind] = useState<'all' | 'general' | 'debate'>('all');
   const [items, setItems] = useState<Discussion[] | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -74,7 +72,7 @@ export default function DiscussionsScreen() {
             <DiscussionCard d={item} />
           </Column>
         )}
-        contentContainerStyle={{ paddingBottom: bottom }}
+        contentContainerStyle={{ paddingBottom: Spacing.six }}
       />
     </>
   );
@@ -86,7 +84,7 @@ function DiscussionCard({ d }: { d: Discussion }) {
   const withPct = total ? Math.round((d.withCount / total) * 100) : 50;
   return (
     <Link href={{ pathname: '/discussion/[id]', params: { id: d.id } }} asChild>
-      <Pressable style={StyleSheet.flatten([styles.card, { backgroundColor: t.surface }])}>
+      <Pressable style={StyleSheet.flatten([styles.card, { borderColor: t.border, backgroundColor: t.surface }])}>
         <View style={styles.meta}>
           <AppText variant="caption" color="primary" style={{ fontWeight: '800' }}>
             {d.kind === 'debate' ? '⚖️ DEBATE' : '💬 DISCUSSION'}
@@ -126,7 +124,7 @@ function DiscussionCard({ d }: { d: Discussion }) {
 
 const styles = StyleSheet.create({
   filters: { flexDirection: 'row', gap: Spacing.two, padding: Spacing.three },
-  card: { marginHorizontal: Spacing.three, marginBottom: Spacing.three, padding: Spacing.three, borderRadius: Radius.xl, gap: Spacing.two },
+  card: { marginHorizontal: Spacing.three, marginBottom: Spacing.three, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: 1, gap: Spacing.two },
   meta: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexWrap: 'wrap' },
   split: { height: 8, borderRadius: 4, overflow: 'hidden', flexDirection: 'row' },
 });

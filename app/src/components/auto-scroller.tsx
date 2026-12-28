@@ -4,7 +4,6 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Sheet } from '@/components/sheet';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Chip } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 
@@ -39,10 +38,9 @@ export function AutoScroller({ seconds, onChange }: { seconds: number | null; on
 /** Shown over the feed while the Auto Scroller runs, so it can be stopped on any post. */
 export function AutoScrollBar({ seconds, onStop }: { seconds: number; onStop: () => void }) {
   const t = useTheme();
-  const bottom = useTabBarSpace();
   useKeepAwake();
   return (
-    <Pressable onPress={onStop} style={[styles.bar, { bottom, backgroundColor: t.surfaceStrong, borderColor: t.border }]} accessibilityRole="button" accessibilityLabel="Stop Auto Scroller">
+    <Pressable onPress={onStop} style={[styles.bar, { backgroundColor: t.surfaceStrong, borderColor: t.border }]} accessibilityRole="button" accessibilityLabel="Stop Auto Scroller">
       <Icon name="pause-fill" size={18} color={t.text} />
       <AppText variant="label">Auto: {seconds} s</AppText>
     </Pressable>
@@ -53,6 +51,7 @@ const styles = StyleSheet.create({
   options: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, paddingVertical: Spacing.three },
   bar: {
     position: 'absolute',
+    bottom: Spacing.three,
     alignSelf: 'center',
     flexDirection: 'row',
     alignItems: 'center',

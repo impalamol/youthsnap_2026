@@ -1,16 +1,16 @@
-import { Image } from 'expo-image';
-import { LinearGradient } from 'expo-linear-gradient';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
-import { AppText, Avatar } from '@/components/ui';
-import { Gradient, Spacing, useTheme } from '@/constants/theme';
-import { get, mediaUri } from '@/lib/api';
+import { AppText, Avatar, avatarRadius } from '@/components/ui';
+import { Spacing, useTheme } from '@/constants/theme';
+import { get } from '@/lib/api';
 import { displayName } from '@/lib/format';
 import { useMe } from '@/lib/session';
-import type { Author, StoryTrayItem } from '@/lib/types';
+import type { StoryTrayItem } from '@/lib/types';
+
+const SIZE = 62;
 
 /** SnapStory tray: "Your story" first, then people you follow with active stories. */
 export function StoriesTray() {
@@ -34,7 +34,11 @@ export function StoriesTray() {
   };
 
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      style={{ backgroundColor: t.surface }}
+      contentContainerStyle={styles.row}>
       <View>
         <Pressable
           onPress={() =>
@@ -42,63 +46,50 @@ export function StoriesTray() {
           }
           accessibilityRole="button"
           accessibilityLabel={mine ? 'View your story' : 'Add to your story'}
-          style={[styles.card, styles.mine, { backgroundColor: t.surface, borderColor: mine ? t.primary : t.surface }]}>
-          <Avatar user={me} size={52} />
-          <AppText variant="caption" color="text" numberOfLines={1} style={styles.mineName}>
+          style={styles.item}>
+          <View style={[styles.ring, { borderColor: mine ? t.primary : 'transparent' }]}>
+            <Avatar user={me} size={SIZE} />
+          </View>
+          <AppText variant="caption" color="text" numberOfLines={1} style={styles.name}>
             Your story
           </AppText>
         </Pressable>
         <Pressable
           onPress={() => router.push('/story-new')}
           hitSlop={8}
-          style={[styles.add, { backgroundColor: t.primary, borderColor: t.surface }]}
+          style={[styles.add, { backgroundColor: t.text, borderColor: t.surface }]}
           accessibilityRole="button"
           accessibilityLabel="Add to your story">
-          <Icon name="plus" weight="bold" size={14} color="#fff" />
+          <Icon name="plus" weight="bold" size={13} color={t.surface} />
         </Pressable>
       </View>
 
-      {others.map((item, index) => (
-        <StoryCard key={item.user.snapname} user={item.user} cover={item.coverUrl} unseen={item.hasUnseen} onPress={() => open(index)} />
-      ))}
+      {others.map((item, index) => {
+        const name = displayName(item.user).split(' ')[0];
+        return (
+          <Pressable
+            key={item.user.snapname}
+            onPress={() => open(index)}
+            accessibilityRole="button"
+            accessibilityLabel={`${name}’s story${item.hasUnseen ? ', new' : ''}`}
+            style={styles.item}>
+            <View style={[styles.ring, { borderColor: item.hasUnseen ? t.primary : t.border }]}>
+              <Avatar user={item.user} size={SIZE} />
+            </View>
+            <AppText variant="caption" color={item.hasUnseen ? 'text' : 'textSecondary'} numberOfLines={1} style={styles.name}>
+              {name}
+            </AppText>
+          </Pressable>
+        );
+      })}
     </ScrollView>
   );
 }
 
-function StoryCard({ user, cover, unseen, onPress }: { user: Author; cover: string | null; unseen: boolean; onPress: () => void }) {
-  const t = useTheme();
-  const name = displayName(user).split(' ')[0];
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={`${name}’s story${unseen ? ', new' : ''}`}
-      style={[styles.card, { borderColor: unseen ? t.primary : t.border, opacity: unseen ? 1 : 0.75 }]}>
-      <View style={styles.cover}>
-        <LinearGradient colors={Gradient} style={styles.fill} />
-        {cover && <Image source={{ uri: mediaUri(cover) }} style={styles.fill} contentFit="cover" transition={150} />}
-        {/* Keeps the name readable on bright photos. */}
-        <LinearGradient colors={['transparent', 'rgba(0,0,0,0.65)']} style={styles.shade} />
-        <View style={styles.face}>
-          <Avatar user={user} size={28} />
-        </View>
-        <AppText numberOfLines={1} style={styles.name}>
-          {name}
-        </AppText>
-      </View>
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
-  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingVertical: Spacing.two },
-  card: { width: 86, height: 120, borderRadius: 24, borderWidth: 2, padding: 2 },
-  mine: { alignItems: 'center', justifyContent: 'center' },
-  mineName: { marginTop: 20, maxWidth: 76, textAlign: 'center' },
-  add: { position: 'absolute', top: 62, alignSelf: 'center', width: 24, height: 24, borderRadius: 12, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
-  cover: { flex: 1, borderRadius: 20, overflow: 'hidden' },
-  fill: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
-  shade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 52 },
-  face: { position: 'absolute', top: 6, left: 6, borderRadius: 16, borderWidth: 2, borderColor: '#fff' },
-  name: { position: 'absolute', left: 8, right: 8, bottom: 7, color: '#fff', fontSize: 12, lineHeight: 16, fontWeight: '700' },
+  row: { gap: Spacing.two, paddingHorizontal: Spacing.three, paddingBottom: Spacing.two },
+  item: { alignItems: 'center', gap: 4, width: SIZE + 12 },
+  ring: { borderWidth: 2, borderRadius: avatarRadius(SIZE) + 4, padding: 3 },
+  add: { position: 'absolute', right: 0, top: SIZE - 12, width: 24, height: 24, borderRadius: 9, borderWidth: 2, alignItems: 'center', justifyContent: 'center' },
+  name: { maxWidth: SIZE + 12, textAlign: 'center' },
 });

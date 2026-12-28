@@ -31,8 +31,8 @@ export default function EditPostScreen() {
 
   if (!post) return error ? <EmptyState icon="warning-circle" title="Post unavailable" message={error} /> : <Loading />;
 
-  const max = post.kind === 'dare' ? 300 : 2000;
-  const needsText = post.kind === 'text' || post.kind === 'dare';
+  const max = post.format === 'blog' ? 20_000 : post.kind === 'dare' ? 300 : 2000;
+  const needsText = post.kind === 'text' || post.kind === 'dare' || post.format === 'blog';
 
   const save = async () => {
     setSaving(true);

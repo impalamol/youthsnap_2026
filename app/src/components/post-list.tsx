@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState, type ReactElement } from 'rea
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
 import { PostCard } from '@/components/post-card';
-import { useTabBarSpace } from '@/components/tab-bar';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
 import { Radius, Spacing, useTheme } from '@/constants/theme';
 import { get, post } from '@/lib/api';
@@ -26,7 +25,6 @@ export function PostList({
   empty,
   autoScroll = null,
   remember = false,
-  seeThrough = false,
 }: {
   feed: ReturnType<typeof usePosts>;
   header?: ReactElement;
@@ -35,11 +33,8 @@ export function PostList({
   autoScroll?: number | null;
   /** Adds posts seen here to the viewer's Last viewed list. */
   remember?: boolean;
-  /** Lets the screen's own background show behind the posts. */
-  seeThrough?: boolean;
 }) {
   const t = useTheme();
-  const bottom = useTabBarSpace();
   const list = useRef<FlatList<Row>>(null);
   const firstVisible = useRef(0);
   const focused = useIsFocused();
@@ -119,8 +114,8 @@ export function PostList({
       onEndReached={feed.loadMore}
       onEndReachedThreshold={0.5}
       refreshControl={<RefreshControl refreshing={feed.refreshing} onRefresh={feed.refresh} tintColor={t.primary} />}
-      contentContainerStyle={{ paddingBottom: bottom }}
-      style={{ backgroundColor: seeThrough ? 'transparent' : t.background }}
+      contentContainerStyle={{ paddingBottom: Spacing.six }}
+      style={{ backgroundColor: t.background }}
     />
   );
 }
@@ -177,7 +172,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
 }
 
 const styles = StyleSheet.create({
-  wrap: { marginHorizontal: Spacing.two, marginBottom: Spacing.two, borderRadius: Radius.xl, paddingVertical: Spacing.three, gap: Spacing.two },
+  wrap: { paddingVertical: Spacing.three, gap: Spacing.two },
   scroll: { gap: Spacing.two, paddingHorizontal: Spacing.three },
   card: { width: 150, padding: Spacing.three, borderRadius: Radius.lg, borderWidth: StyleSheet.hairlineWidth, gap: Spacing.two, alignItems: 'center' },
 });

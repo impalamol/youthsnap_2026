@@ -16,7 +16,7 @@ import { useMe } from '@/lib/session';
 import type { PostControls, PostPhoto, PostTag } from '@/lib/types';
 import { VIDEO_FILL, REEL_MAX_MS, TWO_MINUTE_MAX_MS, formatSeconds, videoDurationMs } from '@/lib/video';
 
-type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare';
+type Kind = 'text' | 'photo' | 'video' | 'link' | 'dare' | 'poem' | 'blog';
 
 const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'text', label: '✍️ Text' },
@@ -24,9 +24,18 @@ const KINDS: { kind: Kind; label: string }[] = [
   { kind: 'video', label: '🎬 Reel' },
   { kind: 'link', label: '🔗 Link' },
   { kind: 'dare', label: '🔥 Dare' },
+  { kind: 'poem', label: '🪶 Poetry' },
+  { kind: 'blog', label: '📖 Blog' },
 ];
 
 const MAX_PHOTOS = 10;
+
+const TEXT_LABEL: Partial<Record<Kind, string>> = { text: "What's happening?", dare: 'Your dare', poem: 'Your poem', blog: 'Your blog' };
+const PLACEHOLDER: Partial<Record<Kind, string>> = {
+  dare: 'I dare @friend to…',
+  poem: 'A sher, a charoli, a few lines…\nin any language',
+  blog: 'Tell the whole story…',
+};
 
 const DEFAULT_CONTROLS: PostControls = {
   views: true,
@@ -63,7 +72,10 @@ export default function ComposeScreen() {
 
   const setControl = (key: keyof PostControls) => (value: boolean) => setControls((c) => ({ ...c, [key]: value }));
   const hashtagCount = (`${title} ${body}`.match(/#[\p{L}\p{M}\p{N}_]+/gu) ?? []).length;
-  const bodyLimit = kind === 'dare' ? 300 : 2000;
+  const bodyLimit = kind === 'dare' ? 300 : kind === 'blog' ? 20_000 : 2000;
+
+  const maxPhotos = kind === 'blog' ? 1 : MAX_PHOTOS;
+  const chosen = images.slice(0, maxPhotos);
 
   const pickImages = async () => {
     const res = await ImagePicker.launchImageLibraryAsync({
@@ -71,10 +83,10 @@ export default function ComposeScreen() {
       quality: 0.85,
       allowsMultipleSelection: true,
       orderedSelection: true,
-      selectionLimit: MAX_PHOTOS - images.length,
+      selectionLimit: maxPhotos - images.length,
     });
     // Some Android pickers ignore the selection limit.
-    if (!res.canceled) setImages((list) => [...list, ...res.assets].slice(0, MAX_PHOTOS));
+    if (!res.canceled) setImages((list) => [...list, ...res.assets].slice(0, maxPhotos));
   };
 
   const pickVideo = async () => {
@@ -89,7 +101,7 @@ export default function ComposeScreen() {
       const asset = await (kind === 'video' ? recordVideo(videoLimit) : takePhoto());
       if (!asset) return;
       if (kind === 'video') await acceptVideo(asset);
-      else setImages((list) => [...list, asset].slice(0, MAX_PHOTOS));
+      else setImages((list) => [...list, asset].slice(0, maxPhotos));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not open the camera.');
     }
@@ -110,22 +122,23 @@ export default function ComposeScreen() {
     try {
       const mediaUrl = kind === 'video' && video ? (await uploadMedia(video.asset, setProgress)).url : undefined;
       const photos: PostPhoto[] = [];
-      if (kind === 'photo') {
+      if (kind === 'photo' || kind === 'blog') {
         // One at a time, so a slow connection isn't split ten ways.
-        for (const [i, image] of images.entries()) {
-          const { url } = await uploadMedia(image, (f) => setProgress((i + f) / images.length));
+        for (const [i, image] of chosen.entries()) {
+          const { url } = await uploadMedia(image, (f) => setProgress((i + f) / chosen.length));
           photos.push({ url, aspect: image.width && image.height ? image.width / image.height : 1 });
         }
       }
       await post('/posts', {
-        kind,
+        // A poem and a blog are text; a cover photo makes the blog a photo post.
+        kind: kind === 'poem' ? 'text' : kind === 'blog' ? (photos.length ? 'photo' : 'text') : kind,
         body,
-        title: title || undefined,
+        title: kind === 'text' || kind === 'dare' ? undefined : title.trim() || undefined,
         mediaUrl,
         photos: photos.length ? photos : undefined,
         linkUrl: kind === 'link' ? linkUrl.trim() : undefined,
         durationMs: kind === 'video' ? video?.durationMs : undefined,
-        format: kind === 'video' && twoMinute ? 'two_minute' : undefined,
+        format: kind === 'poem' || kind === 'blog' ? kind : kind === 'video' && twoMinute ? 'two_minute' : undefined,
         challengeId: params.challengeId ? Number(params.challengeId) : undefined,
         controls,
         tags: tags.map((x) => ({ snapname: x.user.snapname, isPrivate: x.isPrivate })),
@@ -141,6 +154,8 @@ export default function ComposeScreen() {
 
   const canPost =
     (kind === 'text' && body.trim()) ||
+    (kind === 'poem' && body.split('\n').filter((line) => line.trim()).length >= 2) ||
+    (kind === 'blog' && title.trim() && body.trim()) ||
     (kind === 'photo' && images.length > 0) ||
     (kind === 'video' && video) ||
     (kind === 'link' && linkUrl.trim()) ||
@@ -168,6 +183,12 @@ export default function ComposeScreen() {
           {kind === 'dare' && (
             <AppText variant="small" color="textSecondary">
               Speak your mind with courage 💪 Tag someone with @snapname to dare them.
+            </AppText>
+          )}
+
+          {kind === 'poem' && (
+            <AppText variant="small" color="textSecondary">
+              Speak in Poetry 🪶 Write at least two lines. People answer your poem in poetry too.
             </AppText>
           )}
 
@@ -209,25 +230,25 @@ export default function ComposeScreen() {
           )}
 
           {kind !== 'text' && kind !== 'dare' && kind !== 'video' && (
-            <Field label="Title (SnapTitle)" value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
+            <Field label={kind === 'poem' ? 'Title (optional)' : kind === 'blog' ? 'Blog title' : 'Title (SnapTitle)'} value={title} onChangeText={setTitle} maxLength={200} placeholder="Give it a title" />
           )}
 
-          {kind === 'photo' &&
+          {(kind === 'photo' || kind === 'blog') &&
             (images.length === 0 ? (
               <Pressable
                 onPress={pickImages}
-                style={[styles.picker, { borderColor: t.border, backgroundColor: t.surface }]}
+                style={[styles.picker, kind === 'blog' && styles.cover, { borderColor: t.border, backgroundColor: t.surface }]}
                 accessibilityRole="button"
-                accessibilityLabel="Choose photos">
+                accessibilityLabel={kind === 'blog' ? 'Choose a cover photo' : 'Choose photos'}>
                 <View style={{ alignItems: 'center', gap: Spacing.two }}>
                   <Icon name="images" size={40} color={t.textSecondary} />
-                  <AppText color="textSecondary">Tap to choose photos</AppText>
-                  <AppText variant="caption">Up to {MAX_PHOTOS} in one post</AppText>
+                  <AppText color="textSecondary">{kind === 'blog' ? 'Add a cover photo (optional)' : 'Tap to choose photos'}</AppText>
+                  {kind === 'photo' && <AppText variant="caption">Up to {MAX_PHOTOS} in one post</AppText>}
                 </View>
               </Pressable>
             ) : (
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: Spacing.two }}>
-                {images.map((image, i) => (
+                {chosen.map((image, i) => (
                   <View key={image.uri + i} style={[styles.thumb, { backgroundColor: t.surface }]}>
                     <Image source={{ uri: image.uri }} style={styles.preview} contentFit="cover" />
                     <Pressable
@@ -239,7 +260,7 @@ export default function ComposeScreen() {
                     </Pressable>
                   </View>
                 ))}
-                {images.length < MAX_PHOTOS && (
+                {images.length < maxPhotos && (
                   <Pressable
                     onPress={pickImages}
                     style={[styles.thumb, styles.addMore, { borderColor: t.border, backgroundColor: t.surface }]}
@@ -266,12 +287,12 @@ export default function ComposeScreen() {
           )}
 
           <Field
-            label={kind === 'dare' ? 'Your dare' : kind === 'text' ? "What's happening?" : 'Caption'}
+            label={TEXT_LABEL[kind] ?? 'Caption'}
             value={body}
             onChangeText={setBody}
             multiline
             maxLength={bodyLimit}
-            placeholder={kind === 'dare' ? 'I dare @friend to…' : 'Share a moment… use #hashtags in any language'}
+            placeholder={PLACEHOLDER[kind] ?? 'Share a moment… use #hashtags in any language'}
             hint={`${body.length}/${bodyLimit}${hashtagCount ? ` · ${hashtagCount}/30 hashtags` : ''}`}
             error={hashtagCount > 30 ? 'Use at most 30 hashtags.' : null}
           />
@@ -322,6 +343,7 @@ function VideoPreview({ uri }: { uri: string }) {
 const styles = StyleSheet.create({
   kinds: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
   picker: { aspectRatio: 1, borderWidth: 1, borderStyle: 'dashed', borderRadius: Radius.lg, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' },
+  cover: { aspectRatio: 2.4 },
   thumb: { width: 160, height: 200, borderRadius: Radius.md, overflow: 'hidden' },
   addMore: { alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderStyle: 'dashed' },
   remove: { position: 'absolute', top: 8, right: 8, backgroundColor: 'rgba(0,0,0,0.6)', borderRadius: Radius.pill, padding: 4 },
