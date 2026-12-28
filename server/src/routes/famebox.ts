@@ -77,11 +77,10 @@ export function fameboxRoutes(db: DB): Router {
     const today = dayOf(Date.now());
     const frames = rows.flatMap(({ day, post_id }) => (posts.has(post_id) ? [{ day, post: posts.get(post_id)! }] : []));
     const frame = frames.find((f) => f.day === today);
-    const count = (column: 'followee_id' | 'follower_id') =>
-      (db.prepare(`SELECT COUNT(*) n FROM follows WHERE ${column} = (SELECT author_id FROM posts WHERE id = ?)`).get(frame!.post.id) as { n: number }).n;
+    const about = frame && (db.prepare('SELECT u.bio FROM users u JOIN posts p ON p.author_id = u.id WHERE p.id = ?').get(frame.post.id) as { bio: string | null });
     res.json({
       day: today,
-      frame: frame ? { ...frame, followers: count('followee_id'), following: count('follower_id') } : null,
+      frame: frame ? { ...frame, bio: about!.bio } : null,
       past: frames.filter((f) => f.day !== today),
     });
   });

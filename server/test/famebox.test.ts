@@ -28,8 +28,10 @@ test('an active adult with a public account is in the frame each day, and not ag
   await call('POST', `/posts/${mine[0]}/react`, { value: 1 }, viewer.token);
   await call('POST', `/users/${a.snapname}/follow`, undefined, viewer.token);
 
+  await call('PATCH', '/users/me', { bio: 'I paint' }, a.token);
+
   const today = await box(viewer);
-  assert.deepEqual([today.frame.post.id, today.frame.followers, today.frame.following, today.past], [mine[0], 1, 0, []]);
+  assert.deepEqual([today.frame.post.id, today.frame.bio, today.past], [mine[0], 'I paint', []]);
   const told = (await call('GET', '/notifications', undefined, a.token)).body.notifications.filter((n: { type: string }) => n.type === 'famebox');
   assert.equal(told.length, 1);
 

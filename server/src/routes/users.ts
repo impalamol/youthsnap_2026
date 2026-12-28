@@ -213,18 +213,21 @@ export function userRoutes(db: DB, uploadDir: string) {
   r.get('/me/follow-requests', (req, res) => res.json({ users: requesters(req).map(authorView) }));
 
   /** People to follow: not followed yet, not blocked, most-followed first. */
+  /** Up to four SnapStars, a different few each time, then the people with the most followers. */
   r.get('/suggestions', (req, res) => {
-    const rows = db
-      .prepare(
-        `SELECT u.* FROM users u
-         WHERE u.id != ?1 AND u.verified = 1
-           AND u.id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
-           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
-         ORDER BY (SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id) DESC, u.id DESC
-         LIMIT 10`,
-      )
-      .all(me(req)) as unknown as UserRow[];
-    res.json({ users: rows.map(authorView) });
+    const pick = (where: string, order: string, limit: number) =>
+      db
+        .prepare(
+          `SELECT u.* FROM users u
+           WHERE u.id != ?1 AND u.verified = 1 AND ${where}
+             AND u.id NOT IN (SELECT followee_id FROM follows WHERE follower_id = ?1)
+             AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1 UNION SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+           ORDER BY ${order} LIMIT ${limit}`,
+        )
+        .all(me(req)) as unknown as UserRow[];
+    const stars = pick('u.star_rank IS NOT NULL AND u.is_private = 0', 'random()', 4);
+    const others = pick('u.star_rank IS NULL', '(SELECT COUNT(*) FROM follows f WHERE f.followee_id = u.id) DESC, u.id DESC', 10 - stars.length);
+    res.json({ users: [...stars, ...others].map(authorView) });
   });
 
   r.get('/:snapname', (req, res) => res.json({ user: fullProfile(req, findUser(req)) }));

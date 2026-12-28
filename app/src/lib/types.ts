@@ -5,6 +5,8 @@ export interface Author {
   nativeName: string | null;
   avatarUrl: string | null;
   activityStatus: string;
+  /** One of the people with the most followers and activity. */
+  isStar?: boolean;
 }
 
 export type Gender = 'female' | 'male';

@@ -1,9 +1,9 @@
-import { Link, useScrollToTop } from 'expo-router';
+import { Link, router, useScrollToTop } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
-import { PersonName } from '@/components/person-name';
+import { PersonName, SnapStarMark } from '@/components/person-name';
 import { PostCard } from '@/components/post-card';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
 import { FeedCard, Spacing, useTheme } from '@/constants/theme';
@@ -143,7 +143,11 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
   return (
     <View style={[styles.wrap, { backgroundColor: t.surface }]}>
       <View style={[styles.strip, { backgroundColor: t.surfaceSoft }]}>
-        <AppText variant="label">{title}</AppText>
+        <AppText variant="label" style={{ flex: 1 }}>{title}</AppText>
+        <Pressable onPress={() => router.push('/snapstars')} hitSlop={12} accessibilityRole="link" style={styles.more}>
+          <SnapStarMark />
+          <AppText variant="caption" color="primary" style={{ fontWeight: '600' }}>SnapStars</AppText>
+        </Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.scroll}>
         {users.map((u) => {
@@ -155,7 +159,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
                   <Avatar user={u} size={56} showStatus />
                   <PersonName user={u} gap={t.surfaceSoft} />
                   <AppText variant="caption" numberOfLines={1}>
-                    @{u.snapname}
+                    {u.isStar ? 'SnapStar' : `@${u.snapname}`}
                   </AppText>
                 </Pressable>
               </Link>
@@ -182,7 +186,8 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
 const styles = StyleSheet.create({
   // The same shape as a post.
   wrap: { marginHorizontal: FeedCard.margin, marginBottom: 10, padding: FeedCard.edge, borderRadius: FeedCard.corner + FeedCard.edge, gap: FeedCard.edge + 1, overflow: 'hidden' },
-  strip: { borderRadius: FeedCard.corner, paddingHorizontal: 14, paddingVertical: 12 },
+  more: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  strip: { flexDirection: 'row', alignItems: 'center', borderRadius: FeedCard.corner, paddingHorizontal: 14, paddingVertical: 12 },
   scroll: { gap: FeedCard.edge + 1 },
   card: { width: 150, padding: Spacing.three, borderRadius: FeedCard.corner, gap: Spacing.two, alignItems: 'center' },
 });

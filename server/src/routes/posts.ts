@@ -587,7 +587,7 @@ export function postRoutes(db: DB, previewLink: LinkPreviewer) {
     const row = getRow(req);
     const comments = db
       .prepare(
-        `SELECT c.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status,
+        `SELECT c.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.star_rank,
            (SELECT COUNT(*) FROM comment_likes l WHERE l.comment_id = c.id) likes,
            EXISTS (SELECT 1 FROM comment_likes l WHERE l.comment_id = c.id AND l.user_id = ?2) liked
          FROM comments c JOIN users u ON u.id = c.author_id

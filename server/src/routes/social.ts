@@ -27,7 +27,7 @@ interface DiscussionRow {
   created_at: string;
 }
 
-const AUTHOR_COLUMNS = 'u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status';
+const AUTHOR_COLUMNS = 'u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.star_rank';
 
 /**
  * Public discussions, or followers-only ones where the viewer follows the author or was invited.

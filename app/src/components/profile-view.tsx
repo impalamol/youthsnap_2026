@@ -96,6 +96,7 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
               {profile.isPrivate && '🔒 '}
               {status.emoji} {status.label}
               {profile.professional && ` · ${profile.professional.category}`}
+              {profile.isStar && ' · SnapStar'}
               {profile.buddy === 'buddies' && ' · 💛 B-Buddy'}
             </AppText>
             <View style={styles.stats}>

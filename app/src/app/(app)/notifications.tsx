@@ -37,6 +37,7 @@ const OWN: Record<string, string> = {
   award_week: '🏅 Your post is Post of the Week!',
   award_month: '🏅 Your post is Post of the Month!',
   award_year: '🏆 Your post is Post of the Year!',
+  snapstar: '⭐ You are a SnapStar now!',
   famebox: '🌟 You are in the FameBox frame today!',
   award_viral: '🔥 Your post won the ViralFire badge!',
 };
@@ -55,7 +56,8 @@ export default function NotificationsScreen() {
   if (!items) return <Loading />;
 
   const open = (n: Notification) => {
-    if (n.type === 'follow_request') router.push('/follow-requests');
+    if (n.type === 'snapstar') router.push('/snapstars');
+    else if (n.type === 'follow_request') router.push('/follow-requests');
     else if (n.type === 'login') router.push('/safety');
     else if (n.type === 'content_removed') router.push({ pathname: '/info/[page]', params: { page: 'rules' } });
     else if (n.type === 'buddy_request') router.push('/buddies');

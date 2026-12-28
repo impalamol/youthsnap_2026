@@ -490,6 +490,8 @@ function migrate(db: DB) {
   }
   // Professional accounts: JSON, see professionalSchema in routes/users.ts. Null for a personal account.
   if (!hasColumn('users', 'professional')) db.exec('ALTER TABLE users ADD COLUMN professional TEXT');
+  if (!hasColumn('users', 'star_rank')) db.exec('ALTER TABLE users ADD COLUMN star_rank INTEGER');
+  db.exec('CREATE INDEX IF NOT EXISTS users_star ON users(star_rank) WHERE star_rank IS NOT NULL');
   if (!hasColumn('messages', 'kind')) {
     db.exec("ALTER TABLE messages ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'"); // text | photo | post | voice
     db.exec('ALTER TABLE messages ADD COLUMN media_url TEXT');

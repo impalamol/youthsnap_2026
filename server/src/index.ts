@@ -2,6 +2,7 @@ import { resolve } from 'node:path';
 import { createApp } from './app.ts';
 import { grantAwards } from './awards.ts';
 import { openDb } from './db.ts';
+import { rankStars } from './snapstars.ts';
 
 const port = Number(process.env.PORT ?? 4000);
 // Only `npm run dev` sends login codes back to the app. A server started any other way never does, even if NODE_ENV was forgotten.
@@ -11,12 +12,16 @@ const app = createApp(db, { uploadDir: resolve(process.env.UPLOAD_DIR ?? 'upload
 
 app.listen(port, () => console.log(`YouthSnap API on http://localhost:${port}${isDev ? ' (dev: OTPs returned in responses)' : ''}`));
 
-const award = () => {
-  try {
-    grantAwards(db);
-  } catch (err) {
-    console.error(err);
-  }
+const repeat = (job: () => void, minutes: number) => {
+  const run = () => {
+    try {
+      job();
+    } catch (err) {
+      console.error(err);
+    }
+  };
+  run();
+  setInterval(run, minutes * 60_000);
 };
-award();
-setInterval(award, 10 * 60_000);
+repeat(() => grantAwards(db), 10);
+repeat(() => rankStars(db), 60);

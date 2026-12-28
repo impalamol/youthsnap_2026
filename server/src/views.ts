@@ -18,6 +18,8 @@ export interface UserRow {
   bio: string | null;
   avatar_url: string | null;
   activity_status: string;
+  /** Place among the SnapStars, or null. See snapstars.ts. */
+  star_rank: number | null;
   verified: number;
   is_admin: number;
   is_private: number;
@@ -75,7 +77,7 @@ export const ACTIVITY_STATUSES = [
 ] as const;
 
 /** Compact author info embedded in posts, comments, notifications. */
-export function authorView(u: Pick<UserRow, 'snapname' | 'first_name' | 'last_name' | 'nickname' | 'native_name' | 'avatar_url' | 'activity_status'>) {
+export function authorView(u: Pick<UserRow, 'snapname' | 'first_name' | 'last_name' | 'nickname' | 'native_name' | 'avatar_url' | 'activity_status' | 'star_rank'>) {
   return {
     snapname: u.snapname,
     name: `${u.first_name} ${u.last_name}`,
@@ -83,6 +85,7 @@ export function authorView(u: Pick<UserRow, 'snapname' | 'first_name' | 'last_na
     nativeName: u.native_name,
     avatarUrl: u.avatar_url,
     activityStatus: u.activity_status,
+    isStar: u.star_rank !== null,
   };
 }
 
@@ -157,7 +160,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
 }
 
 const POST_SELECT = `
-  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.gender, u.dob
+  SELECT p.*, u.snapname, u.first_name, u.last_name, u.nickname, u.native_name, u.avatar_url, u.activity_status, u.star_rank, u.gender, u.dob
   FROM posts p JOIN users u ON u.id = p.author_id`;
 
 /**

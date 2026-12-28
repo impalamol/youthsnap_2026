@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Pressable, StyleSheet, View, type ColorValue, type StyleProp, type TextStyle } from 'react-native';
-import Svg, { Path } from 'react-native-svg';
+import Svg, { Circle, Path } from 'react-native-svg';
 
 import { AppText } from '@/components/ui';
 import { useTheme } from '@/constants/theme';
@@ -40,6 +40,18 @@ export function FollowHearts({
   );
 }
 
+/** The SnapStar badge beside a name. */
+export function SnapStarMark({ size = 15 }: { size?: number }) {
+  return (
+    <View accessible accessibilityLabel="SnapStar">
+      <Svg width={size} height={size} viewBox="0 0 24 24">
+        <Circle cx={12} cy={12} r={12} fill="#12081C" />
+        <Path d="M12 4.200l2.300 4.900 5.300.7-3.900 3.700 1 5.300-4.700-2.600-4.700 2.600 1-5.300-3.900-3.700 5.300-.7z" fill="#F5DC2A" />
+      </Svg>
+    </View>
+  );
+}
+
 /** A person's name, with the follow hearts when you follow them. */
 export function PersonName({
   user,
@@ -66,6 +78,7 @@ export function PersonName({
       <AppText variant={variant} numberOfLines={1} style={[{ flexShrink: 1 }, style]}>
         {displayName(user)}
       </AppText>
+      {user.isStar && <SnapStarMark size={variant === 'heading' ? 19 : 15} />}
       {show && (
         <FollowHearts
           following={followed}
@@ -80,7 +93,7 @@ export function PersonName({
 }
 
 /** Small Follow button for someone's post. Gone once you follow them. */
-export function FollowButton({ snapname, onMedia }: { snapname: string; onMedia?: boolean }) {
+export function FollowButton({ snapname, onMedia, big }: { snapname: string; onMedia?: boolean; /** The one large button of FameBox. */ big?: boolean }) {
   const t = useTheme();
   const { user: me } = useSession();
   const { hearts, ready, reload } = useHearts();
@@ -106,8 +119,8 @@ export function FollowButton({ snapname, onMedia }: { snapname: string; onMedia?
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={state === 'requested' ? 'Requested' : `Follow ${snapname}`}
-      style={[styles.follow, onMedia ? styles.onMedia : { backgroundColor: state === 'requested' ? t.surfaceStrong : t.primary }, state === 'busy' && { opacity: 0.6 }]}>
-      <AppText variant="caption" style={{ fontWeight: '600', color: onMedia ? '#fff' : state === 'requested' ? t.text : t.primaryText }}>
+      style={[styles.follow, onMedia ? styles.onMedia : { backgroundColor: state === 'requested' ? t.surfaceStrong : t.primary }, big && styles.big, state === 'busy' && { opacity: 0.6 }]}>
+      <AppText variant="caption" style={{ fontWeight: '600', ...(big && styles.bigText), color: big ? '#12081C' : onMedia ? '#fff' : state === 'requested' ? t.text : t.primaryText }}>
         {state === 'requested' ? 'Requested' : 'Follow'}
       </AppText>
     </Pressable>
@@ -116,6 +129,8 @@ export function FollowButton({ snapname, onMedia }: { snapname: string; onMedia?
 
 const styles = StyleSheet.create({
   follow: { minHeight: 28, justifyContent: 'center', paddingHorizontal: 12, borderRadius: 14 },
+  big: { flex: 1, height: 54, borderRadius: 27, alignItems: 'center', justifyContent: 'center', backgroundColor: '#F5DC2A' },
+  bigText: { fontSize: 17, lineHeight: 22, fontWeight: '800' },
   onMedia: { borderWidth: 1, borderColor: '#fff', backgroundColor: 'rgba(0,0,0,0.25)' },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: 3, flexShrink: 1 },
 });
