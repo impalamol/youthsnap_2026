@@ -1,9 +1,10 @@
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
-import type { ReactElement } from 'react';
+import { useRef, type ReactElement } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { Rise, useGrow, useSettled } from '@/components/motion';
 import { AppText, Column, ErrorBanner, Loading } from '@/components/ui';
 import { MaxContentWidth, Spacing, useTheme } from '@/constants/theme';
 import { mediaUri } from '@/lib/api';
@@ -16,12 +17,13 @@ const COLUMNS = 3;
 /** Three-column photo and video grid, used on profiles and Explore. */
 export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof usePosts>; header?: ReactElement; empty?: ReactElement }) {
   const t = useTheme();
+  const settled = useSettled(feed.posts.length > 0);
   return (
     <FlatList
       data={feed.posts}
       numColumns={COLUMNS}
       keyExtractor={(p) => String(p.id)}
-      renderItem={({ item }) => <Tile post={item} />}
+      renderItem={({ item, index }) => <Tile post={item} place={settled || index >= 12 ? null : index} />}
       columnWrapperStyle={styles.row}
       ListHeaderComponent={
         <Column>
@@ -44,37 +46,48 @@ export function PostGrid({ feed, header, empty }: { feed: ReturnType<typeof useP
   );
 }
 
-function Tile({ post }: { post: Post }) {
+/** `place` is where it is on the first screen, for its turn to appear, or null. */
+function Tile({ post, place }: { post: Post; place: number | null }) {
   const t = useTheme();
+  const grow = useGrow();
+  const tile = useRef<View>(null);
   const isVideo = post.kind === 'video';
+  const color = isVideo ? '#17191C' : t.surface;
+  const open = () =>
+    grow(tile.current, { from: color, to: t.background, corner: 0, image: isVideo ? undefined : mediaUri(post.mediaUrl) }, () =>
+      router.push({ pathname: '/post/[id]', params: { id: post.id, grown: '1' } }),
+    );
   return (
-    <Pressable
-      onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
-      accessibilityRole="link"
-      accessibilityLabel={`${isVideo ? 'Video' : 'Photo'} by ${post.author.snapname}${post.title ? `: ${post.title}` : ''}`}
-      style={({ pressed }) => [styles.tile, { backgroundColor: isVideo ? '#17191C' : t.surface, opacity: pressed ? 0.8 : 1 }]}>
-      {isVideo ? (
-        <>
-          <AppText variant="caption" numberOfLines={3} style={styles.caption}>
-            {post.body}
-          </AppText>
-          <View style={styles.views}>
-            <Icon name="play-fill" size={14} color="#fff" />
-            {post.views !== null && (
-              <AppText variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
-                {compact(post.views)}
-              </AppText>
-            )}
-          </View>
-        </>
-      ) : (
-        <Image source={{ uri: mediaUri(post.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
-      )}
-      {post.pinned && <Icon name="push-pin-fill" size={16} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
-      {(isVideo || post.photos.length > 1) && (
-        <Icon name={isVideo ? 'film-slate-fill' : 'copy-fill'} size={16} color="#fff" style={[styles.badge, { right: 7 }]} />
-      )}
-    </Pressable>
+    <Rise i={place === null ? 0 : Math.floor(place / COLUMNS) + (place % COLUMNS) / 2} still={place === null} style={styles.tile}>
+      <Pressable
+        ref={tile}
+        onPress={open}
+        accessibilityRole="link"
+        accessibilityLabel={`${isVideo ? 'Video' : 'Photo'} by ${post.author.snapname}${post.title ? `: ${post.title}` : ''}`}
+        style={({ pressed }) => [{ flex: 1, backgroundColor: color, opacity: pressed ? 0.8 : 1 }]}>
+        {isVideo ? (
+          <>
+            <AppText variant="caption" numberOfLines={3} style={styles.caption}>
+              {post.body}
+            </AppText>
+            <View style={styles.views}>
+              <Icon name="play-fill" size={14} color="#fff" />
+              {post.views !== null && (
+                <AppText variant="caption" style={{ color: '#fff', fontWeight: '700' }}>
+                  {compact(post.views)}
+                </AppText>
+              )}
+            </View>
+          </>
+        ) : (
+          <Image source={{ uri: mediaUri(post.mediaUrl) }} style={StyleSheet.absoluteFill} contentFit="cover" recyclingKey={String(post.id)} transition={150} />
+        )}
+        {post.pinned && <Icon name="push-pin-fill" size={16} color="#fff" style={[styles.badge, { left: 7 }]} accessibilityLabel="Pinned" />}
+        {(isVideo || post.photos.length > 1) && (
+          <Icon name={isVideo ? 'film-slate-fill' : 'copy-fill'} size={16} color="#fff" style={[styles.badge, { right: 7 }]} />
+        )}
+      </Pressable>
+    </Rise>
   );
 }
 

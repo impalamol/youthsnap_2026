@@ -6,10 +6,10 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
-import { AppText, Avatar, Button, Chip, Column, ErrorBanner, Field, ToggleRow } from '@/components/ui';
+import { AppText, Avatar, Button, Chip, Column, Divider, ErrorBanner, Field, ToggleRow } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { api, mediaUri, uploadMedia } from '@/lib/api';
-import { ACTIVITY_STATUSES } from '@/lib/format';
+import { ACTIVITY_STATUSES, BIO_MAX } from '@/lib/format';
 import { clips } from '@/lib/names';
 import { useMe, useSession } from '@/lib/session';
 import type { Me } from '@/lib/types';
@@ -64,7 +64,7 @@ export default function EditProfileScreen() {
     setSaving(true);
     setError(null);
     try {
-      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, gender, bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
+      const res = await api<{ user: Me }>('PATCH', '/users/me', { nickname, nativeName, gender, bio: bio === (me.bio ?? '') ? undefined : bio, activityStatus: status, avatarUrl, coverUrls, isPrivate, photoNotice: newPhoto ? photoNotice : 'nobody' });
       setUser(res.user);
       router.back();
     } catch (e) {
@@ -84,6 +84,7 @@ export default function EditProfileScreen() {
               {uploading ? 'Uploading…' : 'Change profile photo'}
             </AppText>
           </Pressable>
+          <Divider />
 
           <View style={{ gap: Spacing.two }}>
             <AppText variant="label">Cover photos</AppText>
@@ -124,7 +125,10 @@ export default function EditProfileScreen() {
             </View>
           )}
 
+          <Divider />
+
           <Field label="Nickname" value={nickname} onChangeText={setNickname} maxLength={40} hint="Shown on your SnapWall instead of your full name." />
+          <Divider />
           <Field
             label="Name in my language"
             value={nativeName}
@@ -133,16 +137,19 @@ export default function EditProfileScreen() {
             placeholder="e.g. आरव देशमुख"
             hint="Write your name in Devanagari, Gujarati, Bengali, Tamil… It isn’t shown next to your name, but people can find you by it."
           />
+          <Divider />
           <View style={{ gap: Spacing.two }}>
             <AppText variant="label">I am</AppText>
             <View style={styles.statuses}>
-              {([['female', 'Girl'], ['male', 'Boy'], [null, 'Rather not say']] as const).map(([value, label]) => (
+              {([['male', 'Male'], ['female', 'Female'], [null, 'Rather not say']] as const).map(([value, label]) => (
                 <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
               ))}
             </View>
-            <AppText variant="caption">Colours the hearts next to names: pink for a girl, blue for a boy, gray if you’d rather not say. {me.isMinor ? 'Only people who follow you see your colour.' : 'People who see your posts see your colour.'}</AppText>
+            <AppText variant="caption">Colours the hearts next to names: pink for female, blue for male, gray if you’d rather not say. {me.isMinor ? 'Only people who follow you see your colour.' : 'People who see your posts see your colour.'}</AppText>
           </View>
-          <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={300} hint={`${bio.length}/300`} />
+          <Divider />
+          <Field label="Bio" value={bio} onChangeText={setBio} multiline maxLength={BIO_MAX} hint={`${bio.length}/${BIO_MAX}`} />
+          <Divider />
 
           <View style={{ gap: Spacing.two }}>
             <AppText variant="label">Activity status</AppText>
@@ -153,6 +160,7 @@ export default function EditProfileScreen() {
             </View>
           </View>
 
+          <Divider />
           <ToggleRow
             label="Private account"
             description={

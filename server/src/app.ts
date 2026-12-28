@@ -22,6 +22,7 @@ import { storyRoutes } from './routes/stories.ts';
 import { discussionRoutes, notificationRoutes, feedbackRoutes, reportRoutes, uploadRoutes } from './routes/social.ts';
 import { reminderRoutes } from './routes/reminders.ts';
 import { tagRoutes } from './routes/tags.ts';
+import { walletAdminRoutes, walletRoutes } from './routes/wallet.ts';
 import { userRoutes } from './routes/users.ts';
 
 export interface AppOptions {
@@ -72,6 +73,8 @@ export function createApp(db: DB, opts: AppOptions) {
   app.use('/famebox', fameboxRoutes(db));
   app.use('/contests', contestRoutes(db));
   app.use('/snapstars', snapstarRoutes(db));
+  app.use('/wallet', walletRoutes(db, { sendOtp: opts.sendOtp ?? consoleOtpSender, exposeDevOtp: !!opts.exposeDevOtp }));
+  app.use('/admin/wallet', walletAdminRoutes(db));
   app.use('/admin', adminRoutes(db, opts.uploadDir));
   app.use('/reports', reportRoutes(db));
   app.use('/feedback', feedbackRoutes(db));

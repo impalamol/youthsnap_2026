@@ -18,6 +18,8 @@ export interface UserRow {
   bio: string | null;
   avatar_url: string | null;
   activity_status: string;
+  mood: string | null;
+  mood_at: number | null; // epoch ms
   /** Place among the SnapStars, or null. See snapstars.ts. */
   star_rank: number | null;
   verified: number;
@@ -59,6 +61,12 @@ export interface PostRow {
   allow_download: number;
   created_at: string;
 }
+
+/** The names and emoji are in the app, see MOODS in format.ts. */
+export const MOODS = ['happy', 'loved', 'excited', 'chill', 'motivated', 'grateful', 'missing', 'bored', 'tired', 'stressed', 'sad', 'angry'] as const;
+const MOOD_MS = 24 * 60 * 60_000;
+/** A mood is of today: after 24 hours it is gone. */
+export const moodView = (u: UserRow) => (u.mood && Date.now() - (u.mood_at ?? 0) < MOOD_MS ? u.mood : null);
 
 export const ACTIVITY_STATUSES = [
   'available',
@@ -110,6 +118,7 @@ export function selfView(u: UserRow) {
     mobile: u.mobile,
     dob: u.dob,
     gender: u.gender,
+    mood: moodView(u),
     bio: u.bio,
     // 13–17 year olds get a restricted experience (no DMs from strangers, no contests, etc.).
     isMinor: ageOn(u.dob) < 18,
@@ -138,6 +147,7 @@ export function profileView(db: DB, u: UserRow, viewerId: number | undefined) {
   return {
     id: u.id,
     ...authorView(u),
+    mood: canSeeAccount(db, viewerId, u) ? moodView(u) : null,
     bio: u.bio,
     joinedAt: u.created_at,
     coverUrls: JSON.parse(u.cover_urls) as string[],

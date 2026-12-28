@@ -21,6 +21,8 @@ export interface Professional {
 }
 
 export interface Me extends Author {
+  /** Of the last 24 hours, see MOODS. */
+  mood: string | null;
   professional: Professional | null;
   id: number;
   gender: Gender | null;
@@ -48,6 +50,8 @@ export type NotificationGroup = 'likes' | 'comments' | 'follows' | 'tags' | 'inv
 export type AwardKind = 'day' | 'week' | 'month' | 'year' | 'viral';
 
 export interface Profile extends Author {
+  /** Of the last 24 hours, see MOODS. */
+  mood: string | null;
   id: number;
   bio: string | null;
   joinedAt: string;
@@ -341,4 +345,25 @@ export interface Reminder {
   isOwner: boolean;
   owner: Author;
   people: Author[];
+}
+
+/** All amounts in paise. */
+export interface WalletEntry {
+  id: number;
+  kind: 'gift' | 'reward' | 'withdrawal' | 'returned';
+  amount: number;
+  note: string | null;
+  createdAt: string;
+  from: Author | null;
+}
+export interface Wallet {
+  balance: number;
+  gifts: number;
+  rewards: number;
+  /** The last people who sent money. */
+  people: Author[];
+  last: WalletEntry | null;
+  waiting: { payout: number; to: string; createdAt: string } | null;
+  isAdult: boolean;
+  rules: { feePercent: number; gstPercent: number; min: number; max: number };
 }

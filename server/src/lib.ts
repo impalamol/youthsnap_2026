@@ -62,10 +62,10 @@ export type OtpPurpose = 'verify' | 'reset';
  * Delivers an OTP. Real SMS / email providers (MSG91, AWS SES, etc.) plug in here;
  * in development the code is only logged.
  */
-export type OtpSender = (to: { email: string; mobile: string }, code: string, purpose: OtpPurpose) => void;
+export type OtpSender = (to: { email?: string; mobile?: string }, code: string, purpose: OtpPurpose | 'withdraw') => void;
 
 export const consoleOtpSender: OtpSender = (to, code, purpose) => {
-  console.log(`[otp] ${purpose} code for ${to.email} / ${to.mobile}: ${code}`);
+  console.log(`[otp] ${purpose} code for ${[to.email, to.mobile].filter(Boolean).join(' / ')}: ${code}`);
 };
 
 export function issueOtp(db: DB, userId: number, purpose: OtpPurpose): string {

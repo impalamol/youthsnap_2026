@@ -81,6 +81,7 @@ export default function AdminScreen() {
           <Chip label={`Reports ${data?.reports.length ?? ''}`} selected={tab === 'reports'} onPress={() => setTab('reports')} />
           <Chip label={`Feedback ${data?.feedback.length ?? ''}`} selected={tab === 'feedback'} onPress={() => setTab('feedback')} />
           <Chip label={`Suspended ${data?.users.length ?? ''}`} selected={tab === 'suspended'} onPress={() => setTab('suspended')} />
+          <Chip label="Payouts" onPress={() => router.push('/admin/payouts')} />
           <Chip label="Special days" onPress={() => router.push('/admin/days')} />
         </ScrollView>
         <ErrorBanner message={error} />

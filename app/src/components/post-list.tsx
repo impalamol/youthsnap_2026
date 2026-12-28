@@ -1,8 +1,9 @@
-import { Link, router, useScrollToTop } from 'expo-router';
+import { router, useScrollToTop } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
-import { useCallback, useEffect, useRef, useState, type ReactElement } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactElement, type ReactNode } from 'react';
 import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View, type ViewToken } from 'react-native';
 
+import { Rise, useGrow, useSettled } from '@/components/motion';
 import { PersonName, SnapStarMark } from '@/components/person-name';
 import { PostCard } from '@/components/post-card';
 import { AppText, Avatar, Button, Column, ErrorBanner, Loading } from '@/components/ui';
@@ -80,6 +81,7 @@ export function PostList({
   });
 
   const count = rows.length;
+  const settled = useSettled(count > 0);
   useEffect(() => {
     if (!autoScroll || !focused || !count) return;
     const go = (index: number) => {
@@ -99,14 +101,16 @@ export function PostList({
       onScrollToIndexFailed={({ averageItemLength, index }) => list.current?.scrollToOffset({ offset: averageItemLength * index, animated: true })}
       data={rows}
       keyExtractor={(r) => (r.type === 'post' ? `p${feed.posts[r.index].id}` : r.key)}
-      renderItem={({ item }) => (
-        <Column>
-          {item.type === 'post' ? (
-            <PostCard post={feed.posts[item.index]} onChange={feed.update} onDelete={feed.remove} />
-          ) : (
-            <Suggestions />
-          )}
-        </Column>
+      renderItem={({ item, index }) => (
+        <Rise i={index} still={settled || index > 3}>
+          <Column>
+            {item.type === 'post' ? (
+              <PostCard post={feed.posts[item.index]} onChange={feed.update} onDelete={feed.remove} />
+            ) : (
+              <Suggestions />
+            )}
+          </Column>
+        </Rise>
       )}
       ListHeaderComponent={
         <Column>
@@ -153,16 +157,7 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
         {users.map((u) => {
           const state = followed.get(u.snapname);
           return (
-            <View key={u.snapname} style={[styles.card, { backgroundColor: t.surfaceSoft }]}>
-              <Link href={{ pathname: '/user/[snapname]', params: { snapname: u.snapname } }} asChild>
-                <Pressable style={{ alignItems: 'center', gap: Spacing.one }}>
-                  <Avatar user={u} size={56} showStatus />
-                  <PersonName user={u} gap={t.surfaceSoft} />
-                  <AppText variant="caption" numberOfLines={1}>
-                    {u.isStar ? 'SnapStar' : `@${u.snapname}`}
-                  </AppText>
-                </Pressable>
-              </Link>
+            <SuggestionCard key={u.snapname} user={u}>
               <Button
                 small
                 title={state ?? 'Follow'}
@@ -175,10 +170,33 @@ export function Suggestions({ title = 'People you may know' }: { title?: string 
                 disabled={!!state}
                 style={{ alignSelf: 'stretch' }}
               />
-            </View>
+            </SuggestionCard>
           );
         })}
       </ScrollView>
+    </View>
+  );
+}
+
+/** Somebody to follow. The card grows into their profile. */
+function SuggestionCard({ user, children }: { user: Author; children: ReactNode }) {
+  const t = useTheme();
+  const grow = useGrow();
+  const card = useRef<View>(null);
+  const open = () =>
+    grow(card.current, { from: t.surfaceSoft, to: t.background, corner: FeedCard.corner }, () =>
+      router.push({ pathname: '/user/[snapname]', params: { snapname: user.snapname, grown: '1' } }),
+    );
+  return (
+    <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: t.surfaceSoft }]}>
+      <Pressable onPress={open} accessibilityRole="link" style={{ alignItems: 'center', gap: Spacing.one }}>
+        <Avatar user={user} size={56} showStatus />
+        <PersonName user={user} gap={t.surfaceSoft} />
+        <AppText variant="caption" numberOfLines={1}>
+          {user.isStar ? 'SnapStar' : `@${user.snapname}`}
+        </AppText>
+      </Pressable>
+      {children}
     </View>
   );
 }

@@ -15,6 +15,25 @@ export const ACTIVITY_STATUSES: Record<string, { label: string; emoji: string }>
   travelling: { label: 'Travelling', emoji: '✈️' },
 };
 
+/** Shown on the profile for 24 hours. */
+export const MOODS: Record<string, { label: string; emoji: string }> = {
+  happy: { label: 'Happy', emoji: '😊' },
+  loved: { label: 'Loved', emoji: '🥰' },
+  excited: { label: 'Excited', emoji: '🤩' },
+  chill: { label: 'Chill', emoji: '😎' },
+  motivated: { label: 'Motivated', emoji: '💪' },
+  grateful: { label: 'Grateful', emoji: '🙏' },
+  missing: { label: 'Missing someone', emoji: '💭' },
+  bored: { label: 'Bored', emoji: '🥱' },
+  tired: { label: 'Tired', emoji: '😮‍💨' },
+  stressed: { label: 'Stressed', emoji: '😵‍💫' },
+  sad: { label: 'Sad', emoji: '😢' },
+  angry: { label: 'Angry', emoji: '😠' },
+};
+
+/** The same limit as on the server. Short, so a profile's posts stay in sight. */
+export const BIO_MAX = 150;
+
 export const activity = (key: string) => ACTIVITY_STATUSES[key] ?? ACTIVITY_STATUSES.available;
 
 /** SQLite datetime('now') is UTC without a zone marker. */
@@ -48,6 +67,13 @@ export function compact(n: number): string {
   if (n < 1000) return String(n);
   if (n < 1_000_000) return `${(n / 1000).toFixed(n < 10_000 ? 1 : 0).replace(/\.0$/, '')}K`;
   return `${(n / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+}
+
+/** Paise to rupees, the Indian way: 12345678 → ₹1,23,456.78 */
+export function rupees(paise: number): string {
+  const [whole, cents] = (Math.abs(paise) / 100).toFixed(2).split('.');
+  const grouped = whole.length > 3 ? `${whole.slice(0, -3).replace(/\B(?=(\d{2})+$)/g, ',')},${whole.slice(-3)}` : whole;
+  return `${paise < 0 ? '−' : ''}₹${grouped}.${cents}`;
 }
 
 /** Shown name: nickname wins (spec: "this nickname is always shown on SnapWall"), else full name. */

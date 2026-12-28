@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '@/components/icon';
 import { ProfileView } from '@/components/profile-view';
 import { Sheet } from '@/components/sheet';
+import { MyStatus } from '@/components/status-picker';
 import { SnapTimerPill, SnapTimerSetup } from '@/components/snap-timer';
 import { AppText, Button, Column } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -18,7 +19,7 @@ export default function MyProfileScreen() {
   const [menu, setMenu] = useState(false);
   const [timerSetup, setTimerSetup] = useState(false);
   // Remount the profile when edits change what it shows.
-  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.activityStatus}|${me.avatarUrl}|${me.isPrivate}|${me.coverUrls}`;
+  const key = `${me.nickname}|${me.nativeName}|${me.bio}|${me.avatarUrl}|${me.isPrivate}|${me.coverUrls}`;
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: t.surface }} edges={['top', 'left', 'right']}>
@@ -35,7 +36,10 @@ export default function MyProfileScreen() {
         key={key}
         snapname={me.snapname}
         actions={
-          <Button small title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} style={{ flex: 1 }} />
+          <>
+            <Button small title="Edit profile" variant="secondary" onPress={() => router.push('/edit-profile')} />
+            <MyStatus />
+          </>
         }
       />
       <Sheet
@@ -47,6 +51,7 @@ export default function MyProfileScreen() {
             ? [{ label: 'Follow requests', icon: 'user-plus' as const, onPress: () => router.push('/follow-requests') }]
             : []),
           ...(me.professional ? [{ label: 'Professional dashboard', icon: 'chart-bar' as const, onPress: () => router.push('/dashboard') }] : []),
+          { label: 'Earnings', icon: 'wallet', onPress: () => router.push('/earnings') },
           { label: 'Account type', icon: 'user', onPress: () => router.push('/account-type') },
           { label: 'Achievements', icon: 'trophy', onPress: () => router.push('/achievements') },
           { label: 'SnapStatistics', icon: 'chart-bar', onPress: () => router.push('/statistics') },

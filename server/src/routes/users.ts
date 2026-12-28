@@ -8,15 +8,17 @@ import { Limiter } from '../limits.ts';
 import { TAG_PERMISSIONS } from '../tags.ts';
 import { BUDDY_IDS, buddyState, removeBuddy } from './buddies.ts';
 import { messagingBlockReason } from './messages.ts';
-import { ACTIVITY_STATUSES, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
+import { ACTIVITY_STATUSES, MOODS, CAN_SEE_POST, authorView, canSeeAccount, loadPosts, profileView, selfView, type UserRow } from '../views.ts';
 
 const updateSchema = z.object({
   nickname: z.string().trim().max(40).nullable().optional(),
   nativeName: z.string().trim().max(60).nullable().optional(),
   gender: z.enum(['female', 'male']).nullable().optional(),
-  bio: z.string().trim().max(300).nullable().optional(),
+  bio: z.string().trim().max(150, 'Your bio can have up to 150 characters.').nullable().optional(),
   avatarUrl: z.string().max(500).regex(UPLOAD_PATH).nullable().optional(),
   activityStatus: z.enum(ACTIVITY_STATUSES).optional(),
+  /** Null takes it away. */
+  mood: z.enum(MOODS).nullable().optional(),
   isPrivate: z.boolean().optional(),
   coverUrls: z.array(z.string().max(500).regex(UPLOAD_PATH)).max(4, 'You can use up to 4 cover photos.').optional(),
   /** Who is told about a new profile or cover photo. */
@@ -121,6 +123,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       gender: input.gender,
       avatar_url: input.avatarUrl,
       activity_status: input.activityStatus,
+      mood: input.mood,
       tag_permission: input.tagPermission,
       muted: input.muted && JSON.stringify([...new Set(input.muted)]),
       cover_urls: input.coverUrls && JSON.stringify(input.coverUrls),
@@ -166,6 +169,7 @@ export function userRoutes(db: DB, uploadDir: string) {
         }
       });
     }
+    if (input.mood !== undefined) db.prepare('UPDATE users SET mood_at = ? WHERE id = ?').run(Date.now(), me(req));
     res.json({ user: selfView(getMe(req)) });
   });
 
@@ -177,6 +181,7 @@ export function userRoutes(db: DB, uploadDir: string) {
       deleteTries.add(String(me(req)));
       throw new HttpError(400, 'Wrong password.');
     }
+    if (db.prepare("SELECT 1 FROM withdrawals WHERE user_id = ? AND status = 'pending'").get(me(req))) throw new HttpError(409, 'Your withdrawal is still on its way. You can delete your account once it has arrived.');
     const files = new Set<string>(JSON.parse(getMe(req).cover_urls) as string[]);
     for (const [table, column, owner] of UPLOAD_COLUMNS) {
       const rows = db.prepare(`SELECT ${column} url FROM ${table} WHERE ${owner} AND ${column} IS NOT NULL`).all(me(req)) as { url: string }[];

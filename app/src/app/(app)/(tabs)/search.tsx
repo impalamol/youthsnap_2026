@@ -1,10 +1,11 @@
-import { Link, router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
+import { Rise, useGrow } from '@/components/motion';
 import { AuthorLine, PostCard } from '@/components/post-card';
 import { PostGrid } from '@/components/post-grid';
 import { Suggestions } from '@/components/post-list';
@@ -79,6 +80,7 @@ export default function ExploreScreen() {
           feed={feed}
           header={
             <View style={{ gap: Spacing.three, paddingTop: 12, paddingBottom: Spacing.three }}>
+              <Rise>
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.trending}>
                   <Chip label="✨ SnapForU" onPress={() => router.push('/foryou')} />
                   <Chip label="🔥 Trending" onPress={() => router.push('/trending')} />
@@ -86,7 +88,10 @@ export default function ExploreScreen() {
                     <Chip key={h.tag} label={`#${h.tag}`} onPress={() => router.push({ pathname: '/hashtag/[tag]', params: { tag: h.tag } })} />
                   ))}
                 </ScrollView>
-              <Suggestions />
+              </Rise>
+              <Rise i={1}>
+                <Suggestions />
+              </Rise>
             </View>
           }
           empty={<EmptyState icon="images" title="You’re all caught up" message={`New photos and ${clips} from people you don’t follow yet show up here.`} />}
@@ -102,27 +107,33 @@ export default function ExploreScreen() {
               <>
                 {results.users.length > 0 && (
                   <View style={styles.section}>
-                    <AppText variant="label" color="textSecondary">PEOPLE</AppText>
-                    {results.users.map((u) => (
-                      <AuthorLine key={u.snapname} author={u} />
+                    <AppText variant="label" color="textSecondary">People</AppText>
+                    {results.users.map((u, i) => (
+                      <Rise key={u.snapname} i={Math.min(i, 5)}>
+                        <AuthorLine author={u} />
+                      </Rise>
                     ))}
                   </View>
                 )}
                 {results.hashtags.length > 0 && (
                   <View style={styles.section}>
-                    <AppText variant="label" color="textSecondary">HASHTAGS</AppText>
-                    {results.hashtags.map((h) => (
-                      <TagRow key={h.tag} tag={h.tag} count={h.count} />
+                    <AppText variant="label" color="textSecondary">Hashtags</AppText>
+                    {results.hashtags.map((h, i) => (
+                      <Rise key={h.tag} i={Math.min(i + 1, 5)}>
+                        <TagRow tag={h.tag} count={h.count} />
+                      </Rise>
                     ))}
                   </View>
                 )}
                 {results.posts.length > 0 && (
                   <>
                     <View style={[styles.section, { paddingBottom: 0 }]}>
-                      <AppText variant="label" color="textSecondary">POSTS</AppText>
+                      <AppText variant="label" color="textSecondary">Posts</AppText>
                     </View>
-                    {results.posts.map((p) => (
-                      <PostCard key={p.id} post={p} onChange={updatePost} />
+                    {results.posts.map((p, i) => (
+                      <Rise key={p.id} i={Math.min(i + 2, 5)}>
+                        <PostCard post={p} onChange={updatePost} />
+                      </Rise>
                     ))}
                   </>
                 )}
@@ -137,23 +148,25 @@ export default function ExploreScreen() {
 
 function TagRow({ tag, count }: { tag: string; count: number }) {
   const t = useTheme();
+  const grow = useGrow();
+  const row = useRef<View>(null);
+  const open = () =>
+    grow(row.current, { from: t.surface, to: t.background, corner: 20 }, () => router.push({ pathname: '/hashtag/[tag]', params: { tag, grown: '1' } }));
   return (
-    <Link href={{ pathname: '/hashtag/[tag]', params: { tag } }} asChild>
-      <Pressable style={styles.tagRow} accessibilityRole="link">
-        <View style={[styles.tagIcon, { backgroundColor: t.surface }]}>
-          <AppText variant="label" color="primary">
-            #
-          </AppText>
-        </View>
-        <View style={{ flex: 1 }}>
-          <AppText variant="label">#{tag}</AppText>
-          <AppText variant="caption">
-            {count} {count === 1 ? 'post' : 'posts'}
-          </AppText>
-        </View>
-        <Icon name="caret-right" size={16} color={t.textSecondary} />
-      </Pressable>
-    </Link>
+    <Pressable ref={row} onPress={open} style={styles.tagRow} accessibilityRole="link">
+      <View style={[styles.tagIcon, { backgroundColor: t.surface }]}>
+        <AppText variant="label" color="primary">
+          #
+        </AppText>
+      </View>
+      <View style={{ flex: 1 }}>
+        <AppText variant="label">#{tag}</AppText>
+        <AppText variant="caption">
+          {count} {count === 1 ? 'post' : 'posts'}
+        </AppText>
+      </View>
+      <Icon name="caret-right" size={16} color={t.textSecondary} />
+    </Pressable>
   );
 }
 

@@ -1,7 +1,7 @@
 import { router, Stack } from 'expo-router';
 import { useEffect } from 'react';
 
-import { GrowProvider } from '@/components/motion';
+import { GrowProvider, grownPage } from '@/components/motion';
 import { SnapTimerBanner, SnapTimerSetup } from '@/components/snap-timer';
 import { listenForReminderTaps, syncReminders } from '@/lib/reminders';
 
@@ -17,8 +17,8 @@ export default function AppLayout() {
       <Stack screenOptions={{ headerBackButtonDisplayMode: 'minimal', headerTitleStyle: { fontSize: 17 } }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="compose" options={{ presentation: 'modal', title: 'Create post' }} />
-        <Stack.Screen name="post/[id]" options={{ title: 'Post' }} />
-        <Stack.Screen name="user/[snapname]" options={{ title: '' }} />
+        <Stack.Screen name="post/[id]" options={grownPage({ title: 'Post' })} />
+        <Stack.Screen name="user/[snapname]" options={grownPage({ title: '' })} />
         <Stack.Screen name="edit-post/[id]" options={{ title: 'Edit post' }} />
         <Stack.Screen name="reminders" options={{ title: 'Reminders' }} />
         <Stack.Screen name="reminder-edit" options={{ presentation: 'modal', title: 'Reminder' }} />
@@ -35,6 +35,9 @@ export default function AppLayout() {
         <Stack.Screen name="appearance" options={{ title: 'Light or dark mode' }} />
         <Stack.Screen name="safety" options={{ title: 'Safety and account' }} />
         <Stack.Screen name="help" options={{ title: 'Help and about' }} />
+        <Stack.Screen name="earnings" options={{ title: 'Earnings' }} />
+        <Stack.Screen name="withdraw" options={{ presentation: 'modal', title: 'Withdraw' }} />
+        <Stack.Screen name="admin/payouts" options={{ title: 'Payouts and rewards' }} />
         <Stack.Screen name="admin/reports" options={{ title: 'Admin' }} />
         <Stack.Screen name="admin/days" options={{ title: 'Special days' }} />
         <Stack.Screen name="admin/day-edit" options={{ title: 'Wish of the day' }} />
@@ -48,7 +51,7 @@ export default function AppLayout() {
         <Stack.Screen name="dashboard" options={{ title: 'Professional dashboard' }} />
         <Stack.Screen name="likes/[id]" options={{ title: 'Likes' }} />
         <Stack.Screen name="people/[snapname]" options={{ title: '' }} />
-        <Stack.Screen name="hashtag/[tag]" options={{ title: '' }} />
+        <Stack.Screen name="hashtag/[tag]" options={grownPage({ title: '' })} />
         <Stack.Screen name="discussion/[id]" options={{ title: 'Discussion' }} />
         <Stack.Screen name="new-discussion" options={{ presentation: 'modal', title: 'Start a discussion' }} />
         <Stack.Screen name="challenges" options={{ title: 'Challenges' }} />

@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ChallengeCard } from '@/components/challenge-card';
 import { Icon } from '@/components/icon';
-import { Rise, useGrow } from '@/components/motion';
+import { Rise, useGrow, useSettled } from '@/components/motion';
 import { STAGE_DARK, STAGE_YELLOW } from '@/components/stage';
 import { AppText, Button, Chip, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
@@ -45,6 +45,7 @@ export default function ChallengesScreen() {
   );
 
   const current = result?.scope === scope.key ? result : null;
+  const settled = useSettled(!!current);
 
   return (
     <>
@@ -99,7 +100,7 @@ export default function ChallengesScreen() {
             </Column>
           );
           // Only those on the first screen, so nothing moves while scrolling.
-          return index < 4 ? <Rise i={index}>{card}</Rise> : card;
+          return <Rise i={index} still={settled || index > 3}>{card}</Rise>;
         }}
       />
     </>

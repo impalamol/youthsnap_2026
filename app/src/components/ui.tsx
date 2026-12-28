@@ -40,6 +40,12 @@ const textStyles = StyleSheet.create({
   title: { fontSize: 22, lineHeight: 29, fontWeight: '700' },
 });
 
+/** A thin line between the sections of a page. */
+export function Divider() {
+  const t = useTheme();
+  return <View style={{ height: 1, backgroundColor: t.border }} />;
+}
+
 /** Centers content in a readable column on tablets / desktop web. */
 export function Column({ children, style }: PropsWithChildren<{ style?: StyleProp<ViewStyle> }>) {
   return <View style={[{ width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }, style]}>{children}</View>;

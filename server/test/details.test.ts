@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { call, register } from './helpers.ts';
+import { call, db, register } from './helpers.ts';
 
 test('comments can be liked by those who can read them, and a post tells who liked it', async () => {
   const [author, reader, other] = [await register('Author'), await register('Reader'), await register('Other')];
@@ -144,4 +144,26 @@ test('short videos watched are counted per person and day, only when watched on 
   for (const [id, reel] of [[video, true], [video, true], [video, false], [text, true]] as const)
     assert.equal((await call('POST', `/posts/${id}/view`, reel ? { reel } : undefined, fan.token)).status, 204);
   assert.deepEqual([await seen(fan.token), await seen(author.token)], [{ today: 2, week: 2 }, { today: 0, week: 0 }]);
+});
+
+test('a bio has up to 150 characters', async () => {
+  const u = await register('Asha');
+  const save = (bio: string) => call('PATCH', '/users/me', { bio }, u.token);
+  assert.deepEqual([(await save('अ'.repeat(150))).status, (await save('x'.repeat(151))).status], [200, 400]);
+});
+
+test('a mood is on the profile for 24 hours, and only for those who can see the account', async () => {
+  const [u, viewer] = [await register('Asha'), await register('Viewer')];
+  const save = (body: object) => call('PATCH', '/users/me', body, u.token);
+  const seen = async () => (await call('GET', `/users/${u.snapname}`, undefined, viewer.token)).body.user.mood;
+  assert.equal((await save({ mood: 'happy' })).body.user.mood, 'happy');
+  assert.equal(await seen(), 'happy');
+  await save({ isPrivate: true });
+  assert.equal(await seen(), null);
+  await save({ isPrivate: false });
+  db.prepare('UPDATE users SET mood_at = mood_at - 86400001 WHERE snapname = ?').run(u.snapname);
+  assert.equal(await seen(), null);
+  await save({ mood: 'chill' });
+  assert.equal((await save({ mood: null })).body.user.mood, null);
+  assert.equal((await save({ mood: 'hungry-for-likes' })).status, 400);
 });

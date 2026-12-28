@@ -246,6 +246,44 @@ CREATE TABLE IF NOT EXISTS contest_votes (
 );
 CREATE INDEX IF NOT EXISTS contest_votes_entry ON contest_votes(entry_id);
 
+-- Money people earn, in paise. Lines are only added, see wallet.ts. Kept for the books when an account is deleted.
+CREATE TABLE IF NOT EXISTS wallet_entries (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  kind       TEXT NOT NULL CHECK (kind IN ('gift', 'reward', 'withdrawal', 'returned')),
+  amount     INTEGER NOT NULL, -- minus for a withdrawal
+  from_id    INTEGER REFERENCES users(id) ON DELETE SET NULL, -- who sent the gift, or which admin gave the reward
+  note       TEXT,
+  ref        TEXT NOT NULL UNIQUE, -- the event behind it, so nothing counts twice
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS wallet_entries_user ON wallet_entries(user_id, id DESC);
+CREATE INDEX IF NOT EXISTS wallet_entries_from ON wallet_entries(from_id) WHERE from_id IS NOT NULL;
+CREATE TABLE IF NOT EXISTS withdrawals (
+  id         INTEGER PRIMARY KEY,
+  user_id    INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  amount     INTEGER NOT NULL,
+  fee        INTEGER NOT NULL,
+  gst        INTEGER NOT NULL, -- on the fee
+  payout     INTEGER NOT NULL,
+  destination TEXT NOT NULL, -- JSON: UPI ID or bank account; masked once settled
+  status     TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'paid', 'returned')),
+  note       TEXT, -- the bank's reference, or why it was returned
+  settled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+  settled_at TEXT,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+-- A withdrawal waiting for its code: the code counts for exactly this amount and account.
+CREATE TABLE IF NOT EXISTS withdrawal_requests (
+  user_id     INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  amount      INTEGER NOT NULL,
+  destination TEXT NOT NULL,
+  code_hash   TEXT NOT NULL,
+  expires_at  INTEGER NOT NULL, -- epoch ms
+  attempts    INTEGER NOT NULL DEFAULT 0
+);
+CREATE UNIQUE INDEX IF NOT EXISTS withdrawals_waiting ON withdrawals(user_id) WHERE status = 'pending'; -- one at a time
+
 -- Who has seen each post, once per person. Used for trending, ViralFire and statistics.
 CREATE TABLE IF NOT EXISTS post_viewers (
   post_id   INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -585,6 +623,10 @@ function migrate(db: DB) {
     )`);
     const add = db.prepare('INSERT INTO special_days (day, emoji, title, message, adults_only) VALUES (?, ?, ?, ?, ?)');
     for (const d of VALENTINE_WEEK) add.run(...d);
+  }
+  if (!hasColumn('users', 'mood')) {
+    db.exec('ALTER TABLE users ADD COLUMN mood TEXT');
+    db.exec('ALTER TABLE users ADD COLUMN mood_at INTEGER'); // epoch ms
   }
   if (!hasColumn('users', 'greeted_on')) db.exec('ALTER TABLE users ADD COLUMN greeted_on TEXT'); // last day whose wish was closed
   // Set by moderation. No login until then; 9999-12-31 means for good.

@@ -117,7 +117,7 @@ export default function SignupScreen() {
       <View style={{ gap: Spacing.two }}>
         <AppText variant="label">I am (optional)</AppText>
         <View style={styles.chips}>
-          {([['female', 'Girl'], ['male', 'Boy'], [null, 'Rather not say']] as const).map(([value, label]) => (
+          {([['male', 'Male'], ['female', 'Female'], [null, 'Rather not say']] as const).map(([value, label]) => (
             <Chip key={label} label={label} selected={gender === value} onPress={() => setGender(value)} />
           ))}
         </View>

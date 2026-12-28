@@ -3,7 +3,7 @@ import { router, Stack, useFocusEffect } from 'expo-router';
 import { useIsFocused } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
 import { useVideoPlayer, VideoView } from 'expo-video';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, ScrollView, Share, StyleSheet, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown, useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -11,8 +11,9 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { GOLD_TEXT, GoldStar, NIGHT, RainbowFill, RainbowSpark, Shade, Spotlights, Twinkle } from '@/components/fame-stage';
 import { Icon } from '@/components/icon';
 import { FollowButton } from '@/components/person-name';
-import { useCountUp } from '@/components/motion';
+import { useCountUp, useGrow } from '@/components/motion';
 import { AppText, Loading } from '@/components/ui';
+import { useTheme } from '@/constants/theme';
 import { get, mediaUri } from '@/lib/api';
 import { compact, displayName } from '@/lib/format';
 import type { Author, Post } from '@/lib/types';
@@ -213,11 +214,19 @@ function Person({ day, user: author, bio, cutout, posts, today, size, active }: 
 /** One of their best posts. `near` is false while another person is on screen, so their videos aren't loaded. */
 function PostCard({ post, near, width }: { post: Post; near: boolean; width: number }) {
   const isVideo = post.kind === 'video';
+  const t = useTheme();
+  const grow = useGrow();
+  const card = useRef<View>(null);
   const views = useCountUp(post.views ?? 0);
   const likes = useCountUp(post.likes);
   return (
     <Pressable
-      onPress={() => router.push({ pathname: '/post/[id]', params: { id: post.id } })}
+      ref={card}
+      onPress={() =>
+        grow(card.current, { from: '#2A0F4A', to: t.background, corner: 16, image: isVideo ? undefined : mediaUri(post.photos[0].url) }, () =>
+          router.push({ pathname: '/post/[id]', params: { id: post.id, grown: '1' } }),
+        )
+      }
       accessibilityRole="link"
       accessibilityLabel={`${isVideo ? 'Video' : 'Photo'}, ${post.likes} likes`}
       style={({ pressed }) => [styles.card, { width, height: Math.round(width * 1.22) }, pressed && { opacity: 0.8 }]}>

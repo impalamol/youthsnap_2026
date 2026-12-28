@@ -15,7 +15,7 @@ import { Sheet } from '@/components/sheet';
 import { AppText, Avatar, Button, Column, EmptyState, Loading } from '@/components/ui';
 import { Spacing, useTheme } from '@/constants/theme';
 import { api, get, post } from '@/lib/api';
-import { activity, compact } from '@/lib/format';
+import { MOODS, activity, compact } from '@/lib/format';
 import { useHearts } from '@/lib/hearts';
 import { CLIPS, TITLES, clips } from '@/lib/names';
 import type { Professional, Profile } from '@/lib/types';
@@ -62,7 +62,6 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
   if (error) return <EmptyState icon="user" title="Profile unavailable" message={error} />;
   if (!profile) return <Loading />;
 
-  const status = activity(profile.activityStatus);
   const toggleFollow = async () => {
     const res = await api<{ user: Profile }>(profile.isFollowing || profile.followRequested ? 'DELETE' : 'POST', `/users/${snapname}/follow`);
     setProfile(res.user);
@@ -85,6 +84,17 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
 
   const people = (list: 'followers' | 'following') => router.push({ pathname: '/people/[snapname]', params: { snapname, list } });
 
+  const status = activity(profile.activityStatus);
+  const about = [
+    !profile.isMe && `${status.emoji} ${status.label}`,
+    !profile.isMe && profile.mood && MOODS[profile.mood] && `${MOODS[profile.mood].emoji} ${MOODS[profile.mood].label}`,
+    profile.professional?.category,
+    profile.isStar && 'SnapStar',
+    profile.buddy === 'buddies' && '💛 B-Buddy',
+  ]
+    .filter(Boolean)
+    .join(' · ');
+
   const header = (
     <View>
       <CoverPhoto urls={profile.coverUrls} />
@@ -92,15 +102,14 @@ export function ProfileView({ snapname, actions }: { snapname: string; actions?:
         <View style={styles.topRow}>
           <Avatar user={profile} size={72} />
           <View style={{ flex: 1, gap: 2 }}>
-            <PersonName user={profile} variant="heading" gap={t.background} />
+            <View style={styles.name}>
+              <View style={{ flexShrink: 1 }}>
+                <PersonName user={profile} variant="heading" gap={t.background} />
+              </View>
+              {profile.isPrivate && <Icon name="lock-fill" size={16} color={t.textSecondary} accessibilityLabel="Private account" />}
+            </View>
             {/* The Snapname is in the bar at the top of the screen. */}
-            <AppText variant="caption" numberOfLines={1}>
-              {profile.isPrivate && '🔒 '}
-              {status.emoji} {status.label}
-              {profile.professional && ` · ${profile.professional.category}`}
-              {profile.isStar && ' · SnapStar'}
-              {profile.buddy === 'buddies' && ' · 💛 B-Buddy'}
-            </AppText>
+            {about ? <AppText variant="caption" numberOfLines={1}>{about}</AppText> : null}
             <View style={styles.stats}>
               <Stat value={profile.posts} label="Posts" />
               <Stat value={profile.followers} label="Followers" onPress={profile.canSeePosts ? () => people('followers') : undefined} />
@@ -279,6 +288,7 @@ const styles = StyleSheet.create({
   tabs: { flexDirection: 'row', borderTopWidth: StyleSheet.hairlineWidth, marginBottom: 2 },
   tab: { flex: 1, alignItems: 'center', paddingVertical: 9, borderBottomWidth: 2 },
   topRow: { flexDirection: 'row', alignItems: 'center', gap: 14 },
+  name: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   stats: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, marginTop: 4 },
   stat: { flexDirection: 'row', alignItems: 'baseline', gap: 4 },
   actions: { flexDirection: 'row', gap: Spacing.two },

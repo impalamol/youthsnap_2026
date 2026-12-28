@@ -1,10 +1,11 @@
 import { useVideoPlayer, VideoView } from 'expo-video';
 import { Link, router } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Alert, Linking, Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
 
 import { Text } from '@/components/text';
 import { Icon, type IconName } from '@/components/icon';
+import { Pop, useCountUp, useGrow } from '@/components/motion';
 import { PhotoCarousel } from '@/components/photo-carousel';
 import { Sheet } from '@/components/sheet';
 import { InlineAwards, MediaAwards } from '@/components/award-marks';
@@ -175,6 +176,11 @@ export function PostCard({
     }
   };
 
+  const grow = useGrow();
+  const card = useRef<View>(null);
+  // Only on the post's own page: in the list it would never be quiet.
+  const likes = useCountUp(post.likes, !!detail);
+  const commentCount = useCountUp(post.commentCount, !!detail);
   const share = () => router.push({ pathname: '/share/[id]', params: { id: post.id } });
 
   const views = post.views === null ? null : `${compact(post.views)} ${post.views === 1 ? 'view' : 'views'}`;
@@ -182,10 +188,14 @@ export function PostCard({
   // Beside the buttons if there is no line for it above them, as long as the numbers are short enough to fit.
   const viewsInBar = views !== null && !likesLine && post.views! < 1000 && post.likes < 1000 && post.dislikes === null;
 
-  const open = () => !detail && router.push({ pathname: '/post/[id]', params: { id: post.id } });
+  const open = () =>
+    !detail &&
+    grow(card.current, { from: t.surface, to: t.background, corner: FeedCard.corner + FeedCard.edge }, () =>
+      router.push({ pathname: '/post/[id]', params: { id: post.id, grown: '1' } }),
+    );
 
   return (
-    <View style={[styles.card, { backgroundColor: t.surface }]}>
+    <View ref={card} collapsable={false} style={[styles.card, { backgroundColor: t.surface }]}>
       {post.resharedBy && (
         <Pressable
           onPress={() => router.push({ pathname: '/user/[snapname]', params: { snapname: post.resharedBy!.snapname } })}
@@ -331,7 +341,8 @@ export function PostCard({
           <BarButton
             icon={post.myReaction === 1 ? 'heart-fill' : 'heart'}
             color={post.myReaction === 1 ? t.primary : t.text}
-            label={compact(post.likes)}
+            label={compact(likes)}
+            pop={post.myReaction === 1}
             onPress={() => react(1)}
             accessibilityLabel={post.myReaction === 1 ? 'Unlike' : 'Like'}
           />
@@ -345,7 +356,7 @@ export function PostCard({
             />
           )}
           {post.controls.comments && (
-            <BarButton icon="chat-circle" color={t.text} label={compact(post.commentCount)} onPress={open} accessibilityLabel="Comments" />
+            <BarButton icon="chat-circle" color={t.text} label={compact(commentCount)} onPress={open} accessibilityLabel="Comments" />
           )}
           {post.controls.share && !post.isAuthor && (
             <BarButton
@@ -445,16 +456,21 @@ function BarButton({
   label,
   onPress,
   accessibilityLabel,
+  pop = false,
 }: {
   icon: IconName;
   color: string;
   label?: string;
   onPress: () => void;
   accessibilityLabel: string;
+  /** The icon jumps when this becomes true. */
+  pop?: boolean;
 }) {
   return (
     <Pressable onPress={onPress} hitSlop={{ top: 6, bottom: 6 }} style={({ pressed }) => [styles.barButton, pressed && { opacity: 0.6 }]} accessibilityRole="button" accessibilityLabel={accessibilityLabel}>
-      <Icon name={icon} color={color} />
+      <Pop on={pop}>
+        <Icon name={icon} color={color} />
+      </Pop>
       {label !== undefined && <AppText variant="small" color="textSecondary">{label}</AppText>}
     </Pressable>
   );

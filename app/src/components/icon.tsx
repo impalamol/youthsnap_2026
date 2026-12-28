@@ -1,3 +1,6 @@
+import { ArrowDownIcon } from 'phosphor-react-native/src/icons/ArrowDown';
+import { ArrowUpIcon } from 'phosphor-react-native/src/icons/ArrowUp';
+import { WalletIcon } from 'phosphor-react-native/src/icons/Wallet';
 import { SunIcon } from 'phosphor-react-native/src/icons/Sun';
 import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 import { AlarmIcon } from 'phosphor-react-native/src/icons/Alarm';
@@ -86,6 +89,9 @@ import { View, type ColorValue, type StyleProp, type ViewStyle } from 'react-nat
  * thousands of icons to the app.
  */
 const ICONS = {
+  'arrow-down': ArrowDownIcon,
+  'arrow-up': ArrowUpIcon,
+  wallet: WalletIcon,
   sun: SunIcon,
   moon: MoonIcon,
   alarm: AlarmIcon,

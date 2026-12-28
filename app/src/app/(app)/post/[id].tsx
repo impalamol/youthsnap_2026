@@ -5,6 +5,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { TextInput } from '@/components/text';
 import { Icon } from '@/components/icon';
 import { KeyboardScreen } from '@/components/keyboard-screen';
+import { Rise } from '@/components/motion';
 import { AuthorLine, PostCard, RichText } from '@/components/post-card';
 import { ReportLink } from '@/components/report-link';
 import { AppText, Chip, Column, EmptyState, ErrorBanner, Loading } from '@/components/ui';
@@ -95,22 +96,24 @@ export default function PostScreen() {
     <KeyboardScreen>
         <ScrollView keyboardShouldPersistTaps="handled">
           <Column>
-            <PostCard post={post} onChange={setPost} onDelete={() => router.back()} detail />
-            <View style={{ padding: Spacing.three, gap: Spacing.three }}>
+            <Rise>
+              <PostCard post={post} onChange={setPost} onDelete={() => router.back()} detail />
+            </Rise>
+            <Rise i={1} style={{ padding: Spacing.three, gap: Spacing.three }}>
               <AppText variant="heading">Comments</AppText>
               {!post.controls.comments && <AppText color="textSecondary">The author turned off comments.</AppText>}
               {post.controls.comments && topLevel.length === 0 && <AppText color="textSecondary">{post.format === 'poem' ? 'No answers yet. Write yours in poetry 🪶' : 'No comments yet. Say something nice 💬'}</AppText>}
-              {topLevel.map((c) => (
-                <View key={c.id} style={{ gap: Spacing.two }}>
+              {topLevel.map((c, i) => (
+                <Rise key={c.id} i={Math.min(i, 5) + 1} style={{ gap: Spacing.two }}>
                   <CommentItem comment={c} postAuthor={post.isAuthor} onReply={() => setReplyTo(c)} onDelete={() => remove(c)} onLike={() => like(c)} />
                   {repliesOf(c.id).map((r) => (
                     <View key={r.id} style={{ marginLeft: Spacing.five }}>
                       <CommentItem comment={r} postAuthor={post.isAuthor} onDelete={() => remove(r)} onLike={() => like(r)} />
                     </View>
                   ))}
-                </View>
+                </Rise>
               ))}
-            </View>
+            </Rise>
           </Column>
         </ScrollView>
 

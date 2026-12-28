@@ -43,6 +43,10 @@ const OWN: Record<string, string> = {
   contest_world: `👑 ${TITLES.world.both} is on! Choose your winner.`,
   contest_nominated: '👑 You are one of the 10 most followed people in the contest!',
   contest_won: '👑 You won the title! Congratulations!',
+  reward: '💙 You got a reward! See it in your earnings.',
+  withdrawal_started: '🔐 A withdrawal from your balance was started. Not you? Change your password and write to us in Help.',
+  withdrawal_paid: '✅ Your withdrawal has been paid.',
+  withdrawal_returned: '↩️ Your withdrawal couldn’t be paid. The money is back in your balance.',
   famebox: '🌟 You are in the FameBox frame today!',
   award_viral: '🔥 Your post won the ViralFire badge!',
 };
@@ -62,6 +66,7 @@ export default function NotificationsScreen() {
 
   const open = (n: Notification) => {
     if (n.type === 'snapstar') router.push('/snapstars');
+    else if (n.type === 'reward' || n.type.startsWith('withdrawal')) router.push('/earnings');
     else if (n.type === 'follow_request') router.push('/follow-requests');
     else if (n.type === 'login') router.push('/safety');
     else if (n.type === 'content_removed') router.push({ pathname: '/info/[page]', params: { page: 'rules' } });

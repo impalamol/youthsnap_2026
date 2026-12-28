@@ -30,6 +30,7 @@ const KINDS: Record<string, string> = {
 };
 
 const TOOLS: { label: string; icon: IconName; href: Href }[] = [
+  { label: 'Earnings', icon: 'wallet', href: '/earnings' },
   { label: 'Most liked posts and totals', icon: 'chart-bar', href: '/statistics' },
   { label: 'Category and contact buttons', icon: 'pencil-simple', href: '/account-type' },
 ];
